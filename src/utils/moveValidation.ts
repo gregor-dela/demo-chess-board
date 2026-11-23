@@ -10,40 +10,67 @@ import {
   getPieceAtSquare
 } from './board'
 
+// Skupni dispatch generatorjev po tipu figure (brez filtra samo-šaha).
+const pieceMovesFor = (
+  board: Board,
+  square: Square,
+  piece: ChessPiece,
+  castlingRights?: CastlingRights,
+  enPassantTarget?: Square | null
+): Square[] => {
+  switch (piece.type) {
+    case 'pawn':
+      return getPawnMoves(board, square, piece.color, enPassantTarget)
+    case 'rook':
+      return getRookMoves(board, square, piece.color)
+    case 'knight':
+      return getKnightMoves(board, square, piece.color)
+    case 'bishop':
+      return getBishopMoves(board, square, piece.color)
+    case 'queen':
+      return getQueenMoves(board, square, piece.color)
+    case 'king':
+      return getKingMoves(board, square, piece.color, castlingRights)
+  }
+  return []
+}
+
 // Get all valid moves for a piece at a given square
 export const getValidMoves = (board: Board, square: Square, color: PieceColor, castlingRights?: CastlingRights, enPassantTarget?: Square | null): Square[] => {
   if (!board) return []
   if (!isValidSquare(square)) return []
-  
+
   const piece = getPieceAtSquare(board, square)
   if (!piece || piece.color !== color) return []
 
-  let moves: Square[] = []
-  switch (piece.type) {
-    case 'pawn':
-      moves = getPawnMoves(board, square, piece.color, enPassantTarget)
-      break
-    case 'rook':
-      moves = getRookMoves(board, square, piece.color)
-      break
-    case 'knight':
-      moves = getKnightMoves(board, square, piece.color)
-      break
-    case 'bishop':
-      moves = getBishopMoves(board, square, piece.color)
-      break
-    case 'queen':
-      moves = getQueenMoves(board, square, piece.color)
-      break
-    case 'king':
-      moves = getKingMoves(board, square, piece.color, castlingRights)
-      break
-    default:
-      moves = []
-  }
-
+  const moves = pieceMovesFor(board, square, piece, castlingRights, enPassantTarget)
   // Filter out moves that would leave own king in check
   return moves.filter((to) => isMoveLegal(board, square, to, piece.color, enPassantTarget))
+}
+
+/**
+ * Psevdo-zakoniti cilji za premove: geometrija figure + pravice (rokada) + en passant,
+ * BREZ filtra "bi bil moj kralj v šahu" (pozicija se bo še spremenila).
+ * Pri kmetu so dovoljene tudi diagonale na še prazna polja (kot chess.com).
+ */
+export const getPremoveMoves = (board: Board, square: Square, color: PieceColor, castlingRights?: CastlingRights, enPassantTarget?: Square | null): Square[] => {
+  const piece = getPieceAtSquare(board, square)
+  if (!piece || piece.color !== color) return []
+
+  const moves = pieceMovesFor(board, square, piece, castlingRights, enPassantTarget)
+
+  if (piece.type === 'pawn') {
+    const [row, col] = getCoordinatesFromSquare(square)
+    const direction = color === 'white' ? -1 : 1
+    for (const dc of [-1, 1]) {
+      const diagonal = getSquareFromCoordinates(row + direction, col + dc)
+      if (isValidSquare(diagonal) && isEmptySquare(board, diagonal)) {
+        moves.push(diagonal)
+      }
+    }
+  }
+
+  return Array.from(new Set(moves))
 }
 
 // Pawn movement logic with en passant support

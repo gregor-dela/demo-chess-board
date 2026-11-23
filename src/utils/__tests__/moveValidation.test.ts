@@ -14,6 +14,7 @@ import {
   hasAnyLegalMoves,
   computeGameStatus,
   isInsufficientMaterial,
+  getPremoveMoves,
 } from '../moveValidation';
 import { Board, ChessPiece, PieceType, PieceColor, CastlingRights } from '../../types/chess';
 import { createInitialBoard } from '../chessUtils';
@@ -645,3 +646,79 @@ describe('moveValidation', () => {
     });
   });
 });
+
+describe('getPremoveMoves (premove)', () => {
+  it('vrne naprej in obe diagonali kmeta tudi na še prazna polja', () => {
+    const board = createCustomBoard([
+      { position: pos(6, 4), piece: createPiece('pawn', 'white') }, // e2
+    ])
+    const moves = getPremoveMoves(board, 'e2', 'white')
+    expect(moves).toEqual(expect.arrayContaining(['e3', 'e4', 'd3', 'f3']))
+  })
+
+  it('ne doda diagonale kmeta na lastno figuro', () => {
+    const board = createCustomBoard([
+      { position: pos(6, 4), piece: createPiece('pawn', 'white') },  // e2
+      { position: pos(5, 5), piece: createPiece('knight', 'white') }, // f3 (lastna)
+    ])
+    const moves = getPremoveMoves(board, 'e2', 'white')
+    expect(moves).toContain('e3')
+    expect(moves).not.toContain('f3')
+  })
+
+  it('ne ponudi diagonale izven plošče', () => {
+    const board = createCustomBoard([
+      { position: pos(6, 0), piece: createPiece('pawn', 'white') }, // a2
+    ])
+    const moves = getPremoveMoves(board, 'a2', 'white')
+    expect(moves).toHaveLength(3)
+    expect(moves).toEqual(expect.arrayContaining(['a3', 'a4', 'b3']))
+  })
+
+  it('ne vrne nič za prazno polje ali napačno barvo', () => {
+    const board = createCustomBoard([
+      { position: pos(6, 4), piece: createPiece('pawn', 'white') }, // e2
+    ])
+    expect(getPremoveMoves(board, 'd4', 'white')).toEqual([])
+    expect(getPremoveMoves(board, 'e2', 'black')).toEqual([])
+  })
+
+  it('ne filtrira potez, ki bi pustile kralja v šahu (brez filtra samo-šaha)', () => {
+    const board = createCustomBoard([
+      { position: pos(7, 4), piece: createPiece('king', 'white') },   // e1
+      { position: pos(6, 4), piece: createPiece('bishop', 'white') }, // e2 (pribit na e-linijo)
+      { position: pos(0, 4), piece: createPiece('rook', 'black') },   // e8
+    ])
+    // Navadne veljavne poteze so prazne (figura je pribita), premove pa geometrijo vrne.
+    expect(getValidMoves(board, 'e2', 'white')).toEqual([])
+    const moves = getPremoveMoves(board, 'e2', 'white')
+    expect(moves).toContain('d3')
+    expect(moves).toContain('f3')
+  })
+
+  it('za drsne figure vrne poteze do prve ovire', () => {
+    const board = createCustomBoard([
+      { position: pos(7, 0), piece: createPiece('rook', 'white') },   // a1
+      { position: pos(4, 0), piece: createPiece('bishop', 'white') }, // a4 (lastna ovira)
+      { position: pos(7, 3), piece: createPiece('pawn', 'white') },   // d1 (lastna ovira)
+    ])
+    const moves = getPremoveMoves(board, 'a1', 'white')
+    expect(moves).toContain('a2')
+    expect(moves).toContain('a3')
+    expect(moves).not.toContain('a4')
+    expect(moves).toContain('c1')
+    expect(moves).not.toContain('d1')
+  })
+
+  it('podpira skakača in kralja', () => {
+    const board = createCustomBoard([
+      { position: pos(7, 6), piece: createPiece('knight', 'white') }, // g1
+      { position: pos(7, 4), piece: createPiece('king', 'white') },   // e1
+      { position: pos(7, 7), piece: createPiece('rook', 'white') },   // h1
+    ])
+    expect(getPremoveMoves(board, 'g1', 'white')).toEqual(expect.arrayContaining(['f3', 'h3', 'e2']))
+    const kingMoves = getPremoveMoves(board, 'e1', 'white')
+    expect(kingMoves).toContain('d1')
+    expect(kingMoves).toContain('e2')
+  })
+})

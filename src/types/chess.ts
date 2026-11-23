@@ -56,6 +56,17 @@ export interface PendingPromotion {
   color: PieceColor;
 }
 
+// Vnaprej nastavljena poteza med razmišljanjem AI (premove).
+export interface Premove {
+  from: Square;
+  to: Square;
+  pieceType: PieceType;
+  color: PieceColor; // barva človeka, ki je nastavil premove
+}
+
+// Zadnji dogodek premove za dostopno (aria-live) najavo.
+export type PremoveNotice = 'set' | 'cancelled' | 'discarded' | 'played';
+
 // Predogled poteze iz zgodovine (issue #13): ob hoveru/fokusu vrstice zgodovine
 // se izvorno in ciljno polje označita na plošči.
 export interface MovePreview {
@@ -108,6 +119,10 @@ export interface GameState {
   aiProgress: AiProgress | null;
   // Izbrana barvna tema šahovnice (issue #11).
   boardTheme: BoardTheme;
+  // Vnaprej nastavljena poteza (premove); null, ko je ni.
+  premove: Premove | null;
+  // Zadnji dogodek premove za aria-live najavo; null, ko ni nič novega.
+  premoveNotice: PremoveNotice | null;
 }
 
 // Component props interfaces
@@ -139,6 +154,7 @@ export interface GameControlsProps {
   onSetAiSettings: (settings: Partial<NonNullable<GameState['aiSettings']>>) => void;
   onPreviewMove: (move: MovePreview | null) => void;
   onSetBoardTheme: (theme: BoardTheme) => void;
+  onCancelPremove?: () => void;
 }
 
 
@@ -164,6 +180,7 @@ export type GameAction =
   | { type: 'REQUEST_PROMOTION'; from: Square; to: Square; color: PieceColor }
   | { type: 'COMPLETE_PROMOTION'; piece: Exclude<PieceType, 'king' | 'pawn'> }
   | { type: 'CANCEL_PROMOTION' }
+  | { type: 'CLEAR_PREMOVE' }
   | { type: 'RESET_GAME' }
   | { type: 'UNDO_MOVE' }
   | { type: 'REDO_MOVE' }

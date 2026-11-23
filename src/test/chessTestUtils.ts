@@ -22,6 +22,8 @@ export function baseGameState(overrides: Partial<GameState> = {}): GameState {
     enPassantTarget: null,
     orientation: 'whiteBottom',
     boardTheme: 'classic',
+    premove: null,
+    premoveNotice: null,
     ...overrides,
   }
 }

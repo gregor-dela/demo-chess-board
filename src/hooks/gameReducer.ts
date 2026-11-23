@@ -48,7 +48,9 @@ export const initialGameState: GameState = seedPositionCounts({
   aiSettings: { aiPlays: 'black', depth: 3, moveTimeMs: 1200, autoAnalyze: false, style: 'balanced' },
   aiThinking: false,
   aiProgress: null,
-  boardTheme: DEFAULT_BOARD_THEME
+  boardTheme: DEFAULT_BOARD_THEME,
+  premove: null,
+  premoveNotice: null
 })
 
 // Game state reducer

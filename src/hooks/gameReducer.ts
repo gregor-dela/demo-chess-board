@@ -1,7 +1,7 @@
 import { GameState, GameAction } from '../types/chess'
 import { createInitialBoard, createInitialCastlingRights, generatePositionKey } from '../utils/chessUtils'
 import { getPieceAtSquare } from '../utils/board'
-import { getValidMoves } from '../utils/moveValidation'
+import { getValidMoves, getPremoveMoves } from '../utils/moveValidation'
 import { DEFAULT_BOARD_THEME } from '../utils/boardThemes'
 import { applyMoveToState, undoMoveInState, redoMoveInState, createMoveFromState } from './moveStateHelpers'
 
@@ -53,6 +53,12 @@ export const initialGameState: GameState = seedPositionCounts({
   premoveNotice: null
 })
 
+/** Ali je aktiven premove način: v pvai, ko je na potezi AI in igra še poteka. */
+const isPremoveTurn = (state: GameState): boolean =>
+  state.mode === 'pvai' &&
+  state.currentPlayer === (state.aiSettings?.aiPlays ?? 'black') &&
+  (state.gameStatus === 'active' || state.gameStatus === 'check')
+
 // Game state reducer
 export const gameReducer = (state: GameState, action: GameAction): GameState => {
   switch (action.type) {
@@ -67,14 +73,32 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       const { square } = action
       const piece = getPieceAtSquare(state.board, square)
 
-      // If clicking on empty square or opponent piece while having a selection, try to move
+      // If clicking on a valid target while having a selection, try to move (navadna poteza ali premove)
       if (state.selectedSquare && state.validMoves.includes(square)) {
         return gameReducer(state, { type: 'MAKE_MOVE', from: state.selectedSquare, to: square })
       }
 
-      // If clicking on own piece, select it
+      // Preklic: klik na izvorno polje obstoječega premove (ali na že izbrano polje)
+      if (state.premove && state.premove.from === square) {
+        return { ...state, premove: null, selectedSquare: null, validMoves: [] }
+      }
+      if (isPremoveTurn(state) && state.selectedSquare === square) {
+        return { ...state, premove: null, selectedSquare: null, validMoves: [] }
+      }
+
+      // AI-jeva lastna figura (njen tok SELECT_SQUARE + MAKE_MOVE)
       if (piece && piece.color === state.currentPlayer) {
         const validMoves = getValidMoves(state.board, square, piece.color, state.castlingRights, state.enPassantTarget)
+        return {
+          ...state,
+          selectedSquare: square,
+          validMoves
+        }
+      }
+
+      // Človekova figura med potezo AI → premove cilji
+      if (piece && isPremoveTurn(state) && piece.color !== state.currentPlayer) {
+        const validMoves = getPremoveMoves(state.board, square, piece.color, state.castlingRights, state.enPassantTarget)
         return {
           ...state,
           selectedSquare: square,
@@ -91,11 +115,12 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     }
 
     case 'DESELECT_SQUARE': {
-      if (!state.selectedSquare) return state
+      if (!state.selectedSquare && !state.premove) return state
       return {
         ...state,
         selectedSquare: null,
-        validMoves: []
+        validMoves: [],
+        premove: null
       }
     }
 
@@ -108,6 +133,17 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
 
       if (!piece || !state.validMoves.includes(to)) {
         return state
+      }
+
+      // Premove: človekova figura med potezo AI → zabeleži vnaprej, ne izvedi
+      if (isPremoveTurn(state) && piece.color !== state.currentPlayer) {
+        return {
+          ...state,
+          premove: { from, to, pieceType: piece.type, color: piece.color },
+          premoveNotice: 'set',
+          selectedSquare: null,
+          validMoves: []
+        }
       }
 
       // Check for promotion candidate: pawn reaching back rank
@@ -155,6 +191,11 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       }
     }
 
+    case 'CLEAR_PREMOVE': {
+      if (!state.premove) return state
+      return { ...state, premove: null, premoveNotice: 'cancelled', selectedSquare: null, validMoves: [] }
+    }
+
     case 'RESET_GAME':
       // Nova igra obdrži izbrano barvno temo plošče (uporabniška nastavitev).
       return { ...initialGameState, boardTheme: state.boardTheme }
@@ -165,22 +206,22 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     }
     case 'TOGGLE_MODE': {
       const next = (state.mode ?? 'pvp') === 'pvai' ? 'pvp' : 'pvai'
-      return { ...state, mode: next }
+      return { ...state, mode: next, premove: null, premoveNotice: null }
     }
     case 'SET_AI_SETTINGS': {
-      return { ...state, aiSettings: { ...(state.aiSettings ?? { aiPlays: 'black' }), ...action.settings } }
+      return { ...state, aiSettings: { ...(state.aiSettings ?? { aiPlays: 'black' }), ...action.settings }, premove: null, premoveNotice: null }
     }
 
     case 'UNDO_MOVE': {
       if (state.moveHistory.length === 0) return state
       const lastMove = state.moveHistory[state.moveHistory.length - 1]
-      return undoMoveInState(state, lastMove)
+      return { ...undoMoveInState(state, lastMove), premove: null, premoveNotice: null }
     }
 
     case 'REDO_MOVE': {
       if (state.redoHistory.length === 0) return state
       const moveToRedo = state.redoHistory[state.redoHistory.length - 1]
-      return redoMoveInState(state, moveToRedo)
+      return { ...redoMoveInState(state, moveToRedo), premove: null, premoveNotice: null }
     }
 
     case 'SET_VALID_MOVES':

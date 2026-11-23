@@ -46,6 +46,10 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     dispatch({ type: 'CANCEL_PROMOTION' })
   }, [bumpAiVersion, dispatch])
 
+  const cancelPremove = useCallback(() => {
+    dispatch({ type: 'CLEAR_PREMOVE' })
+  }, [dispatch])
+
   const toggleOrientation = useCallback(() => {
     dispatch({ type: 'TOGGLE_ORIENTATION' })
   }, [dispatch])
@@ -83,6 +87,7 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     canRedo,
     completePromotion,
     cancelPromotion,
+    cancelPremove,
     toggleOrientation,
     toggleMode,
     setAiSettings,

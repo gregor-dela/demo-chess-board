@@ -22,6 +22,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
     redoMove,
     completePromotion,
     cancelPromotion,
+    cancelPremove,
     toggleOrientation,
     toggleMode,
     setAiSettings,
@@ -51,6 +52,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
           onSetAiSettings={setAiSettings}
           onPreviewMove={setPreviewMove}
           onSetBoardTheme={setBoardTheme}
+          onCancelPremove={cancelPremove}
         />
       </div>
 

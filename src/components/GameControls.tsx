@@ -1,8 +1,15 @@
 import React, { useMemo, useState } from 'react'
-import { BoardTheme, GameControlsProps } from '../types/chess'
+import { BoardTheme, GameControlsProps, GameState } from '../types/chess'
 import ConfirmationDialog from './ConfirmationDialog'
 import { formatPrincipalVariation } from '../utils/notation'
 import { BOARD_THEMES, getBoardThemePalette } from '../utils/boardThemes'
+
+const PREMOVE_NOTICE_TEXT: Record<NonNullable<GameState['premoveNotice']>, string> = {
+  set: 'Premove set',
+  cancelled: 'Premove cancelled',
+  discarded: 'Premove discarded',
+  played: 'Premove played',
+}
 
 function getStatusCopy(gameState: GameControlsProps['gameState']) {
   const playerToMove = gameState.currentPlayer === 'white' ? 'White to move' : 'Black to move'
@@ -58,6 +65,7 @@ const GameControls: React.FC<GameControlsProps> = ({
   onSetAiSettings,
   onPreviewMove,
   onSetBoardTheme,
+  onCancelPremove,
 }) => {
   const [showResetDialog, setShowResetDialog] = useState(false)
   const statusCopy = getStatusCopy(gameState)
@@ -137,6 +145,31 @@ const GameControls: React.FC<GameControlsProps> = ({
           <p>{statusCopy.description}</p>
         </div>
       </section>
+
+      {(gameState.premove || gameState.premoveNotice) && (
+        <section className="control-card control-card--premove" aria-labelledby="premove-title">
+          <p className="control-card__eyebrow">Queued move</p>
+          <h2 id="premove-title" className="control-section-title">Premove</h2>
+          <div role="status" aria-live="polite" aria-atomic="true" data-testid="premove-notice">
+            <p className="control-card__title">
+              {gameState.premove
+                ? `${gameState.premove.from} → ${gameState.premove.to}`
+                : PREMOVE_NOTICE_TEXT[gameState.premoveNotice!]}
+            </p>
+            <p data-testid="premove-announcement">
+              {gameState.premoveNotice ? PREMOVE_NOTICE_TEXT[gameState.premoveNotice] : ''}
+            </p>
+          </div>
+          {gameState.premove && (
+            <button
+              onClick={() => onCancelPremove?.()}
+              className="control-button control-button--secondary"
+            >
+              Cancel premove
+            </button>
+          )}
+        </section>
+      )}
 
       {gameState.mode === 'pvai' && gameState.aiThinking && aiProgress && (
         <section className="control-card control-card--thinking" aria-labelledby="ai-progress-title">

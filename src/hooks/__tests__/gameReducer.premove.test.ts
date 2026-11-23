@@ -72,9 +72,13 @@ describe('gameReducer - premove', () => {
     const withPremove = setPremove(premoveState())
     const selected = gameReducer(withPremove, { type: 'SELECT_SQUARE', square: 'e7' })
     const next = gameReducer(selected, { type: 'MAKE_MOVE', from: 'e7', to: 'e5' })
+    // AI-jeva poteza se izvede ...
     expect(getPiece(next.board, 'e5')?.type).toBe('pawn')
     expect(getPiece(next.board, 'e7')).toBeNull()
-    expect(next.currentPlayer).toBe('white')
+    // ... nato se samodejno izvede še zakonit premove, zato je spet na vrsti AI.
+    expect(getPiece(next.board, 'e4')?.color).toBe('white')
+    expect(next.premove).toBeNull()
+    expect(next.currentPlayer).toBe('black')
   })
 
   it('TOGGLE_MODE in SET_AI_SETTINGS počistita premove', () => {

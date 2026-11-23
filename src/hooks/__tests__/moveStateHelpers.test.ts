@@ -236,3 +236,106 @@ describe('redoMoveInState', () => {
     expect(keyOf(redone)).toBe(keyOf(after))
   })
 })
+
+describe('premove execution (applyMoveToState)', () => {
+  const boardWith = (pieces: Array<[Square, { type: 'pawn' | 'rook' | 'king' | 'queen'; color: 'white' | 'black'; hasMoved: boolean }]>): GameState => {
+    const board = createEmptyBoard()
+    pieces.forEach(([sq, p]) => setPiece(board, sq, p))
+    return baseGameState({ board })
+  }
+
+  test('izvede zakonit premove takoj po potezi AI in vrne vrsto AI', () => {
+    const state = {
+      ...boardWith([
+        ['e1', { type: 'king', color: 'white', hasMoved: false }],
+        ['e8', { type: 'king', color: 'black', hasMoved: false }],
+        ['e2', { type: 'pawn', color: 'white', hasMoved: false }],
+        ['e7', { type: 'pawn', color: 'black', hasMoved: false }],
+      ]),
+      currentPlayer: 'black' as const,
+      premove: { from: 'e2' as Square, to: 'e4' as Square, pieceType: 'pawn' as const, color: 'white' as const },
+    }
+
+    const after = play(state, 'e7', 'e6')
+    expect(getPiece(after.board, 'e4')?.color).toBe('white')
+    expect(getPiece(after.board, 'e2')).toBeNull()
+    expect(after.currentPlayer).toBe('black') // spet AI
+    expect(after.moveHistory).toHaveLength(2)
+    expect(after.premove).toBeNull()
+    expect(after.premoveNotice).toBe('played')
+  })
+
+  test('tiho zavrže nezakonit premove', () => {
+    const state = {
+      ...boardWith([
+        ['e1', { type: 'king', color: 'white', hasMoved: false }],
+        ['e8', { type: 'king', color: 'black', hasMoved: false }],
+        ['e2', { type: 'pawn', color: 'white', hasMoved: false }],
+        ['a7', { type: 'pawn', color: 'black', hasMoved: false }],
+      ]),
+      currentPlayer: 'black' as const,
+      premove: { from: 'e2' as Square, to: 'e5' as Square, pieceType: 'pawn' as const, color: 'white' as const },
+    }
+
+    const after = play(state, 'a7', 'a6')
+    expect(getPiece(after.board, 'e2')?.type).toBe('pawn')
+    expect(after.currentPlayer).toBe('white')
+    expect(after.premove).toBeNull()
+    expect(after.premoveNotice).toBe('discarded')
+  })
+
+  test('promovira premove kmeta v damo', () => {
+    const state = {
+      ...boardWith([
+        ['e1', { type: 'king', color: 'white', hasMoved: false }],
+        ['h6', { type: 'king', color: 'black', hasMoved: false }],
+        ['a7', { type: 'pawn', color: 'white', hasMoved: true }],
+        ['b7', { type: 'pawn', color: 'black', hasMoved: false }],
+      ]),
+      currentPlayer: 'black' as const,
+      premove: { from: 'a7' as Square, to: 'a8' as Square, pieceType: 'pawn' as const, color: 'white' as const },
+    }
+
+    const after = play(state, 'b7', 'b6')
+    expect(getPiece(after.board, 'a8')?.type).toBe('queen')
+    expect(getPiece(after.board, 'a8')?.color).toBe('white')
+    expect(after.moveHistory[1].notation).toBe('a8=Q')
+  })
+
+  test('zavrže premove, ko poteza AI konča igro', () => {
+    const state = {
+      ...boardWith([
+        ['h1', { type: 'king', color: 'white', hasMoved: false }],
+        ['g2', { type: 'pawn', color: 'white', hasMoved: true }],
+        ['h2', { type: 'pawn', color: 'white', hasMoved: true }],
+        ['a8', { type: 'king', color: 'black', hasMoved: false }],
+        ['a2', { type: 'rook', color: 'black', hasMoved: true }],
+      ]),
+      currentPlayer: 'black' as const,
+      premove: { from: 'g2' as Square, to: 'g3' as Square, pieceType: 'pawn' as const, color: 'white' as const },
+    }
+
+    const after = play(state, 'a2', 'a1') // Ra1# — mat belému
+    expect(after.gameStatus).toBe('checkmate')
+    expect(getPiece(after.board, 'g2')?.type).toBe('pawn')
+    expect(after.premove).toBeNull()
+    expect(after.premoveNotice).toBe('discarded')
+    expect(after.moveHistory).toHaveLength(1)
+  })
+
+  test('brez premove ostane vedenje nespremenjeno', () => {
+    const state = {
+      ...boardWith([
+        ['e1', { type: 'king', color: 'white', hasMoved: false }],
+        ['e8', { type: 'king', color: 'black', hasMoved: false }],
+        ['e2', { type: 'pawn', color: 'white', hasMoved: false }],
+        ['e7', { type: 'pawn', color: 'black', hasMoved: false }],
+      ]),
+      currentPlayer: 'black' as const,
+    }
+    const after = play(state, 'e7', 'e6')
+    expect(after.currentPlayer).toBe('white')
+    expect(after.premove).toBeNull()
+    expect(after.premoveNotice).toBeNull()
+  })
+})

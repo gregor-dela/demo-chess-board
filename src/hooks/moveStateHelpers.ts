@@ -14,7 +14,7 @@ import {
   getSquareFromCoordinates,
 } from '../utils/board'
 import { generateAlgebraicNotation } from '../utils/notation'
-import { computeGameStatus, isEnPassantMove } from '../utils/moveValidation'
+import { computeGameStatus, isEnPassantMove, getValidMoves } from '../utils/moveValidation'
 
 /**
  * Zgradi popoln zapis poteze (Move) iz trenutnega stanja in koordinat.
@@ -54,6 +54,14 @@ export const createMoveFromState = (
     prevPositionCounts: state.positionCounts,
   })
 }
+
+/** Končna stanja: ob njih premove zavržemo (ne izvedemo). */
+const isTerminalStatus = (status: GameStatus): boolean =>
+  status === 'checkmate' || status === 'stalemate' || status === 'draw'
+
+/** Ali je cilj promocijsko polje za dano barvo. */
+const isPromotionRank = (square: Square, color: PieceColor): boolean =>
+  (color === 'white' && square[1] === '8') || (color === 'black' && square[1] === '1')
 
 /**
  * Skupna jedrna logika premika: premakne figuro, izvede castling/en passant/promocijo,
@@ -104,7 +112,7 @@ const applyMoveCore = (state: GameState, move: Move): GameState => {
   const finalStatus: GameStatus = isDraw ? 'draw' : computedStatus
   const notation = generateAlgebraicNotation(state.board, move, finalStatus)
 
-  return {
+  const next: GameState = {
     ...state,
     board,
     currentPlayer: opponent,
@@ -118,7 +126,27 @@ const applyMoveCore = (state: GameState, move: Move): GameState => {
     enPassantTarget: nextEnPassantTarget,
     halfMoveClock: newHalfMoveClock,
     positionCounts: newCounts,
+    premove: null,
   }
+
+  // Izvedba vnaprej nastavljene poteze (premove), če je po tej potezi na vrsti njen avtor.
+  const pending = state.premove
+  if (pending && pending.color === next.currentPlayer) {
+    if (!isTerminalStatus(next.gameStatus)) {
+      const legalTargets = getValidMoves(next.board, pending.from, pending.color, next.castlingRights, next.enPassantTarget)
+      if (legalTargets.includes(pending.to)) {
+        const promotion = pending.pieceType === 'pawn' && isPromotionRank(pending.to, pending.color) ? 'queen' : undefined
+        const premoveMove = createMoveFromState(next, pending.from, pending.to, promotion)
+        if (premoveMove) {
+          // `next.premove` je null → rekurzivni klic ne ponovi logike premove.
+          return applyMoveCore({ ...next, premoveNotice: 'played' }, premoveMove)
+        }
+      }
+    }
+    return { ...next, premoveNotice: 'discarded' }
+  }
+
+  return next
 }
 
 /** Izvede potezo na stanju (kot MAKE_MOVE / COMPLETE_PROMOTION). */

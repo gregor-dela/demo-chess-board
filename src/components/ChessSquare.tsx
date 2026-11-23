@@ -2,6 +2,7 @@ import React from 'react'
 import ChessPieceComponent from './ChessPiece'
 import { ChessPiece, Square } from '../types/chess'
 import { isValidSquare, isValidDragData } from '../utils/board'
+import { getPieceSymbol } from '../utils/chessUtils'
 
 interface ChessSquareProps {
   square: Square
@@ -16,6 +17,9 @@ interface ChessSquareProps {
   currentSelected: Square | null
   isLastMove?: boolean
   isPreviewMove?: boolean
+  isPremoveFrom?: boolean
+  isPremoveTo?: boolean
+  ghostPiece?: ChessPiece | null
   tabIndex?: number
 }
 
@@ -32,6 +36,9 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
   currentSelected,
   isLastMove,
   isPreviewMove,
+  isPremoveFrom,
+  isPremoveTo,
+  ghostPiece,
   tabIndex = 0
 }) => {
   const handleClick = () => {
@@ -96,6 +103,7 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
     isValidMove ? 'chess-square-valid-move' : '',
     isLastMove ? 'chess-square-last-move ring-2 ring-yellow-400' : '',
     isPreviewMove ? 'chess-square-preview-move' : '',
+    isPremoveFrom || isPremoveTo ? 'chess-square-premove' : '',
   ].filter(Boolean).join(' ')
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -107,8 +115,8 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
         onPieceDrop(currentSelected as Square, square)
       }
     }
-    // Escape odizbere trenutno izbrano figuro
-    if (e.key === 'Escape' && isSelected) {
+    // Escape odizbere izbrano figuro ali prekliče premove na tem polju
+    if (e.key === 'Escape' && (isSelected || isPremoveFrom)) {
       onDeselect()
     }
   }
@@ -142,6 +150,15 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         />
+      )}
+      {ghostPiece && (
+        <span
+          aria-hidden="true"
+          data-testid={`premove-ghost-${square}`}
+          className={`chess-piece-ghost ${ghostPiece.color === 'black' ? 'chess-piece-ghost--black' : ''}`}
+        >
+          {getPieceSymbol(ghostPiece.type, ghostPiece.color)}
+        </span>
       )}
     </div>
   )

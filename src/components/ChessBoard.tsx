@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react'
 import ChessSquare from './ChessSquare'
 import ErrorBoundary from './ErrorBoundary'
 import { CapturedPiecesTop, CapturedPiecesBottom } from './CapturedPieces'
-import { ChessBoardProps, Square } from '../types/chess'
+import { ChessBoardProps, ChessPiece, Square } from '../types/chess'
 import { getSquareColor, getCoordinatesFromSquare } from '../utils/board'
 import { getBoardThemePalette } from '../utils/boardThemes'
 
@@ -38,6 +38,17 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
   const preview = previewMove
   const { board, currentPlayer } = gameState
 
+  // Premove (vnaprej nastavljena poteza) iz stanja igre.
+  const premove = gameState.premove
+
+  // Ali je aktiven premove način (človek čaka na AI): za takojšnjo izbiro s klikom.
+  const aiColor = gameState.aiSettings?.aiPlays ?? 'black'
+  const isPremoveTurn =
+    gameState.mode === 'pvai' &&
+    currentPlayer === aiColor &&
+    (gameState.gameStatus === 'active' || gameState.gameStatus === 'check')
+  const humanColor = aiColor === 'white' ? 'black' : 'white'
+
   const handleGridKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const arrowKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
     if (!arrowKeys.includes(e.key)) return
@@ -72,10 +83,12 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
     if (e.pointerType !== 'mouse' || e.button !== 0) return
     const [row, col] = getCoordinatesFromSquare(square)
     const piece = board[row][col]
-    if (piece && piece.color === currentPlayer) {
+    if (!piece) return
+    // Navadna izbira (figura na potezi) ali premove izbira (človekova figura med potezo AI)
+    if (piece.color === currentPlayer || (isPremoveTurn && piece.color === humanColor)) {
       onSquareClick(square)
     }
-  }, [board, currentPlayer, onSquareClick])
+  }, [board, currentPlayer, isPremoveTurn, humanColor, onSquareClick])
 
   return (
     <div className="board-stage">
@@ -117,6 +130,11 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
                   const squareColor = getSquareColor(file, rank)
                   const isLastMove = !!lastMove && (lastMove.from === square || lastMove.to === square)
                   const isPreviewMove = !!preview && (preview.from === square || preview.to === square)
+                  const isPremoveFrom = !!premove && premove.from === square
+                  const isPremoveTo = !!premove && premove.to === square
+                  const ghostPiece: ChessPiece | null = isPremoveTo && premove
+                    ? { type: premove.pieceType, color: premove.color, hasMoved: true }
+                    : null
 
                   return (
                     <ChessSquare
@@ -133,6 +151,9 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
                       currentSelected={gameState.selectedSquare}
                       isLastMove={isLastMove}
                       isPreviewMove={isPreviewMove}
+                      isPremoveFrom={isPremoveFrom}
+                      isPremoveTo={isPremoveTo}
+                      ghostPiece={ghostPiece}
                       tabIndex={square === tabbableSquare ? 0 : -1}
                     />
                   )

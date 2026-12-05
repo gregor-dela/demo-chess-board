@@ -40,6 +40,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - prepreči preklic izbire zaradi podvojenega SELECT_SQUARE
 - odda nit dogodkovni zanki med iskanjem, da UI ostane odziven
 - iskanje AI prestavljeno v Web Worker (`aiWorker.ts`, `aiProtocol.ts`, `aiClient.ts`), da glavna nit ostane prosta in je med razmišljanjem AI mogoče izbrati figuro ter nastaviti premove; brez podpore `Worker` (npr. v jsdom) se iskanje varno vrne na sinhrono pot na glavni niti; worker se ponovno uporabi (topla transpozicijska tabela) in uniči ob prekinitvi zahteve
+- premove ponovnega zajema: `getPremoveMoves` zdaj ponudi tudi ciljna polja lastnih figur, ki jih nasprotnik lahko ujame (prej so bila izločena, ker jih zaseda lastna figura), zato je mogoče vnaprej nastaviti ponovni zajem; izvedba ob potezi AI preveri zakonitost in premove po potrebi zavrže (npr. če nasprotnik figure ne ujame)
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)
@@ -67,6 +68,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - sistematični QA prehod v pravem brskalniku (Playwright): prave geste (miš/touch), tipkovnica in bližnjice, posebna pravila šaha (rokada, mimohod, promocija, trojna ponovitev, šah-mat), polni axe pregled v vseh stanjih in meritve delovanja — na podlagi tega dodani regresijski testi v `KeyboardMoves.test.tsx` (Escape odizbere figuro, en sam tab stop na plošči, premik fokusa s puščicami)
 - iskanje AI zunaj glavne niti: testi `computeBestMoveProgressAsync` in `runAiRequest` (`aiClient.test.ts`) — sinhroni fallback brez `Worker`, worker pot z lažnim `Worker` (posredovanje napredka, ponovna uporaba), napaka iz workerja/`onerror`, prekinitev potrošnika (terminate) ter ne-`Error` napaka
 - ročna verifikacija v pravem brskalniku (Playwright): med razmišljanjem AI (globina 6) je klik obdelan in premove nastavljen (`Premove set`) ter po potezi AI izveden (`Premove played`)
+- premove ponovnega zajema: testi `getPremoveMoves` (ponudba cilja lastne figure, ki jo nasprotnik napada, za kmeta in skakača ter odsotnost cilja, če figure nihče ne napada) in regresijski test izvedbe v `applyMoveToState` (nasprotnik ujame figuro, premove ponovni zajem se izvede, `premoveNotice: 'played'`)
 
 ### Dokumentacija
 - označi #11 (board theming) kot zaključen v `docs/MILESTONES.md` in osveži napredek milestona v1.0

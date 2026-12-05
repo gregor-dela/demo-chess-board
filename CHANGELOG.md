@@ -37,6 +37,8 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - tipkovnica: `Escape` zdaj res odizbere izbrano figuro prek nove akcije `DESELECT_SQUARE` (prej je klic `onSquareClick` isto figuro znova izbral, zato je bil Escape brez učinka)
 - dostopnost: indeks poteze v grafični zgodovini (`.history-row__index`) ima `slate-400` namesto `slate-500`, s čimer ustreza pragu kontrasta WCAG AA (axe `color-contrast`, serious)
 - dopolni sekcijo Neizdano namesto prepisa
+- prepreči preklic izbire zaradi podvojenega SELECT_SQUARE
+- odda nit dogodkovni zanki med iskanjem, da UI ostane odziven
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)
@@ -74,6 +76,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - označi preostale smell-e (CS-001–CS-004, CS-006–CS-008, CS-010, CS-012, CS-013, CS-015, CS-016) kot rešene v `docs/CODE_SMELLS.md` z navedenimi testi
 - sinhroniziraj `docs/MILESTONES.md`: MVP milestone 100 %, v1.0 odraža dokončan tehnični dolg in preostale UX/QA postavke
 - zabeleži pravilo angleške ključne besede `Closes #N` za samodejno zapiranje izdaj (AGENTS.md)
+- add implementation plan and design spec
 
 ### Vzdrževanje
 - postopno dvigni pragove pokritosti na 90/85/90/90 (vmesni korak proti DoD v1.0)
@@ -83,6 +86,14 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - posodobi CHANGELOG za izboljšano matiranje v končnicah
 - sinhroniziraj marker `.changelog-last-sha` (#5, #10)
 - dodaj playwright in uredi devDependencies
+
+### Dodano
+- add premove panel with cancel and live announcements
+- show premove highlights and ghost piece on the board
+- execute or discard premove after AI move
+- handle premove set/cancel/clear in game reducer
+- add getPremoveMoves pseudo-legal target generator
+- add Premove model and state scaffolding
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

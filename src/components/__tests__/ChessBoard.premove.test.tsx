@@ -20,6 +20,22 @@ const pvaiState = (overrides: Partial<GameState> = {}): GameState => {
   })
 }
 
+/**
+ * jsdom ne podpira PointerEvent, zato zgradimo MouseEvent in mu ročno dodamo
+ * `pointerType`, da React-ov sintetični pointer dogodek dobi pravo vrednost.
+ */
+const firePointerDown = (el: Element, init: { pointerType?: string; button?: number } = {}) => {
+  const event = new MouseEvent('pointerdown', {
+    bubbles: true,
+    cancelable: true,
+    button: init.button ?? 0,
+  })
+  if (init.pointerType !== undefined) {
+    Object.defineProperty(event, 'pointerType', { value: init.pointerType, configurable: true })
+  }
+  fireEvent(el, event)
+}
+
 const Harness: React.FC<{ initialState: GameState }> = ({ initialState }) => {
   const [state, dispatch] = useReducer(gameReducer, initialState)
   return (
@@ -56,6 +72,73 @@ describe('ChessBoard - premove', () => {
 
     expect(container.querySelector('[data-square="e2"]')).toHaveClass('chess-square-premove')
     expect(container.querySelector('[data-square="e4"]')).toHaveClass('chess-square-premove')
+    expect(screen.getByTestId('premove-ghost-e4')).toBeInTheDocument()
+  })
+
+  it('regresija: mišji klik (pointerdown + click) med potezo AI ohrani izbiro in nastavi premove', () => {
+    const { container } = render(<Harness initialState={pvaiState()} />)
+    const e2 = container.querySelector('[data-square="e2"]') as Element
+    const e4 = container.querySelector('[data-square="e4"]') as Element
+
+    // Realen mišji klik sproži pointerdown IN click na istem polju; druga izbira
+    // istega polja ne sme takoj preklicati pravkar nastavljene izbire.
+    firePointerDown(e2, { pointerType: 'mouse', button: 0 })
+    fireEvent.click(e2)
+    expect(e2).toHaveClass('chess-square-selected')
+
+    // Klik na cilj (pointerdown na praznem polju ne naredi nič, click izbere cilj).
+    firePointerDown(e4, { pointerType: 'mouse', button: 0 })
+    fireEvent.click(e4)
+
+    expect(container.querySelector('[data-square="e2"]')).toHaveClass('chess-square-premove')
+    expect(container.querySelector('[data-square="e4"]')).toHaveClass('chess-square-premove')
+    expect(screen.getByTestId('premove-ghost-e4')).toBeInTheDocument()
+  })
+
+  it('regresija: dotik (touchStart + click) med potezo AI ohrani izbiro in nastavi premove', () => {
+    const { container } = render(<Harness initialState={pvaiState()} />)
+    const e2 = container.querySelector('[data-square="e2"]') as Element
+    const e4 = container.querySelector('[data-square="e4"]') as Element
+
+    // Dotik na mobilnih napravah sproži touchStart, touchEnd in nato še `click`.
+    fireEvent.touchStart(e2)
+    fireEvent.touchEnd(e2)
+    fireEvent.click(e2)
+    expect(e2).toHaveClass('chess-square-selected')
+
+    fireEvent.touchStart(e4)
+    fireEvent.touchEnd(e4)
+    fireEvent.click(e4)
+
+    expect(container.querySelector('[data-square="e2"]')).toHaveClass('chess-square-premove')
+    expect(container.querySelector('[data-square="e4"]')).toHaveClass('chess-square-premove')
+    expect(screen.getByTestId('premove-ghost-e4')).toBeInTheDocument()
+  })
+
+  it('regresija: vlečenje (pointerdown + drag) med potezo AI nastavi premove', () => {
+    const { container } = render(<Harness initialState={pvaiState()} />)
+    const fromSquare = container.querySelector('[data-square="e2"]') as Element
+    const pieceEl = fromSquare.querySelector('.chess-piece') as Element
+    const toSquare = container.querySelector('[data-square="e4"]') as Element
+
+    const store: Record<string, string> = {}
+    const dt = {
+      setData: (type: string, val: string) => { store[type] = String(val) },
+      getData: (type: string) => store[type] ?? '',
+      clearData: () => { Object.keys(store).forEach((k) => delete store[k]) },
+      dropEffect: 'move',
+      effectAllowed: 'all',
+      files: [],
+      items: [],
+      types: [],
+    } as unknown as DataTransfer
+
+    firePointerDown(fromSquare, { pointerType: 'mouse', button: 0 })
+    fireEvent.dragStart(pieceEl, { dataTransfer: dt })
+    fireEvent.dragOver(toSquare, { dataTransfer: dt })
+    fireEvent.drop(toSquare, { dataTransfer: dt })
+
+    expect(container.querySelector('[data-square="e2"]')).toHaveClass('chess-square-premove')
     expect(screen.getByTestId('premove-ghost-e4')).toBeInTheDocument()
   })
 })

@@ -79,15 +79,17 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
   // Takojšnja izbira (issue: hitrejše vlečenje): ob pritisku z miško se figura
   // izbere in prikažejo se veljavne poteze, še preden se sproži nativni drag —
   // tako se odzivnost približa chess.com.
-  const handleSquarePointerDown = useCallback((square: Square, e: React.PointerEvent) => {
-    if (e.pointerType !== 'mouse' || e.button !== 0) return
+  const handleSquarePointerDown = useCallback((square: Square, e: React.PointerEvent): boolean => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return false
     const [row, col] = getCoordinatesFromSquare(square)
     const piece = board[row][col]
-    if (!piece) return
+    if (!piece) return false
     // Navadna izbira (figura na potezi) ali premove izbira (človekova figura med potezo AI)
     if (piece.color === currentPlayer || (isPremoveTurn && piece.color === humanColor)) {
       onSquareClick(square)
+      return true
     }
+    return false
   }, [board, currentPlayer, isPremoveTurn, humanColor, onSquareClick])
 
   return (

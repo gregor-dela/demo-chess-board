@@ -13,7 +13,8 @@ interface ChessSquareProps {
   onSquareClick: (square: Square) => void
   onPieceDrop: (from: Square, to: Square) => void
   onDeselect: () => void
-  onSquarePointerDown?: (square: Square, e: React.PointerEvent) => void
+  /** Vrne `true`, če je pointerdown že sprožil izbiro (da preskočimo podvojen `click`). */
+  onSquarePointerDown?: (square: Square, e: React.PointerEvent) => boolean | void
   currentSelected: Square | null
   isLastMove?: boolean
   isPreviewMove?: boolean
@@ -41,12 +42,22 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
   ghostPiece,
   tabIndex = 0
 }) => {
+  // Ali je izbiro na tem polju v tem gibu že sprožil pointerdown/dotik? Če da,
+  // moramo preskočiti `click`, ki sledi istemu gibu — sicer bi dvojna izbira
+  // istega polja v premove načinu takoj preklicala pravkar nastavljeno izbiro.
+  const gestureSelectedRef = React.useRef(false)
+
   const handleClick = () => {
+    if (gestureSelectedRef.current) {
+      gestureSelectedRef.current = false
+      return
+    }
     onSquareClick(square)
   }
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    onSquarePointerDown?.(square, e)
+    // Vsak nov pritisk začne nov gib: ponastavi zastavico glede na izid.
+    gestureSelectedRef.current = onSquarePointerDown?.(square, e) === true
   }
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -77,13 +88,17 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
   }
 
   const handleDragStart = (dragSquare: Square) => {
-    // Piece drag started - could trigger selection
+    // Izbira je ob pritisku z miško že opravljena; ponoven SELECT_SQUARE istega
+    // polja bi v premove načinu preklical pravkar nastavljeno izbiro.
+    if (gestureSelectedRef.current) return
     onSquareClick(dragSquare)
   }
 
   // Touch support: tap to select, tap destination to move
   const handleTouchStart = () => {
     onSquareClick(square)
+    // Dotik sam izbere polje; `click`, ki mu sledi, mora biti preskočen.
+    gestureSelectedRef.current = true
   }
 
   const handleTouchEnd = () => {

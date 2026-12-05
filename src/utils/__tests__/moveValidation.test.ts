@@ -721,4 +721,33 @@ describe('getPremoveMoves (premove)', () => {
     expect(kingMoves).toContain('d1')
     expect(kingMoves).toContain('e2')
   })
+
+  it('ponudi ponovni zajem kmeta na polje lastne figure, ki jo nasprotnik napada', () => {
+    const board = createCustomBoard([
+      { position: pos(3, 5), piece: createPiece('pawn', 'black', true) }, // f5 – napada e4
+      { position: pos(4, 4), piece: createPiece('pawn', 'white', true) }, // e4 – lastna figura, ujeta
+      { position: pos(5, 3), piece: createPiece('pawn', 'white', true) }, // d3 – kandidat za recapture
+    ])
+    const moves = getPremoveMoves(board, 'd3', 'white')
+    expect(moves).toContain('e4')
+  })
+
+  it('ponudi ponovni zajem skakača na polje lastne figure, ki jo nasprotnik napada', () => {
+    const board = createCustomBoard([
+      { position: pos(2, 4), piece: createPiece('pawn', 'black', true) }, // e6 – napada d5
+      { position: pos(3, 3), piece: createPiece('pawn', 'white', true) }, // d5 – lastna figura, ujeta
+      { position: pos(5, 2), piece: createPiece('knight', 'white', true) }, // c3
+    ])
+    const moves = getPremoveMoves(board, 'c3', 'white')
+    expect(moves).toContain('d5')
+  })
+
+  it('ne ponudi polja lastne figure, ki je nasprotnik ne more ujeti', () => {
+    const board = createCustomBoard([
+      { position: pos(3, 3), piece: createPiece('pawn', 'white', true) }, // d5 – lastna figura, ni napadena
+      { position: pos(5, 2), piece: createPiece('knight', 'white', true) }, // c3
+    ])
+    const moves = getPremoveMoves(board, 'c3', 'white')
+    expect(moves).not.toContain('d5')
+  })
 })

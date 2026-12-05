@@ -338,4 +338,25 @@ describe('premove execution (applyMoveToState)', () => {
     expect(after.premove).toBeNull()
     expect(after.premoveNotice).toBeNull()
   })
+
+  test('izvede premove ponovnega zajema, ko nasprotnik ujame figuro', () => {
+    const state = {
+      ...boardWith([
+        ['e1', { type: 'king', color: 'white', hasMoved: false }],
+        ['h8', { type: 'king', color: 'black', hasMoved: false }],
+        ['d3', { type: 'pawn', color: 'white', hasMoved: true }], // recapture kandidat
+        ['e4', { type: 'pawn', color: 'white', hasMoved: true }], // figura, ki jo AI ujame
+        ['f5', { type: 'pawn', color: 'black', hasMoved: true }], // AI kmet, ki ujame e4
+      ]),
+      currentPlayer: 'black' as const,
+      premove: { from: 'd3' as Square, to: 'e4' as Square, pieceType: 'pawn' as const, color: 'white' as const },
+    }
+
+    const after = play(state, 'f5', 'e4') // AI: f5xe4
+    expect(getPiece(after.board, 'e4')?.color).toBe('white') // ponovni zajem uspel
+    expect(getPiece(after.board, 'd3')).toBeNull()
+    expect(after.moveHistory).toHaveLength(2)
+    expect(after.premove).toBeNull()
+    expect(after.premoveNotice).toBe('played')
+  })
 })

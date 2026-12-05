@@ -48,10 +48,26 @@ export const getValidMoves = (board: Board, square: Square, color: PieceColor, c
   return moves.filter((to) => isMoveLegal(board, square, to, piece.color, enPassantTarget))
 }
 
+// Ali polje `target` napada katera koli figura barve `byColor` (brez ozira na zasedenost cilja).
+const isSquareAttackedBy = (board: Board, target: Square, byColor: PieceColor): boolean => {
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const cell = board[r][c]
+      if (cell && cell.color === byColor && attacksSquare(board, getSquareFromCoordinates(r, c), cell, target)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
 /**
  * Psevdo-zakoniti cilji za premove: geometrija figure + pravice (rokada) + en passant,
  * BREZ filtra "bi bil moj kralj v šahu" (pozicija se bo še spremenila).
- * Pri kmetu so dovoljene tudi diagonale na še prazna polja (kot chess.com).
+ * Pri kmetu so dovoljene tudi diagonale na še prazna polja (kot chess.com), pri vseh
+ * figurah pa tudi polja lastnih figur, ki jih nasprotnik lahko ujame — tako lahko
+ * vnaprej nastavimo ponovni zajem (recapture). Izvedba pozneje preveri zakonitost in
+ * premove zavrže, če se pozicija ni spremenila (figura ni bila ujeta).
  */
 export const getPremoveMoves = (board: Board, square: Square, color: PieceColor, castlingRights?: CastlingRights, enPassantTarget?: Square | null): Square[] => {
   const piece = getPieceAtSquare(board, square)
@@ -67,6 +83,19 @@ export const getPremoveMoves = (board: Board, square: Square, color: PieceColor,
       if (isValidSquare(diagonal) && isEmptySquare(board, diagonal)) {
         moves.push(diagonal)
       }
+    }
+  }
+
+  // Ponovni zajem: ciljno polje trenutno zaseda lastna figura, ki jo nasprotnik lahko
+  // ujame. Dovoli premove na tako polje; ob izvedbi se preveri zakonitost.
+  const opponent: PieceColor = color === 'white' ? 'black' : 'white'
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const target = getSquareFromCoordinates(r, c)
+      if (target === square) continue
+      if (!isOwnPiece(board, target, color)) continue
+      if (!attacksSquare(board, square, piece, target)) continue
+      if (isSquareAttackedBy(board, target, opponent)) moves.push(target)
     }
   }
 

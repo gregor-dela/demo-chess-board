@@ -7,6 +7,14 @@ import { getBookMove } from './openingBook'
 const GLOBAL_TT: Map<bigint, TTEntry> = new Map()
 const TT_MAX_SIZE = 100000
 
+/**
+ * Odda kontrolo dogodkovni zanki na naslednje makroopravilo. Iskalnik je sicer
+ * sinhron, zato brez tega zasede glavno nit in UI se ne more izrisati (npr. poteza
+ * človeka) niti obdelati uporabniških klicev (nastavitev premove med razmišljanjem AI).
+ */
+const yieldToEventLoop = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0))
+
 export function resetTranspositionTable(): void {
   GLOBAL_TT.clear()
   resetSearchGlobals()
@@ -95,6 +103,9 @@ export async function* computeBestMoveProgress(
       bestMove: best,
     }
     d++
+    // Med globinami sprosti glavno nit, da brskalnik izriše UI in obdela morebitne
+    // uporabniške klice (npr. nastavitev premove med razmišljanjem AI).
+    await yieldToEventLoop()
   }
   pruneTranspositionTable(tt)
 }

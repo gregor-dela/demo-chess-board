@@ -3,6 +3,14 @@ import { GameAction, GameState, Square } from '../types/chess'
 import { computeBestMoveProgress } from '../engine/ai'
 
 /**
+ * Odda kontrolo dogodkovni zanki na naslednje makroopravilo. Iskanje AI je sinhrono
+ * (zasede glavno nit), zato brez tega brskalnik ne more izrisati poteze človeka niti
+ * obdelati klicev. `await` na mikroopravilu tega ne omogoči.
+ */
+const yieldToEventLoop = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0))
+
+/**
  * Upravlja življenjski cikel AI poteze:
  * - samodejno zahteva potezo, ko je v pvai načinu na potezi AI
  * - med iskanjem sproti objavlja napredek (`SET_AI_PROGRESS`) za UI (issue #14)
@@ -28,6 +36,10 @@ export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction
     aiBusyRef.current = true
     dispatch({ type: 'SET_AI_THINKING', value: true })
     try {
+      // Oddamo nit brskalniku, preden zasedemo glavno nit z iskanjem: tako se izrišejo
+      // poteza človeka, indikator "AI is thinking" in morebitni predhodni premove.
+      await yieldToEventLoop()
+      if (aiVersionRef.current !== versionAtRequest) return
       let best: { from: Square; to: Square } | null = null
       const progressStream = computeBestMoveProgress(
         gameState,
@@ -43,6 +55,10 @@ export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction
         return
       }
       if (best) {
+        // Zadnje okno med razmišljanjem in potezo: obdelaj še morebitni klik premove,
+        // preden AI odigra, da ga `applyMoveCore` lahko takoj izvede.
+        await yieldToEventLoop()
+        if (aiVersionRef.current !== versionAtRequest) return
         dispatch({ type: 'SELECT_SQUARE', square: best.from })
         dispatch({ type: 'MAKE_MOVE', from: best.from, to: best.to })
       }

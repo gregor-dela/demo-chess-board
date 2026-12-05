@@ -33,8 +33,8 @@ function pvAiBlackToMove(): GameState {
 const actions = (dispatch: ReturnType<typeof vi.fn>): GameAction[] =>
   (dispatch.mock.calls as [GameAction][]).map(([a]) => a)
 
-const flush = () => act(async () => {
-  await new Promise((resolve) => setTimeout(resolve, 0))
+const flush = (ms = 20) => act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, ms))
 })
 
 describe('useAIManager - napredek iskanja (issue #14)', () => {
@@ -131,5 +131,53 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
 
     expect(mocks.computeBestMoveProgress).not.toHaveBeenCalled()
     expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('pred izvedbo poteze odda nit, da okno za premove ni preskočeno', async () => {
+    const order: string[] = []
+    mocks.computeBestMoveProgress.mockImplementation(async function* () {
+      yield progressAt(1, { from: 'e7', to: 'e5' })
+      order.push('progress')
+    })
+
+    const dispatch = vi.fn((action: GameAction) => {
+      if (action.type === 'MAKE_MOVE') order.push('make-move')
+    })
+    renderHook(() => useAIManager(pvAiBlackToMove(), dispatch))
+    // Makroopravilo, ki ponazarja klik premove med razmišljanjem AI.
+    setTimeout(() => order.push('premove-click'), 0)
+    await flush()
+
+    expect(order).toEqual(['progress', 'premove-click', 'make-move'])
+  })
+
+  it('preklic takoj po zahtevi (pred iskanjem) prepreči iskanje in potezo', async () => {
+    mocks.computeBestMoveProgress.mockImplementation(async function* () {
+      yield progressAt(1, { from: 'e7', to: 'e5' })
+    })
+
+    const dispatch = vi.fn()
+    const { result } = renderHook(() => useAIManager(pvAiBlackToMove(), dispatch))
+    act(() => {
+      result.current.bumpAiVersion()
+    })
+    await flush()
+
+    expect(mocks.computeBestMoveProgress).not.toHaveBeenCalled()
+    expect(actions(dispatch).filter((a) => a.type === 'MAKE_MOVE')).toHaveLength(0)
+  })
+
+  it('preklic v oknu po iskanju (pred odigrano potezo) prepreči izvedbo', async () => {
+    mocks.computeBestMoveProgress.mockImplementation(async function* () {
+      yield progressAt(1, { from: 'e7', to: 'e5' })
+    })
+
+    const dispatch = vi.fn()
+    const { result } = renderHook(() => useAIManager(pvAiBlackToMove(), dispatch))
+    // Preklic kmalu po zahtevi: poteče v oknu med koncem iskanja in odigrano potezo.
+    setTimeout(() => result.current.bumpAiVersion(), 0)
+    await flush()
+
+    expect(actions(dispatch).filter((a) => a.type === 'MAKE_MOVE')).toHaveLength(0)
   })
 })

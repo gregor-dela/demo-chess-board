@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computeBestMove, computeBestMoveProgress, resetTranspositionTable } from '../ai'
 import { initialGameState } from '../../hooks/useChessGame'
 import { createInitialBoard } from '../../utils/chessUtils'
@@ -148,6 +148,17 @@ describe('computeBestMoveProgress (issue #14)', () => {
     const move = await computeBestMove(state, 2, 2000)
     expect(move).not.toBeNull()
     expect(getPieceAtSquare(state.board, move!.from)?.color).toBe('white')
+  })
+
+  it('med globinami odda kontrolo dogodkovni zanki, da UI lahko obdela premove', async () => {
+    const state = baseState({ board: queenBoard('white'), currentPlayer: 'white' })
+    const spy = vi.spyOn(globalThis, 'setTimeout')
+    const progress = await collect(state, 2, 3000)
+
+    expect(progress.map((p) => p.depth)).toEqual([1, 2])
+    // Po vsaki dokončani globini vsaj en yield na makroopravilo (setTimeout).
+    expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2)
+    spy.mockRestore()
   })
 
   describe('časovni budžet', () => {

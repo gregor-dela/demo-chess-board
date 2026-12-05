@@ -11,5 +11,6 @@ export const useGameState = (initialState: GameState = initialGameState): {
   dispatch: Dispatch<GameAction>
 } => {
   const [gameState, dispatch] = useReducer(gameReducer, initialState, seedPositionCounts)
+
   return { gameState, dispatch }
 }

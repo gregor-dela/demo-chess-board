@@ -18,6 +18,9 @@ export default defineConfig({
       exclude: [
         'src/main.tsx',
         'src/App.tsx',
+        // Vstopna točka Web Workerja se v jsdom ne izvede (ni WorkerGlobalScope);
+        // njeno logiko pokriva aiProtocol/aiClient.
+        'src/engine/aiWorker.ts',
         'src/types/**',
         'src/test/**',
         'src/**/__tests__/**',

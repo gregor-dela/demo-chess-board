@@ -1,11 +1,12 @@
 import { Dispatch, useCallback, useEffect, useRef } from 'react'
 import { GameAction, GameState, Square } from '../types/chess'
-import { computeBestMoveProgress } from '../engine/ai'
+import { computeBestMoveProgressAsync } from '../engine/aiClient'
 
 /**
- * Odda kontrolo dogodkovni zanki na naslednje makroopravilo. Iskanje AI je sinhrono
- * (zasede glavno nit), zato brez tega brskalnik ne more izrisati poteze človeka niti
- * obdelati klicev. `await` na mikroopravilu tega ne omogoči.
+ * Odda kontrolo dogodkovni zanki na naslednje makroopravilo. Iskanje AI pri večjih
+ * globinah traja več sekund; brez tega brskalnik ne bi izrisal poteze človeka niti
+ * obdelal klicev pred začetkom iskanja (iskanje sicer teče v workerju, `yield` pa
+ * zagotovi, da se indikator in poteza izrišeta). `await` na mikroopravilu ne zadošča.
  */
 const yieldToEventLoop = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 0))
@@ -41,7 +42,7 @@ export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction
       await yieldToEventLoop()
       if (aiVersionRef.current !== versionAtRequest) return
       let best: { from: Square; to: Square } | null = null
-      const progressStream = computeBestMoveProgress(
+      const progressStream = computeBestMoveProgressAsync(
         gameState,
         gameState.aiSettings?.depth ?? 3,
         gameState.aiSettings?.moveTimeMs ?? 1000

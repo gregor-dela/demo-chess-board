@@ -25,7 +25,7 @@ Interaktivni prototip (izven kode aplikacije): `.trae/demo/premove-demo.html`.
 ## Ne-cilji
 
 - Brez vrste več potez, brez premove v `pvp`, brez premove med lastnim (človekovim) krogom.
-- Brez sprememb AI iskanja/engine.
+- Brez sprememb moči/ocenjevanja AI (globina, stil, ocena ostanejo enaki). Iskanje se izvede zunaj glavne niti (Web Worker), da glavna nit ostane prosta in je premove mogoče nastaviti med razmišljanjem AI; brez podpore `Worker` se iskanje varno vrne na sinhrono pot.
 - Brez spremembe obstoječe logike navadnih potez, undo/redo, promocije, drag&drop ali tipkovnice.
 
 ## Vedenje (uporabniška izkušnja)

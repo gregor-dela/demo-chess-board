@@ -3,7 +3,7 @@ import { search, resetSearchGlobals, captureOrderScore } from '../search'
 import { createSearchStats, SearchInterruptedError } from '../searchLimits'
 import { BOARD_SIZE } from '../../utils/board'
 import { initialGameState, gameReducer } from '../../hooks/gameReducer'
-import { position } from '../../test/chessTestUtils'
+import { KIWIPETE_FEN, parseFen, position } from '../../test/chessTestUtils'
 import type { Board, CastlingRights, ChessPiece, GameState, Square } from '../../types/chess'
 import { isStalemate, isInsufficientMaterial } from '../../utils/moveValidation'
 
@@ -153,6 +153,25 @@ describe('[CS-015] Performance: search optimizacija - Issue #8', () => {
   })
 
   describe('Task 16: SearchStats determinism and zero-overhead opt-in', () => {
+    test('a quiet depth-one search counts each horizon visit only in quiescence', () => {
+      const stats = createSearchStats()
+      search(initialBoard, turn, initialRights, null, 1, -Infinity, Infinity,
+        new Map(), 0, 0, undefined, { deadline: Infinity, now: () => 0, stats })
+      expect(stats.nodes).toBe(1)
+      expect(stats.qNodes).toBeGreaterThanOrEqual(20)
+      expect(stats.qNodes).toBe(stats.evaluations)
+    })
+
+    test('finishes the first Kiwipete iteration within a bounded tactical search', () => {
+      const { board, turn, rights, enPassant } = parseFen(KIWIPETE_FEN)
+      const stats = createSearchStats()
+      const result = search(board, turn, rights, enPassant, 1, -Infinity, Infinity,
+        new Map(), 0, 0, { history: {}, path: new Map() },
+        { deadline: performance.now() + 5000, now: () => performance.now(), stats, maxNodes: 15000 })
+      expect(result.move).toEqual({ from: 'e2', to: 'a6' })
+      expect(result.score).toBe(92)
+    })
+
     test('counts match repeated fixed-depth runs', () => {
       const runWithStats = () => {
         resetSearchGlobals()

@@ -58,6 +58,23 @@ function genCaptureMoves(board: Board, color: PieceColor, rights: CastlingRights
   return moves
 }
 
+// Try high-value captures first, including captures that escape check.
+// Keep quiet evasions in generator order and never prune a legal reply.
+function orderQuiescenceMoves(board: Board, moves: EngineMove[], enPassant: Square | null): void {
+  if (moves.length < 2) return
+  const priority = (move: EngineMove): number => {
+    const mover = pieceAt(board, move.from)!
+    const victim = mover.type === 'pawn' && move.to === enPassant
+      ? 'pawn'
+      : pieceAt(board, move.to)?.type
+    const gain = (victim ? pieceValues[victim] : 0) +
+      (move.promotion ? pieceValues[move.promotion] - pieceValues.pawn : 0)
+    // The attacker breaks ties only, even when it is a queen.
+    return gain ? gain * (pieceValues.queen + 1) - pieceValues[mover.type] : 0
+  }
+  moves.sort((a, b) => priority(b) - priority(a))
+}
+
 export function captureOrderScore(victim: ChessPiece, mover: ChessPiece): number {
   return 1000 + pieceValues[victim.type] - pieceValues[mover.type]
 }
@@ -186,7 +203,6 @@ export function search(board: Board, turn: PieceColor, rights: CastlingRights, e
 
 function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext, limits?: SearchLimits, moveIndex?: number): { score: number, move?: EngineMove } {
   checkLimits(limits)
-  if (limits?.stats) limits.stats.nodes++
   alpha = Math.max(alpha, -INF)
   beta = Math.min(beta, INF)
   const origAlpha = alpha
@@ -200,12 +216,14 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     isNullMove: Boolean(repCtx?.synthetic),
     moveIndex,
   })
-  if (isInsufficientMaterial(board)) return { score: 0 }
   const inCheck = isKingInCheck(board, turn)
   if (inCheck) depth = Math.max(0, depth + 1)
   if (depth === 0) {
     return quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx, limits)
   }
+  // Quiescence accounts for its own visits, including the horizon position.
+  if (limits?.stats) limits.stats.nodes++
+  if (isInsufficientMaterial(board)) return { score: 0 }
   const key = zobristHash(board, turn, rights, enPassant)
   const ctxKey = drawContextKey(repCtx)
   const ttEntry = tt?.get(key)
@@ -417,6 +435,7 @@ function quiescenceNode(
     if (evasions.length === 0) {
       return { score: -(MATE - ply) }
     }
+    orderQuiescenceMoves(board, evasions, enPassant)
     for (const m of evasions) {
       checkLimits(limits)
       if (limits?.stats) limits.stats.searchedApplications++
@@ -454,6 +473,7 @@ function quiescenceNode(
   if (standPat >= beta) return { score: beta }
   if (alpha < standPat) alpha = standPat
   const caps = genCaptureMoves(board, turn, rights, enPassant)
+  orderQuiescenceMoves(board, caps, enPassant)
   for (const m of caps) {
     checkLimits(limits)
     if (limits?.stats) limits.stats.searchedApplications++

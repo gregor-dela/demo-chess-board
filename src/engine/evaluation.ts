@@ -443,6 +443,14 @@ function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveCloc
   return strongIsWhite ? s : -s
 }
 
+const MAX_PHASE = 16
+
+export function phaseWeights(nonPawnPhase: number): { mg: number; eg: number } {
+  const clamped = Math.max(0, Math.min(MAX_PHASE, nonPawnPhase))
+  const mg = clamped / MAX_PHASE
+  return { mg, eg: 1 - mg }
+}
+
 export function evaluate(board: Board, turn: PieceColor, halfMoveClock = 0): number {
   let scoreMg = 0
   let scoreEg = 0
@@ -472,10 +480,7 @@ export function evaluate(board: Board, turn: PieceColor, halfMoveClock = 0): num
   const egExtras = commonExtras + Math.floor(kingSafe * 0.6) + Math.floor(kingDangerScore * 0.6)
   scoreMg += mgExtras
   scoreEg += egExtras
-  const maxPhase = 16
-  if (phase > maxPhase) phase = maxPhase
-  const egWeight = phase / maxPhase
-  const mgWeight = 1 - egWeight
+  const { mg: mgWeight, eg: egWeight } = phaseWeights(phase)
   const tapered = Math.floor(scoreMg * mgWeight + scoreEg * egWeight)
   const endgameHeur = forcedMateEndgameHeuristic(board, turn, halfMoveClock)
   const final = tapered + endgameHeur * 3

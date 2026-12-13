@@ -1,4 +1,4 @@
-import { evaluate, kingDanger, kingSafety } from '../evaluation'
+import { evaluate, kingDanger, kingSafety, phaseWeights } from '../evaluation'
 import { createEmptyBoard, position } from '../../test/chessTestUtils'
 
 test('doubled pawns penalize white', () => {
@@ -124,4 +124,73 @@ test('white king safety looks toward rank two', () => {
   expect(kingDanger(blackAttackedH7)).toBeGreaterThan(kingDanger(blackNeutralD7))
   expect(evaluate(blackAttackedF7, 'black', 0)).toBeLessThan(evaluate(blackNeutralD7, 'black', 0))
   expect(evaluate(blackAttackedH7, 'black', 0)).toBeLessThan(evaluate(blackNeutralD7, 'black', 0))
+})
+
+test('phase weights favor middlegame with material and endgame when material is gone', () => {
+  expect(phaseWeights(0)).toEqual({ mg: 0, eg: 1 })
+  expect(phaseWeights(8)).toEqual({ mg: 0.5, eg: 0.5 })
+  expect(phaseWeights(16)).toEqual({ mg: 1, eg: 0 })
+  expect(phaseWeights(24)).toEqual({ mg: 1, eg: 0 })
+  expect(phaseWeights(-4)).toEqual({ mg: 0, eg: 1 })
+
+  // In a king+pawn endgame (phase 0), evaluate uses endgame weights (eg=1, mg=0), so PST is scaled by 0.6
+  // whereas with full middlegame material (phase >= 16), mg=1 gives full king-safety weight.
+  const egBoard = position({
+    g1: { type: 'king', color: 'white', hasMoved: true },
+    a8: { type: 'king', color: 'black', hasMoved: true },
+    f2: { type: 'pawn', color: 'white', hasMoved: false },
+    g2: { type: 'pawn', color: 'white', hasMoved: false },
+    h2: { type: 'pawn', color: 'white', hasMoved: false },
+    a7: { type: 'pawn', color: 'black', hasMoved: false },
+    b7: { type: 'pawn', color: 'black', hasMoved: false },
+    c7: { type: 'pawn', color: 'black', hasMoved: false },
+  }).board
+  const egNoShield = position({
+    g1: { type: 'king', color: 'white', hasMoved: true },
+    a8: { type: 'king', color: 'black', hasMoved: true },
+    a2: { type: 'pawn', color: 'white', hasMoved: false },
+    b2: { type: 'pawn', color: 'white', hasMoved: false },
+    c2: { type: 'pawn', color: 'white', hasMoved: false },
+    a7: { type: 'pawn', color: 'black', hasMoved: false },
+    b7: { type: 'pawn', color: 'black', hasMoved: false },
+    c7: { type: 'pawn', color: 'black', hasMoved: false },
+  }).board
+  // Same shield comparison with heavy symmetric material (phase = 16 -> mg=1, eg=0)
+  const mgBoard = position({
+    g1: { type: 'king', color: 'white', hasMoved: true },
+    a8: { type: 'king', color: 'black', hasMoved: true },
+    d1: { type: 'queen', color: 'white', hasMoved: true },
+    d8: { type: 'queen', color: 'black', hasMoved: true },
+    a1: { type: 'rook', color: 'white', hasMoved: true },
+    h8: { type: 'rook', color: 'black', hasMoved: true },
+    b1: { type: 'rook', color: 'white', hasMoved: true },
+    g8: { type: 'rook', color: 'black', hasMoved: true },
+    f2: { type: 'pawn', color: 'white', hasMoved: false },
+    g2: { type: 'pawn', color: 'white', hasMoved: false },
+    h2: { type: 'pawn', color: 'white', hasMoved: false },
+    a7: { type: 'pawn', color: 'black', hasMoved: false },
+    b7: { type: 'pawn', color: 'black', hasMoved: false },
+    c7: { type: 'pawn', color: 'black', hasMoved: false },
+  }).board
+  const mgNoShield = position({
+    g1: { type: 'king', color: 'white', hasMoved: true },
+    a8: { type: 'king', color: 'black', hasMoved: true },
+    d1: { type: 'queen', color: 'white', hasMoved: true },
+    d8: { type: 'queen', color: 'black', hasMoved: true },
+    a1: { type: 'rook', color: 'white', hasMoved: true },
+    h8: { type: 'rook', color: 'black', hasMoved: true },
+    b1: { type: 'rook', color: 'white', hasMoved: true },
+    g8: { type: 'rook', color: 'black', hasMoved: true },
+    a2: { type: 'pawn', color: 'white', hasMoved: false },
+    b2: { type: 'pawn', color: 'white', hasMoved: false },
+    c2: { type: 'pawn', color: 'white', hasMoved: false },
+    a7: { type: 'pawn', color: 'black', hasMoved: false },
+    b7: { type: 'pawn', color: 'black', hasMoved: false },
+    c7: { type: 'pawn', color: 'black', hasMoved: false },
+  }).board
+
+  const egDelta = evaluate(egBoard, 'white', 0) - evaluate(egNoShield, 'white', 0)
+  const mgDelta = evaluate(mgBoard, 'white', 0) - evaluate(mgNoShield, 'white', 0)
+  // King shield matters much more in the middlegame than in the king+pawn endgame
+  expect(mgDelta).toBeGreaterThan(egDelta)
 })

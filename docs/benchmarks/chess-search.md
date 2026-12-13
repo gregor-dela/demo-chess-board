@@ -2,6 +2,8 @@
 
 Reproducible benchmark log for Tasks 16–19 on branch `t3/code-review-performance-smells`.
 
+The [post-review run](#post-review-run) includes a complete Kiwipete search. The earlier tables describe the historical implementations at each stage.
+
 ## Environment
 
 - **Base revision**: `99b56df` (`fix(eval): weight phases by remaining material`, Tasks 1–15 complete)
@@ -22,7 +24,8 @@ Verified in `src/utils/__tests__/perft.test.ts` using `getValidMoves` + `applyEn
 
 - Every fixed-depth run resets `killers`, `history`, and uses a fresh transposition table with seeded repetition history.
 - Every search call uses a real monotonic clock (`performance.now()`) with a 5,000 ms per-run wall-clock deadline (`PER_RUN_DEADLINE_MS`). Unbounded deadlines (`Infinity` / `now: () => 0`) are never used because Vitest cannot preempt a synchronous JS loop.
-- **Kiwipete censoring limitation**: In `quiescenceNode`, captures are currently searched in board order without MVV-LVA ordering. On Kiwipete, even depth 1 enters an exponential quiescence explosion (~99.6% `qNodes`, visiting >64k `qNodes` in 2 s during the first root move). Rather than letting depth 4 run unbounded or pretending it completed, Kiwipete is benchmarked at depth 4 under a deterministic fixed node budget (`maxNodes = 15000`, `deadline = 5000 ms`) and recorded explicitly as `censored (node_limit)`.
+- During Tasks 16–19, quiescence searched captures in board order. The first Kiwipete root move used more than 64,000 quiescence visits in two seconds. Those runs stopped at 15,000 counted visits with a five-second backstop. The current harness includes both the capped run and a separate full search with the same backstop.
+- Through `ec21b6a`, the regular and quiescence counters both included visits at the depth boundary. The original measurements below use that convention consistently. Since `609e3e5`, only the quiescence counter includes these visits. Use the same revision when comparing counts or fixed node budgets.
 - To keep full depth-4 tactical coverage tractable, an additional simplified middlegame fixture (`rook-knight-middlegame`: `4r1k1/pp3ppp/2n2n2/3p4/3P4/2N2N2/PP3PPP/4R1K1 w - - 0 15`) is included alongside `initial`, `bb5`, and `rook-endgame`.
 - The checked-in harness discards one warm-up per fixture and measures seven runs. The tables compare local medians from separate revisions. The raw samples do not establish interleaved pairs or a confidence interval. Variation in timing is expected.
 - Fixed-depth scores are relative to the side to move. The timed progress stream reports White's perspective. The `bb5` position follows 1.e4 e5 2.Nf3 Nc6 3.Bb5. Three half-moves have elapsed since the last pawn move.
@@ -143,3 +146,22 @@ At `ec21b6a`, the four completed fixtures matched the Task 16 moves, scores and 
 | Kiwipete, incomplete | 553.07 | 551.71, 556.34, 553.03, 598.29, 553.04, 553.61, 553.07 |
 
 With an effective budget of 840 ms, timed Bb5 searches took 840.54, 840.19, 840.11, 840.13 and 840.12 ms. The first finished depth 3 (`g8-f6`, +6 cp for White), and the other four finished depth 4 (`g8-e7`, +25 cp). The extra ply depends on machine load. The engine returns the last completed result when interrupted.
+
+## Post-review run
+
+The engine at `98cab9a` prioritizes high-value captures in quiescence, including captures that escape check. It considers promotion gains and en passant, and uses the attacker's value to break ties. Every legal evasion remains available. This change alters search order and node counts, so it is measured separately from Tasks 16–19.
+
+The four previously completed searches returned the same moves and scores. Bb5 fell from 871.22 ms in the independent rerun to 450.90 ms. Kiwipete now completes depth four under the five-second backstop. The separate capped search stops early as intended.
+
+| Depth-four fixture | Move | Score | Nodes | qNodes | Evals | Median (ms) | Seven measured runs (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `initial` | `b1-c3` | 0 | 516 | 2908 | 2897 | 112.63 | 124.98, 114.05, 110.82, 115.55, 111.78, 112.63, 110.82 |
+| `bb5` | `g8-e7` | -25 | 1254 | 14258 | 13828 | 450.90 | 449.00, 484.25, 450.90, 444.44, 466.87, 444.15, 468.93 |
+| `rook-knight-middlegame` | `e1-e8` | 119 | 183 | 898 | 884 | 32.54 | 33.27, 32.89, 32.47, 32.27, 32.54, 33.46, 32.38 |
+| `rook-endgame` | `a1-a3` | 10646 | 984 | 2196 | 2024 | 110.07 | 114.65, 148.64, 110.91, 109.19, 109.52, 109.88, 110.07 |
+| `kiwipete` | `e2-a6` | 51 | 1403 | 41669 | 37661 | 1420.33 | 1648.92, 1502.53, 1412.06, 1472.70, 1420.33, 1409.72, 1416.90 |
+| `kiwipete-censored` | `incomplete` | — | 140 | 14860 | 13168 | 476.87 | 476.87, 478.18, 476.77, 477.39, 477.30, 473.89, 473.78 |
+
+All five timed Bb5 runs finished depth five with `g8-e7` and +25 cp for White. Elapsed times were 840.59, 840.16, 840.13, 840.17 and 840.15 ms for an 840 ms effective budget.
+
+To check the timeout fallback directly, load `KIWIPETE_FEN` with an empty history and White playing the balanced style. Reset the table before each call to `computeBestMoveProgress(state, 3, 1200)`. The short history gives an 840 ms budget. Three local runs finished depth three in 389, 333 and 319 ms, all reporting `search`, `e2-a6` and +51 cp. The [bounded regression](../../src/engine/__tests__/search.performance.test.ts) checks that the first full-window iteration finishes within 15,000 counted visits independently of the timed samples.

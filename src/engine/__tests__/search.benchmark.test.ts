@@ -73,6 +73,15 @@ function buildFixtures(): BenchFixture[] {
 
   const kiwipete = parseFen(KIWIPETE_FEN)
   const kiwiKey = generatePositionKey(kiwipete.board, kiwipete.turn, kiwipete.rights, kiwipete.enPassant)
+  const tactical: BenchFixture = {
+    name: 'kiwipete',
+    board: kiwipete.board,
+    turn: kiwipete.turn,
+    rights: kiwipete.rights,
+    enPassant: kiwipete.enPassant,
+    halfMoveClock: 0,
+    history: { [kiwiKey]: 1 },
+  }
 
   const rookEndgame = position(
     {
@@ -122,16 +131,8 @@ function buildFixtures(): BenchFixture[] {
       halfMoveClock: 0,
       history: { [rookKey]: 1 },
     },
-    {
-      name: 'kiwipete-censored',
-      board: kiwipete.board,
-      turn: kiwipete.turn,
-      rights: kiwipete.rights,
-      enPassant: kiwipete.enPassant,
-      halfMoveClock: 0,
-      history: { [kiwiKey]: 1 },
-      maxNodes: KIWIPETE_NODE_BUDGET,
-    },
+    tactical,
+    { ...tactical, name: 'kiwipete-censored', maxNodes: KIWIPETE_NODE_BUDGET },
   ]
 }
 

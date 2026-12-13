@@ -22,11 +22,12 @@ This file provides guidance to agents when working with code in this repository.
   - npm run lint
   - ESLint runs on . with ts/tsx extensions and max-warnings=0
 - Tests
+  - npm run typecheck:tests (runs TypeScript type-checker across tests via tsconfig.tests.json)
   - npm test (runs Vitest test suite)
   - npm run test:ui (opens Vitest UI for interactive testing)
   - npm run test:coverage (generates coverage in coverage/ with text, lcov, html; thresholds enforced)
   - npm run test:quick (quick subset used by pre-commit)
-  - Coverage thresholds: statements ≥ 80%, functions ≥ 80%, lines ≥ 80%, branches ≥ 70%
+  - Coverage thresholds: statements ≥ 95%, functions ≥ 95%, lines ≥ 95%, branches ≥ 90% (enforced in vitest.config.ts)
   - Test files located in src/components/__tests__/, src/hooks/__tests__/, src/utils/__tests__/, and src/engine/__tests__/
   - UI tests cover ChessBoard/ChessSquare/ChessPiece DnD, PromotionDialog, ConfirmationDialog, ErrorBoundary, GameControls (status/actions/integration), board orientation, keyboard-only moves, touch tap-to-move, visual feedback, last-move highlights, and move preview from history (hover/focus)
   - Accessibility tests: jest-axe basic checks; live status regions; keyboard and touch flows
@@ -35,8 +36,8 @@ This file provides guidance to agents when working with code in this repository.
 
 - Za vsako novo funkcijo ali popravke napak najprej napiši test, ki sprva pade; nato implementiraj kodo in poskrbi, da test uspe.
 - Vsaka sprememba vedenja mora biti pokrita s testom (novim ali posodobljenim). PR-ji brez ustreznih testov se ne smejo združiti.
-- Ohranite ali povečajte pokritost: `statements ≥ 80%`, `functions ≥ 80%`, `lines ≥ 80%`, `branches ≥ 70%`.
-- Pred commitom se poganjajo `lint` in `npm run test:quick`; pred združitvijo poganjaj `npm test` in `npm run test:coverage`.
+- Ohranite ali povečajte pokritost: `statements ≥ 95%`, `functions ≥ 95%`, `lines ≥ 95%`, `branches ≥ 90%`.
+- Pred commitom se poganjajo `lint` in `npm run test:quick`; pred združitvijo poganjaj `npm run typecheck:tests`, `npm test` in `npm run test:coverage`.
 - Testi naj bodo locirani v `src/components/__tests__/`, `src/hooks/__tests__/`, `src/utils/__tests__/`, `src/engine/__tests__/`; po potrebi dodaj nove mape.
 - Pri regresijah najprej napiši reprodukcijski test in ga pusti padati, dokler napaka ni odpravljena.
 
@@ -110,7 +111,7 @@ This file provides guidance to agents when working with code in this repository.
 
 - Package manager: npm (package-lock.json present)
 - Husky pre-commit hook runs lint and npm run test:quick (install via: npm run prepare)
-- CI: GitHub Actions runs lint + tests with coverage; Codecov upload is conditional on CODECOV_TOKEN secret (badge in README)
+- CI: GitHub Actions runs lint, test type-checking (`npm run typecheck:tests`), tests with coverage (`npm run test:coverage`), and `npm run build` across Node 18.x and 20.x
 - README.md includes quickstart (npm install, npm run dev/build/preview/lint) and feature overview
  
 ## Git smernice

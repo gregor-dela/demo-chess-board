@@ -77,17 +77,19 @@ npm run dev
 - `npm run build` - Build for production
 - `npm run preview` - Preview production build
 - `npm run lint` - Run ESLint
+- `npm run typecheck:tests` - Type-check the test suite (`tsconfig.tests.json`)
 - `npm test` - Run tests
 - `npm run test:coverage` - Run tests with coverage (text, lcov, html reports in coverage/)
 
 ## Testing and Coverage
 
 - Run tests: `npm test`
+- Type-check tests: `npm run typecheck:tests`
 - Coverage: `npm run test:coverage`
 - Reports: generated under `coverage/` (text summary in terminal; HTML report at `coverage/index.html`)
-- Thresholds: statements ≥ 80%, lines ≥ 80%, functions ≥ 80%, branches ≥ 70% (enforced via vitest.config.ts)
+- Thresholds: statements ≥ 95%, lines ≥ 95%, functions ≥ 95%, branches ≥ 90% (enforced via vitest.config.ts)
 - A11y: jest-axe integrated for basic accessibility checks in UI tests
-- CI: GitHub Actions runs lint and tests with coverage and uploads to Codecov (see badge above)
+- CI: GitHub Actions runs lint, test type-checking, tests with coverage, and production build across Node 18.x and 20.x
 
 ## Git Hooks
 

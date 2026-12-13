@@ -1,8 +1,8 @@
-import { GameState, Square } from '../types/chess'
+import { EngineMove, GameState, Square } from '../types/chess'
 import { applyEngineMove } from '../utils/chessUtils'
 import { search } from './search'
 
-type LineMove = { from: Square, to: Square }
+type LineMove = EngineMove
 type BookLine = { moves: LineMove[], side: 'white'|'black', style: 'aggressive'|'positional'|'balanced' }
 
 let jsonLines: BookLine[] | null = null
@@ -105,7 +105,7 @@ async function ensureJsonLoaded(): Promise<void> {
   }
 }
 
-export async function getBookMove(state: GameState): Promise<{ from: Square, to: Square } | null> {
+export async function getBookMove(state: GameState): Promise<EngineMove | null> {
   await ensureJsonLoaded()
   const played: LineMove[] = state.moveHistory.map(m => ({ from: m.from, to: m.to }))
   const source: BookLine[] = (jsonLines && jsonLines.length > 0)
@@ -133,7 +133,10 @@ export async function getBookMove(state: GameState): Promise<{ from: Square, to:
   if (candidates.length === 0) return null
   candidates.sort((a, b) => b.weight - a.weight)
   for (const c of candidates) {
-    const applied = applyEngineMove(state.board, c.next.from, c.next.to, state.castlingRights, state.enPassantTarget ?? null)
+    const applied = applyEngineMove(state.board, c.next.from, c.next.to, state.castlingRights, state.enPassantTarget ?? null, {
+      applyPromotion: true,
+      promotionPiece: c.next.promotion ?? 'queen',
+    })
     if (!applied) continue
     const nextTurn = state.currentPlayer === 'white' ? 'black' : 'white'
     const res = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, 2, -Infinity, Infinity)

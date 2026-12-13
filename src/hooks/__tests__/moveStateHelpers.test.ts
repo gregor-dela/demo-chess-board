@@ -7,7 +7,7 @@ import {
 } from '../moveStateHelpers'
 import type { GameState, PieceType, Square } from '../../types/chess'
 import { createEmptyBoard, setPiece, baseGameState, getPiece } from '../../test/chessTestUtils'
-import { generatePositionKey } from '../../utils/chessUtils'
+import { applyEngineMove, generatePositionKey } from '../../utils/chessUtils'
 
 // Apply a move described only by coordinates (mirrors the reducer public path).
 const play = (state: GameState, from: Square, to: Square, promotion?: PieceType): GameState => {
@@ -358,5 +358,56 @@ describe('premove execution (applyMoveToState)', () => {
     expect(after.moveHistory).toHaveLength(2)
     expect(after.premove).toBeNull()
     expect(after.premoveNotice).toBe('played')
+  })
+
+  test('board parity with applyEngineMove for normal moves, both castles, en passant, and all 4 promotions', () => {
+    // 1. Normal move
+    const normal = pawnBoard()
+    const uiNormal = play(normal, 'e2', 'e4')
+    const engNormal = applyEngineMove(normal.board, 'e2', 'e4', normal.castlingRights, normal.enPassantTarget, { applyPromotion: true })
+    expect(uiNormal.board).toEqual(engNormal!.board)
+    expect(uiNormal.castlingRights).toEqual(engNormal!.nextRights)
+    expect(uiNormal.enPassantTarget).toEqual(engNormal!.nextEnPassant)
+
+    // 2. King-side & queen-side castling
+    const castleBoard = createEmptyBoard()
+    setPiece(castleBoard, 'e1', { type: 'king', color: 'white', hasMoved: false })
+    setPiece(castleBoard, 'a1', { type: 'rook', color: 'white', hasMoved: false })
+    setPiece(castleBoard, 'h1', { type: 'rook', color: 'white', hasMoved: false })
+    setPiece(castleBoard, 'e8', { type: 'king', color: 'black', hasMoved: false })
+    const castleState = baseGameState({ board: castleBoard })
+    for (const to of ['g1', 'c1'] as const) {
+      const uiCastle = play(castleState, 'e1', to)
+      const engCastle = applyEngineMove(castleState.board, 'e1', to, castleState.castlingRights, null, { applyPromotion: true })
+      expect(uiCastle.board).toEqual(engCastle!.board)
+      expect(uiCastle.castlingRights).toEqual(engCastle!.nextRights)
+    }
+
+    // 3. En passant
+    const epBoard = createEmptyBoard()
+    setPiece(epBoard, 'e1', { type: 'king', color: 'white', hasMoved: false })
+    setPiece(epBoard, 'e8', { type: 'king', color: 'black', hasMoved: false })
+    setPiece(epBoard, 'e5', { type: 'pawn', color: 'white', hasMoved: true })
+    setPiece(epBoard, 'd5', { type: 'pawn', color: 'black', hasMoved: true })
+    const epState = baseGameState({ board: epBoard, enPassantTarget: 'd6' })
+    const uiEp = play(epState, 'e5', 'd6')
+    const engEp = applyEngineMove(epState.board, 'e5', 'd6', epState.castlingRights, 'd6', { applyPromotion: true })
+    expect(uiEp.board).toEqual(engEp!.board)
+
+    // 4. All four human promotion choices
+    const promoBoard = createEmptyBoard()
+    setPiece(promoBoard, 'e1', { type: 'king', color: 'white', hasMoved: false })
+    setPiece(promoBoard, 'h6', { type: 'king', color: 'black', hasMoved: false })
+    setPiece(promoBoard, 'a7', { type: 'pawn', color: 'white', hasMoved: true })
+    const promoState = baseGameState({ board: promoBoard })
+    for (const promo of ['queen', 'rook', 'bishop', 'knight'] as const) {
+      const uiPromo = play(promoState, 'a7', 'a8', promo)
+      const engPromo = applyEngineMove(promoState.board, 'a7', 'a8', promoState.castlingRights, null, {
+        applyPromotion: true,
+        promotionPiece: promo,
+      })
+      expect(uiPromo.board).toEqual(engPromo!.board)
+      expect(getPiece(uiPromo.board, 'a8')?.type).toBe(promo)
+    }
   })
 })

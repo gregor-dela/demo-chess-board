@@ -1,4 +1,4 @@
-import { Board, PieceColor, CastlingRights, Square, ChessPiece } from '../types/chess'
+import { Board, PieceColor, CastlingRights, Square, ChessPiece, EngineMove } from '../types/chess'
 import { getValidMoves, isKingInCheck, isEnPassantMove, isInsufficientMaterial, findKingPosition } from '../utils/moveValidation'
 import { evaluate, detectSimpleEndgame, pieceValues } from './evaluation'
 import { applyEngineMove, generatePositionKey } from '../utils/chessUtils'
@@ -19,22 +19,28 @@ function isViennaGambitPattern(board: Board): boolean {
     && pf4 && pf4.color === 'white' && pf4.type === 'pawn')
 }
 
-function genMoves(board: Board, color: PieceColor, rights: CastlingRights, enPassant: Square | null): Array<{ from: Square, to: Square }> {
-  const moves: Array<{ from: Square, to: Square }> = []
+const isPawnPromotion = (piece: ChessPiece, toRow: number): boolean =>
+  piece.type === 'pawn' && ((piece.color === 'white' && toRow === 0) || (piece.color === 'black' && toRow === 7))
+
+function genMoves(board: Board, color: PieceColor, rights: CastlingRights, enPassant: Square | null): EngineMove[] {
+  const moves: EngineMove[] = []
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const p = board[r][c]
       if (!p || p.color !== color) continue
       const from = getSquareFromCoordinates(r, c)
       const valids = getValidMoves(board, from, color, rights, enPassant)
-      for (const to of valids) moves.push({ from, to })
+      for (const to of valids) {
+        const [tr] = getCoordinatesFromSquare(to)
+        moves.push(isPawnPromotion(p, tr) ? { from, to, promotion: 'queen' } : { from, to })
+      }
     }
   }
   return moves
 }
 
-function genCaptureMoves(board: Board, color: PieceColor, rights: CastlingRights, enPassant: Square | null): Array<{ from: Square, to: Square }> {
-  const moves: Array<{ from: Square, to: Square }> = []
+function genCaptureMoves(board: Board, color: PieceColor, rights: CastlingRights, enPassant: Square | null): EngineMove[] {
+  const moves: EngineMove[] = []
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const p = board[r][c]
@@ -44,8 +50,9 @@ function genCaptureMoves(board: Board, color: PieceColor, rights: CastlingRights
       for (const to of valids) {
         const [tr, tc] = getCoordinatesFromSquare(to)
         const target = board[tr][tc]
-        if ((target && target.color !== color) || (enPassant && isEnPassantMove(board, from, to, enPassant))) {
-          moves.push({ from, to })
+        const promo = isPawnPromotion(p, tr)
+        if ((target && target.color !== color) || (enPassant && isEnPassantMove(board, from, to, enPassant)) || promo) {
+          moves.push(promo ? { from, to, promotion: 'queen' } : { from, to })
         }
       }
     }
@@ -94,7 +101,7 @@ function seeGain(board: Board, from: Square, to: Square, turn: PieceColor, right
 
 const MATE = 100000
 const INF = 1000000000
-let killers: Record<number, { from: Square, to: Square }[]> = {}
+let killers: Record<number, EngineMove[]> = {}
 let history: Map<string, number> = new Map()
 
 export function resetSearchGlobals(): void {
@@ -102,8 +109,8 @@ export function resetSearchGlobals(): void {
   history = new Map()
 }
 
-function historyKey(m: { from: Square, to: Square }, color: PieceColor) {
-  return `${color}:${m.from}->${m.to}`
+function historyKey(m: EngineMove, color: PieceColor) {
+  return m.promotion ? `${color}:${m.from}->${m.to}=${m.promotion}` : `${color}:${m.from}->${m.to}`
 }
 
 export interface RepetitionContext {
@@ -111,10 +118,10 @@ export interface RepetitionContext {
   path: Map<string, number>
 }
 
-export function search(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext): { score: number, move?: { from: Square, to: Square } } {
+export function search(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext): { score: number, move?: EngineMove } {
   // 50-move rule: draw at 100 half-moves (applies at every depth incl. root)
   if (halfMoveClock >= 100) return { score: 0 }
-  let result: { score: number, move?: { from: Square, to: Square } }
+  let result: { score: number, move?: EngineMove }
   if (repCtx) {
     const posKey = generatePositionKey(board, turn, rights, enPassant)
     // Threefold repetition: draw when this position has already occurred twice.
@@ -138,7 +145,7 @@ export function search(board: Board, turn: PieceColor, rights: CastlingRights, e
   return result.score === 0 ? { score: 0, move: result.move } : result
 }
 
-function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext): { score: number, move?: { from: Square, to: Square } } {
+function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext): { score: number, move?: EngineMove } {
   alpha = Math.max(alpha, -INF)
   beta = Math.min(beta, INF)
   if (isInsufficientMaterial(board)) return { score: 0 }
@@ -183,23 +190,30 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
       base = 1000 + seeGain(board, m.from, m.to, turn, rights, enPassant, oppAttackerMap)
     }
     const hist = history.get(historyKey(m, turn)) || 0
-    const kill = (killers[depth] || []).some(k => k.from === m.from && k.to === m.to) ? 500 : 0
-    const appliedBoard = applyEngineMove(board, m.from, m.to, rights, enPassant)?.board ?? cloneBoard(board)
+    const kill = (killers[depth] || []).some(k => k.from === m.from && k.to === m.to && k.promotion === m.promotion) ? 500 : 0
+    const promoBonus = m.promotion ? pieceValues[m.promotion] - pieceValues.pawn : 0
+    const appliedBoard = applyEngineMove(board, m.from, m.to, rights, enPassant, {
+      applyPromotion: true,
+      promotionPiece: m.promotion ?? 'queen',
+    })?.board ?? cloneBoard(board)
     // Nasprotnikov kralj se med našo potezo ne premakne → uporabimo znano polje (brez skena)
     const checkBonus = isKingInCheck(appliedBoard, oppColor, oppKingSquare) ? 300 : 0
-    const pv = pvMove && pvMove.from === m.from && pvMove.to === m.to ? 2000 : 0
+    const pv = pvMove && pvMove.from === m.from && pvMove.to === m.to && pvMove.promotion === m.promotion ? 2000 : 0
     const friedLiverPenalty = (turn === 'black' && m.from === 'f6' && m.to === 'd5' && isFriedLiverPattern(board)) ? -5000 : 0
     const viennaPenalty = (turn === 'black' && m.from === 'f8' && m.to === 'b4' && isViennaGambitPattern(board)) ? -1500 : 0
     const viennaBoost = (turn === 'black' && m.from === 'd7' && m.to === 'd5' && isViennaGambitPattern(board)) ? 1500 : 0
-    return { m, score: base + hist + kill + checkBonus + pv + friedLiverPenalty + viennaPenalty + viennaBoost }
+    return { m, score: base + promoBonus + hist + kill + checkBonus + pv + friedLiverPenalty + viennaPenalty + viennaBoost }
   })
   ordered.sort((A, B) => (B.score - A.score))
   const sortedMoves = ordered.map(o => o.m)
-  let best: { score: number, move?: { from: Square, to: Square } } = { score: -Infinity }
+  let best: { score: number, move?: EngineMove } = { score: -Infinity }
   let first = true
   for (let i = 0; i < sortedMoves.length; i++) {
     const m = sortedMoves[i]
-    const applied = applyEngineMove(board, m.from, m.to, rights, enPassant)
+    const applied = applyEngineMove(board, m.from, m.to, rights, enPassant, {
+      applyPromotion: true,
+      promotionPiece: m.promotion ?? 'queen',
+    })
     if (!applied) continue
     const nextTurn = turn === 'white' ? 'black' : 'white'
     const [mr, mc] = getCoordinatesFromSquare(m.from)
@@ -248,7 +262,10 @@ export function quiescence(board: Board, turn: PieceColor, rights: CastlingRight
   if (alpha < standPat) alpha = standPat
   const caps = genCaptureMoves(board, turn, rights, enPassant)
   for (const m of caps) {
-    const applied = applyEngineMove(board, m.from, m.to, rights, enPassant)
+    const applied = applyEngineMove(board, m.from, m.to, rights, enPassant, {
+      applyPromotion: true,
+      promotionPiece: m.promotion ?? 'queen',
+    })
     if (!applied) continue
     const nextTurn = turn === 'white' ? 'black' : 'white'
     const nextClock = (applied.captured || applied.moved.type === 'pawn') ? 0 : halfMoveClock + 1
@@ -279,8 +296,8 @@ export function extractPrincipalVariation(
   enPassant: Square | null,
   tt: Map<bigint, TTEntry>,
   maxLength: number = 8
-): Array<{ from: Square, to: Square }> {
-  const line: Array<{ from: Square, to: Square }> = []
+): EngineMove[] {
+  const line: EngineMove[] = []
   const seen = new Set<string>()
   let b = board
   let t = turn
@@ -293,7 +310,10 @@ export function extractPrincipalVariation(
     seen.add(keyStr)
     const entry = tt.get(key)
     if (!entry || !entry.move) break
-    const applied = applyEngineMove(b, entry.move.from, entry.move.to, r, ep)
+    const applied = applyEngineMove(b, entry.move.from, entry.move.to, r, ep, {
+      applyPromotion: true,
+      promotionPiece: entry.move.promotion ?? 'queen',
+    })
     if (!applied) break
     line.push(entry.move)
     b = applied.board

@@ -1,11 +1,9 @@
 import { EngineMove, GameState, GameStatus, Move, PieceColor, PieceType, Square } from '../types/chess'
 import {
+  applyEngineMove,
   buildMoveRecord,
-  computeEnPassantTarget,
   generatePositionKey,
-  applyCastlingRookMove,
   undoCastlingRookMove,
-  updateCastlingRightsForMove,
 } from '../utils/chessUtils'
 import {
   cloneBoard,
@@ -94,35 +92,20 @@ const applyMoveCore = (
   options: { executePremove?: boolean } = {}
 ): GameState => {
   const { executePremove = true } = options
-  const board = cloneBoard(state.board)
-  const [fromRow, fromCol] = getCoordinatesFromSquare(move.from)
-  const [toRow, toCol] = getCoordinatesFromSquare(move.to)
-  const isCastling = move.piece.type === 'king' && Math.abs(toCol - fromCol) === 2
-
-  // En passant: odstrani zajetega kmeta z njegovega (ne ciljnega) polja
-  if (move.isEnPassant && move.enPassantCaptureSquare) {
-    const [capRow, capCol] = getCoordinatesFromSquare(move.enPassantCaptureSquare)
-    board[capRow][capCol] = null
-  }
-
-  const placedType = move.promotion ?? move.piece.type
-  board[toRow][toCol] = { type: placedType, color: move.piece.color, hasMoved: true }
-  board[fromRow][fromCol] = null
-
-  if (isCastling) {
-    applyCastlingRookMove(board, fromRow, fromCol, toCol)
-  }
-
-  const nextEnPassantTarget = move.piece.type === 'pawn'
-    ? computeEnPassantTarget(fromRow, toRow, fromCol)
-    : null
-  const nextCastlingRights = updateCastlingRightsForMove(
-    state.castlingRights,
-    move.piece,
+  const applied = applyEngineMove(
+    state.board,
     move.from,
     move.to,
-    move.captured ?? null
+    state.castlingRights,
+    state.enPassantTarget,
+    {
+      applyPromotion: true,
+      promotionPiece: move.promotion ?? 'queen',
+    }
   )
+  if (!applied) return state
+
+  const { board, nextEnPassant: nextEnPassantTarget, nextRights: nextCastlingRights } = applied
 
   const opponent: PieceColor = state.currentPlayer === 'white' ? 'black' : 'white'
   const computedStatus = computeGameStatus(board, opponent, nextCastlingRights, nextEnPassantTarget)

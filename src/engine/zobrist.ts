@@ -1,4 +1,4 @@
-import { Board, CastlingRights, PieceColor, ChessPiece, Square } from '../types/chess'
+import { Board, CastlingRights, PieceColor, ChessPiece, Square, EngineMove } from '../types/chess'
 
 function xorshift(seed: number): () => number {
   let s = seed >>> 0
@@ -67,4 +67,4 @@ export function zobristHash(board: Board, player: PieceColor, rights: CastlingRi
   return h
 }
 
-export type TTEntry = { depth: number, score: number, move?: { from: Square, to: Square }, terminal?: boolean }
+export type TTEntry = { depth: number, score: number, move?: EngineMove, terminal?: boolean }

@@ -1,4 +1,4 @@
-import { AiProgress, GameState, Square } from '../types/chess'
+import { AiProgress, EngineMove, GameState } from '../types/chess'
 import { search, resetSearchGlobals, extractPrincipalVariation, type RepetitionContext } from './search'
 import { TTEntry } from './zobrist'
 import { getBookMove } from './openingBook'
@@ -79,7 +79,7 @@ export async function* computeBestMoveProgress(
   // Ocena iz iskanja je z vidika strani na potezi (AI); za UI jo pretvorimo na vidik belih.
   const toWhiteScore = (score: number): number => (state.currentPlayer === 'white' ? score : -score)
 
-  let best: { from: Square, to: Square } | null = null
+  let best: EngineMove | null = null
   let lastScore = 0
   let d = 1
   while (d <= depth && Date.now() - start < budget) {
@@ -113,8 +113,8 @@ export async function* computeBestMoveProgress(
 /**
  * Ohranjena sinhronska oblika: porabi generator in vrne le končno najboljšo potezo.
  */
-export async function computeBestMove(state: GameState, depth = 3, moveTimeMs = 1000): Promise<{ from: Square, to: Square } | null> {
-  let best: { from: Square, to: Square } | null = null
+export async function computeBestMove(state: GameState, depth = 3, moveTimeMs = 1000): Promise<EngineMove | null> {
+  let best: EngineMove | null = null
   for await (const progress of computeBestMoveProgress(state, depth, moveTimeMs)) {
     best = progress.bestMove
   }

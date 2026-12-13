@@ -69,6 +69,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - bound king escape evaluation near a queen
 - verify the opening position before using a book line
 - align board keyboard controls and clear stale premove feedback
+- stop principal variations at incompatible draw contexts
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)

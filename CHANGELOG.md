@@ -34,6 +34,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - filter tactical targets before legality checks
 - remove unused defender generation
 - remove rook file coordinate arrays
+- order tactical replies and count horizon visits once
 
 ### Popravljeno
 - CS-010 – `quiescence()` zdaj upošteva 50-potezno pravilo (ob `halfMoveClock >= 100` vrne remi, score 0) in pravilno propagira števec navzdol (zajem ali poteza kmeta ga resetira na 0)
@@ -66,6 +67,8 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - cancel obsolete requests and reset worker caches
 - settle failed turns and expose explicit retry
 - bound king escape evaluation near a queen
+- verify the opening position before using a book line
+- align board keyboard controls and clear stale premove feedback
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)
@@ -123,6 +126,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - enforce chess test types and coverage
 - type-check chess fixtures and correct stale assertions
 - establish legal move and search benchmarks
+- benchmark full Kiwipete search and document review results
 
 ### Dodano
 - add premove panel with cancel and live announcements

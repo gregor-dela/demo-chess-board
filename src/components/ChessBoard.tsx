@@ -81,16 +81,25 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
   // tako se odzivnost približa chess.com.
   const handleSquarePointerDown = useCallback((square: Square, e: React.PointerEvent): boolean => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return false
+    // Če je že izbrana figura in je to veljaven cilj (npr. zajem ali ponovni zajem premove),
+    // prepustimo razrešitev cilja dogodku click namesto ponovne izbire.
+    if (gameState.selectedSquare && validMoveSet.has(square)) return false
     const [row, col] = getCoordinatesFromSquare(square)
     const piece = board[row][col]
     if (!piece) return false
-    // Navadna izbira (figura na potezi) ali premove izbira (človekova figura med potezo AI)
-    if (piece.color === currentPlayer || (isPremoveTurn && piece.color === humanColor)) {
+    if (isPremoveTurn) {
+      if (piece.color === humanColor) {
+        onSquareClick(square)
+        return true
+      }
+      return false
+    }
+    if (piece.color === currentPlayer) {
       onSquareClick(square)
       return true
     }
     return false
-  }, [board, currentPlayer, isPremoveTurn, humanColor, onSquareClick])
+  }, [board, currentPlayer, isPremoveTurn, humanColor, gameState.selectedSquare, validMoveSet, onSquareClick])
 
   return (
     <div className="board-stage">

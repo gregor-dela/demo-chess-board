@@ -130,8 +130,8 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
         onPieceDrop(currentSelected as Square, square)
       }
     }
-    // Escape odizbere izbrano figuro ali prekliče premove na tem polju
-    if (e.key === 'Escape' && (isSelected || isPremoveFrom)) {
+    // Escape odizbere izbrano figuro ali prekliče premove z izvornega ali ciljnega polja
+    if (e.key === 'Escape' && (isSelected || isPremoveFrom || isPremoveTo)) {
       onDeselect()
     }
   }

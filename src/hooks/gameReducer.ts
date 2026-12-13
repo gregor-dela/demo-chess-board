@@ -63,6 +63,13 @@ const isPremoveTurn = (state: GameState): boolean =>
   state.currentPlayer === (state.aiSettings?.aiPlays ?? 'black') &&
   (state.gameStatus === 'active' || state.gameStatus === 'check')
 
+/** Počisti izbiro in njene veljavne cilje. */
+export const clearSelection = (state: GameState): GameState => ({
+  ...state,
+  selectedSquare: null,
+  validMoves: [],
+})
+
 /** Poveča AI revizijo in počisti prehodno stanje AI ob spremembi pozicije/nastavitev/ponovitve. */
 const advanceAiRevision = (prev: GameState, next: GameState): GameState => ({
   ...next,
@@ -77,64 +84,60 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
   switch (action.type) {
     case 'SELECT_SQUARE': {
       if (state.gameStatus !== 'active' && state.gameStatus !== 'check') {
-        return {
-          ...state,
-          selectedSquare: null,
-          validMoves: []
-        }
+        return clearSelection(state)
       }
       const { square } = action
       const piece = getPieceAtSquare(state.board, square)
 
-      // If clicking on a valid target while having a selection, try to move (navadna poteza ali premove)
+      // Najprej razrešimo klik na ciljno polje že izbrane figure (navadna poteza ali premove, vključno s ponovnim zajemom).
       if (state.selectedSquare && state.validMoves.includes(square)) {
-        return gameReducer(state, { type: 'MAKE_MOVE', from: state.selectedSquare, to: square })
+        const afterMove = gameReducer(state, { type: 'MAKE_MOVE', from: state.selectedSquare, to: square })
+        if (afterMove !== state) {
+          return afterMove
+        }
       }
 
-      // Preklic: klik na izvorno polje obstoječega premove (ali na že izbrano polje)
+      // Preklic premove: klik na izvorno polje obstoječega premove gre skozi enotno pot CLEAR_PREMOVE.
       if (state.premove && state.premove.from === square) {
-        return { ...state, premove: null, selectedSquare: null, validMoves: [] }
+        return gameReducer(state, { type: 'CLEAR_PREMOVE' })
       }
       if (isPremoveTurn(state) && state.selectedSquare === square) {
-        return { ...state, premove: null, selectedSquare: null, validMoves: [] }
+        return clearSelection(state)
       }
 
-      // AI-jeva lastna figura (njen tok SELECT_SQUARE + MAKE_MOVE)
+      // Med potezo AI lahko človek izbere le lastno figuro (nikoli figure AI).
+      if (isPremoveTurn(state)) {
+        if (piece && piece.color !== state.currentPlayer) {
+          const validMoves = getPremoveMoves(state.board, square, piece.color, state.castlingRights, state.enPassantTarget)
+          return {
+            ...state,
+            selectedSquare: square,
+            validMoves,
+          }
+        }
+        return clearSelection(state)
+      }
+
+      // Človekova poteza (PvP ali človek v PvAI): izberemo le figuro strani na potezi.
       if (piece && piece.color === state.currentPlayer) {
         const validMoves = getValidMoves(state.board, square, piece.color, state.castlingRights, state.enPassantTarget)
         return {
           ...state,
           selectedSquare: square,
-          validMoves
-        }
-      }
-
-      // Človekova figura med potezo AI → premove cilji
-      if (piece && isPremoveTurn(state) && piece.color !== state.currentPlayer) {
-        const validMoves = getPremoveMoves(state.board, square, piece.color, state.castlingRights, state.enPassantTarget)
-        return {
-          ...state,
-          selectedSquare: square,
-          validMoves
+          validMoves,
         }
       }
 
       // Otherwise, deselect
-      return {
-        ...state,
-        selectedSquare: null,
-        validMoves: []
-      }
+      return clearSelection(state)
     }
 
     case 'DESELECT_SQUARE': {
-      if (!state.selectedSquare && !state.premove) return state
-      return {
-        ...state,
-        selectedSquare: null,
-        validMoves: [],
-        premove: null
+      if (state.premove) {
+        return gameReducer(state, { type: 'CLEAR_PREMOVE' })
       }
+      if (!state.selectedSquare) return state
+      return clearSelection(state)
     }
 
     case 'MAKE_MOVE': {
@@ -142,26 +145,46 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
         return state
       }
       const { from, to } = action
+      // Izvor spuščene poteze se mora ujemati z izbranim poljem (prepreči ponarejen drop).
+      if (state.selectedSquare !== from) {
+        return state
+      }
       const piece = getPieceAtSquare(state.board, from)
-
-      if (!piece || !state.validMoves.includes(to)) {
+      if (!piece) {
         return state
       }
 
-      // Premove: človekova figura med potezo AI → zabeleži vnaprej, ne izvedi
-      if (isPremoveTurn(state) && piece.color !== state.currentPlayer) {
+      // Premove: na potezi AI je dovoljen le človekov premove s svežimi premove cilji.
+      if (isPremoveTurn(state)) {
+        if (piece.color === state.currentPlayer) {
+          return state
+        }
+        const premoveTargets = getPremoveMoves(
+          state.board,
+          from,
+          piece.color,
+          state.castlingRights,
+          state.enPassantTarget
+        )
+        if (!premoveTargets.includes(to)) {
+          return state
+        }
         return {
           ...state,
           premove: { from, to, pieceType: piece.type, color: piece.color },
           premoveNotice: 'set',
           selectedSquare: null,
-          validMoves: []
+          validMoves: [],
         }
       }
 
+      // Navadna človekova poteza: vedno preverimo svežo zakonitost na živi plošči.
+      if (!isLegalMoveForTurn(state, { from, to })) {
+        return state
+      }
+
       // Check for promotion candidate: pawn reaching back rank
-      const toRank = parseInt(to[1])
-      const willPromote = piece.type === 'pawn' && ((piece.color === 'white' && toRank === 8) || (piece.color === 'black' && toRank === 1))
+      const willPromote = piece.type === 'pawn' && isPromotionRank(to, piece.color)
       if (willPromote) {
         // Request promotion instead of finalizing the move now
         return {
@@ -246,14 +269,21 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     }
     case 'TOGGLE_MODE': {
       const next = (state.mode ?? 'pvp') === 'pvai' ? 'pvp' : 'pvai'
-      return advanceAiRevision(state, { ...state, mode: next, premove: null, premoveNotice: null })
+      return advanceAiRevision(state, {
+        ...clearSelection(state),
+        mode: next,
+        premove: null,
+        premoveNotice: null,
+        pendingPromotion: null,
+      })
     }
     case 'SET_AI_SETTINGS': {
       return advanceAiRevision(state, {
-        ...state,
+        ...clearSelection(state),
         aiSettings: { ...(state.aiSettings ?? { aiPlays: 'black' }), ...action.settings },
         premove: null,
         premoveNotice: null,
+        pendingPromotion: null,
       })
     }
 

@@ -54,10 +54,11 @@ describe('gameReducer - premove', () => {
     expect(next.currentPlayer).toBe('black')
   })
 
-  it('ponoven klik na izvorno polje premove ga prekliče', () => {
+  it('ponoven klik na izvorno polje premove ga prekliče in nastavi obvestilo cancelled', () => {
     const withPremove = setPremove(premoveState())
     const next = gameReducer(withPremove, { type: 'SELECT_SQUARE', square: 'e2' })
     expect(next.premove).toBeNull()
+    expect(next.premoveNotice).toBe('cancelled')
     expect(next.selectedSquare).toBeNull()
   })
 
@@ -199,5 +200,108 @@ describe('gameReducer - premove', () => {
       move: { from: 'e7', to: 'e5' },
     })
     expect(stale).toBe(state)
+  })
+
+  it('rejects stale targets after mode toggle, AI side change, and mismatched drop source', () => {
+    // In AI mode play e4, select d2 (premove targets include e3), toggle to PvP and click e3
+    let state: GameState = {
+      ...initialGameState,
+      mode: 'pvai',
+      aiSettings: { aiPlays: 'black', depth: 2, moveTimeMs: 1200, style: 'balanced' },
+    }
+    state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
+    state = gameReducer(state, { type: 'MAKE_MOVE', from: 'e2', to: 'e4' })
+    expect(state.currentPlayer).toBe('black')
+
+    const selectedD2 = gameReducer(state, { type: 'SELECT_SQUARE', square: 'd2' })
+    expect(selectedD2.validMoves).toContain('e3')
+
+    const toggledPvp = gameReducer(selectedD2, { type: 'TOGGLE_MODE' })
+    const afterClickE3 = gameReducer(toggledPvp, { type: 'SELECT_SQUARE', square: 'e3' })
+    expect(afterClickE3.moveHistory.map((m) => m.notation)).toEqual(['e4'])
+    expect(getPiece(afterClickE3.board, 'd2')?.type).toBe('pawn')
+    expect(getPiece(afterClickE3.board, 'e3')).toBeNull()
+
+    // Repeat after changing AI side
+    const changedSide = gameReducer(selectedD2, {
+      type: 'SET_AI_SETTINGS',
+      settings: { aiPlays: 'white' },
+    })
+    const afterSideClick = gameReducer(changedSide, { type: 'SELECT_SQUARE', square: 'e3' })
+    expect(afterSideClick.moveHistory.map((m) => m.notation)).toEqual(['e4'])
+    expect(getPiece(afterSideClick.board, 'd2')?.type).toBe('pawn')
+
+    // Select e2 then supply a1->e4 as drop data
+    const selectedE2 = gameReducer(initialGameState, { type: 'SELECT_SQUARE', square: 'e2' })
+    const forgedDrop = gameReducer(selectedE2, { type: 'MAKE_MOVE', from: 'a1', to: 'e4' })
+    expect(forgedDrop).toBe(selectedE2)
+  })
+
+  it('human cannot move Black AI after e4 and DESELECT_SQUARE cancels premove with notice', () => {
+    let state: GameState = {
+      ...initialGameState,
+      mode: 'pvai',
+      aiSettings: { aiPlays: 'black', depth: 2, moveTimeMs: 1200, style: 'balanced' },
+    }
+    state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
+    state = gameReducer(state, { type: 'MAKE_MOVE', from: 'e2', to: 'e4' })
+
+    const triedSelectBlack = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e7' })
+    expect(triedSelectBlack.selectedSquare).toBeNull()
+    expect(triedSelectBlack.validMoves).toEqual([])
+
+    const triedMoveBlack = gameReducer(triedSelectBlack, { type: 'MAKE_MOVE', from: 'e7', to: 'e5' })
+    expect(triedMoveBlack.moveHistory.map((m) => m.notation)).toEqual(['e4'])
+    expect(getPiece(triedMoveBlack.board, 'e7')?.type).toBe('pawn')
+
+    // Premove cancelled via DESELECT_SQUARE sets notice 'cancelled'
+    const withPremove = setPremove(premoveState())
+    const cancelled = gameReducer(withPremove, { type: 'DESELECT_SQUARE' })
+    expect(cancelled.premove).toBeNull()
+    expect(cancelled.premoveNotice).toBe('cancelled')
+  })
+
+  it('friendly-square premove recapture works on capture reply and discards on non-capture reply', () => {
+    // White has pawn on e2 and knight on d3; Black has queen on d5 threatening d3
+    const pos = position(
+      {
+        e1: { type: 'king', color: 'white', hasMoved: true },
+        e8: { type: 'king', color: 'black', hasMoved: true },
+        e2: { type: 'pawn', color: 'white', hasMoved: false },
+        d3: { type: 'knight', color: 'white', hasMoved: true },
+        d5: { type: 'queen', color: 'black', hasMoved: true },
+      },
+      'black'
+    )
+    const state: GameState = {
+      ...pos,
+      mode: 'pvai',
+      aiSettings: { aiPlays: 'black', depth: 2, moveTimeMs: 1200, style: 'balanced' },
+    }
+    const sel = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
+    expect(sel.validMoves).toContain('d3')
+    const queued = gameReducer(sel, { type: 'SELECT_SQUARE', square: 'd3' })
+    expect(queued.premove).toEqual({ from: 'e2', to: 'd3', pieceType: 'pawn', color: 'white' })
+
+    // Capture reply: Black plays Qxd3 -> White premove exd3 executes automatically
+    const afterCapture = gameReducer(queued, {
+      type: 'AI_MOVE',
+      revision: queued.aiRevision,
+      move: { from: 'd5', to: 'd3' },
+    })
+    expect(getPiece(afterCapture.board, 'd3')).toMatchObject({ type: 'pawn', color: 'white' })
+    expect(afterCapture.premove).toBeNull()
+    expect(afterCapture.premoveNotice).toBe('played')
+
+    // Non-capture reply: Black plays Qe5 -> White premove e2->d3 is illegal (own knight still on d3) and discarded
+    const afterQuiet = gameReducer(queued, {
+      type: 'AI_MOVE',
+      revision: queued.aiRevision,
+      move: { from: 'd5', to: 'e5' },
+    })
+    expect(getPiece(afterQuiet.board, 'd3')).toMatchObject({ type: 'knight', color: 'white' })
+    expect(getPiece(afterQuiet.board, 'e2')).toMatchObject({ type: 'pawn', color: 'white' })
+    expect(afterQuiet.premove).toBeNull()
+    expect(afterQuiet.premoveNotice).toBe('discarded')
   })
 })

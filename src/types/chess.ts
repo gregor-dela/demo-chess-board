@@ -117,6 +117,10 @@ export interface GameState {
   aiThinking: boolean;
   // Zadnji znani napredek iskanja AI; null, ko AI ne razmišlja.
   aiProgress: AiProgress | null;
+  // Monotoni števec AI revizij; vsaka neveljavnost pozicije/nastavitev ga poveča.
+  aiRevision: number;
+  // Sporočilo o napaki trenutne AI poteze; blokira samodejne ponovne poskuse do izrecnega Retry.
+  aiError: string | null;
   // Izbrana barvna tema šahovnice (issue #11).
   boardTheme: BoardTheme;
   // Vnaprej nastavljena poteza (premove); null, ko je ni.
@@ -154,6 +158,7 @@ export interface GameControlsProps {
   onSetAiSettings: (settings: Partial<NonNullable<GameState['aiSettings']>>) => void;
   onPreviewMove: (move: MovePreview | null) => void;
   onSetBoardTheme: (theme: BoardTheme) => void;
+  onRetryAI: () => void;
   onCancelPremove?: () => void;
 }
 
@@ -186,8 +191,10 @@ export type GameAction =
   | { type: 'REDO_MOVE' }
   | { type: 'SET_VALID_MOVES'; moves: Square[] }
   | { type: 'UPDATE_GAME_STATUS'; status: GameStatus }
-  | { type: 'SET_AI_THINKING'; value: boolean }
-  | { type: 'SET_AI_PROGRESS'; progress: AiProgress | null }
+  | { type: 'SET_AI_THINKING'; value: boolean; revision: number }
+  | { type: 'SET_AI_PROGRESS'; progress: AiProgress | null; revision: number }
+  | { type: 'AI_FAILED'; revision: number; message: string }
+  | { type: 'RETRY_AI' }
   | { type: 'SET_BOARD_THEME'; theme: BoardTheme }
   | { type: 'TOGGLE_ORIENTATION' }
   | { type: 'TOGGLE_MODE' }

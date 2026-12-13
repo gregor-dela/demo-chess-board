@@ -65,6 +65,7 @@ const GameControls: React.FC<GameControlsProps> = ({
   onSetAiSettings,
   onPreviewMove,
   onSetBoardTheme,
+  onRetryAI,
   onCancelPremove,
 }) => {
   const [showResetDialog, setShowResetDialog] = useState(false)
@@ -168,6 +169,23 @@ const GameControls: React.FC<GameControlsProps> = ({
               Cancel premove
             </button>
           )}
+        </section>
+      )}
+
+      {gameState.mode === 'pvai' && gameState.aiError && (
+        <section className="control-card control-card--danger" aria-labelledby="ai-error-title">
+          <p className="control-card__eyebrow">Engine recovery</p>
+          <h2 id="ai-error-title" className="control-section-title">AI turn interrupted</h2>
+          <div role="alert" data-testid="ai-error">
+            <p className="control-card__title">{gameState.aiError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onRetryAI}
+            className="control-button control-button--primary"
+          >
+            Retry AI move
+          </button>
         </section>
       )}
 

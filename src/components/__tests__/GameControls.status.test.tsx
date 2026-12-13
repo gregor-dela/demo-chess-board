@@ -3,24 +3,36 @@ import { render, screen } from '@testing-library/react'
 import GameControls from '../GameControls'
 import { baseGameState } from '../../test/chessTestUtils'
 
+const noopProps = {
+  onResetGame: () => {},
+  onUndoMove: () => {},
+  onRedoMove: () => {},
+  onToggleOrientation: () => {},
+  onToggleMode: () => {},
+  onSetAiSettings: () => {},
+  onPreviewMove: () => {},
+  onSetBoardTheme: () => {},
+  onRetryAI: () => {},
+}
+
 describe('GameControls status rendering and move history', () => {
   it('renders status: check, checkmate (with winner), and stalemate', () => {
     // Check
     let gs = baseGameState({ gameStatus: 'check' })
     const { rerender } = render(
-      <GameControls gameState={gs} onResetGame={() => {}} onUndoMove={() => {}} onRedoMove={() => {}} />
+      <GameControls gameState={gs} {...noopProps} />
     )
     expect(screen.getByText(/⚠️ Check!/)).toBeInTheDocument()
 
     // Checkmate — winner is opposite of currentPlayer label
     gs = baseGameState({ gameStatus: 'checkmate', currentPlayer: 'white' })
-    rerender(<GameControls gameState={gs} onResetGame={() => {}} onUndoMove={() => {}} onRedoMove={() => {}} />)
+    rerender(<GameControls gameState={gs} {...noopProps} />)
     expect(screen.getByText(/Checkmate —/)).toBeInTheDocument()
     expect(screen.getByText(/Black/)).toBeInTheDocument()
 
     // Stalemate
     gs = baseGameState({ gameStatus: 'stalemate' })
-    rerender(<GameControls gameState={gs} onResetGame={() => {}} onUndoMove={() => {}} onRedoMove={() => {}} />)
+    rerender(<GameControls gameState={gs} {...noopProps} />)
     expect(screen.getByText(/Stalemate — Draw!/)).toBeInTheDocument()
   })
 
@@ -34,7 +46,7 @@ describe('GameControls status rendering and move history', () => {
     })
 
     render(
-      <GameControls gameState={gs} onResetGame={() => {}} onUndoMove={() => {}} onRedoMove={() => {}} />
+      <GameControls gameState={gs} {...noopProps} />
     )
 
     expect(screen.getByText('O-O')).toBeInTheDocument()

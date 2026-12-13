@@ -18,6 +18,8 @@ const yieldToEventLoop = (): Promise<void> =>
  * - `aiVersionRef` (prek `bumpAiVersion`) prepreči izvajanje zastarelih potez
  *   po Undo/Redo/Reset/spremembi nastavitev
  */
+export const AI_FAILURE_MESSAGE = 'AI could not finish this turn.'
+
 export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction>) => {
   const aiBusyRef = useRef(false)
   const aiVersionRef = useRef(0)
@@ -31,11 +33,15 @@ export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction
     if (gameState.mode !== 'pvai') return
     if (gameState.gameStatus !== 'active' && gameState.gameStatus !== 'check') return
     if (gameState.currentPlayer !== (gameState.aiSettings?.aiPlays ?? 'black')) return
+    if (gameState.aiError !== null) return
+    if (gameState.pendingPromotion !== null) return
     if (aiBusyRef.current) return
+    const revisionAtRequest = gameState.aiRevision
     const versionAtRequest = aiVersionRef.current
     const thinkingToken = ++aiThinkingTokenRef.current
+    let failed = false
     aiBusyRef.current = true
-    dispatch({ type: 'SET_AI_THINKING', value: true })
+    dispatch({ type: 'SET_AI_THINKING', value: true, revision: revisionAtRequest })
     try {
       // Oddamo nit brskalniku, preden zasedemo glavno nit z iskanjem: tako se izrišejo
       // poteza človeka, indikator "AI is thinking" in morebitni predhodni premove.
@@ -49,7 +55,7 @@ export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction
       )
       for await (const progress of progressStream) {
         if (aiVersionRef.current !== versionAtRequest) return
-        dispatch({ type: 'SET_AI_PROGRESS', progress })
+        dispatch({ type: 'SET_AI_PROGRESS', progress, revision: revisionAtRequest })
         best = progress.bestMove
       }
       if (aiVersionRef.current !== versionAtRequest) {
@@ -62,20 +68,28 @@ export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction
         if (aiVersionRef.current !== versionAtRequest) return
         dispatch({ type: 'SELECT_SQUARE', square: best.from })
         dispatch({ type: 'MAKE_MOVE', from: best.from, to: best.to })
+      } else {
+        failed = true
+        dispatch({ type: 'AI_FAILED', revision: revisionAtRequest, message: AI_FAILURE_MESSAGE })
+      }
+    } catch {
+      if (aiVersionRef.current === versionAtRequest) {
+        failed = true
+        dispatch({ type: 'AI_FAILED', revision: revisionAtRequest, message: AI_FAILURE_MESSAGE })
       }
     } finally {
       // Indikator ugasnemo, dokler ta zahteva še "poseduje" žeton razmišljanja.
       // Tako ob preklicu (Undo/Reset/sprememba nastavitev) AI ne pusti viseti
       // "AI is thinking"; nova zahteva pa prevzame nov žeton in ponovno prižge indikator.
-      if (aiThinkingTokenRef.current === thinkingToken) {
-        dispatch({ type: 'SET_AI_THINKING', value: false })
+      if (!failed && aiThinkingTokenRef.current === thinkingToken) {
+        dispatch({ type: 'SET_AI_THINKING', value: false, revision: revisionAtRequest })
       }
       aiBusyRef.current = false
     }
   }, [gameState, dispatch])
 
   useEffect(() => {
-    requestAiMove()
+    void requestAiMove()
   }, [requestAiMove])
 
   return { requestAiMove, bumpAiVersion }

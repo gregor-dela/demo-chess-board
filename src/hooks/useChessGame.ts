@@ -74,6 +74,11 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     dispatch({ type: 'SET_BOARD_THEME', theme })
   }, [dispatch])
 
+  const retryAI = useCallback(() => {
+    bumpAiVersion()
+    dispatch({ type: 'RETRY_AI' })
+  }, [bumpAiVersion, dispatch])
+
   return {
     gameState,
     previewMove,
@@ -93,6 +98,7 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     setAiSettings,
     setPreviewMove,
     setBoardTheme,
+    retryAI,
     requestAiMove,
   }
 }

@@ -28,6 +28,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
     setAiSettings,
     setPreviewMove,
     setBoardTheme,
+    retryAI,
   } = useChessGame(initialState)
 
   return (
@@ -52,6 +53,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
           onSetAiSettings={setAiSettings}
           onPreviewMove={setPreviewMove}
           onSetBoardTheme={setBoardTheme}
+          onRetryAI={retryAI}
           onCancelPremove={cancelPremove}
         />
       </div>

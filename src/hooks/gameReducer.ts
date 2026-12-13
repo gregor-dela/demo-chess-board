@@ -48,6 +48,8 @@ export const initialGameState: GameState = seedPositionCounts({
   aiSettings: { aiPlays: 'black', depth: 3, moveTimeMs: 1200, autoAnalyze: false, style: 'balanced' },
   aiThinking: false,
   aiProgress: null,
+  aiRevision: 0,
+  aiError: null,
   boardTheme: DEFAULT_BOARD_THEME,
   premove: null,
   premoveNotice: null
@@ -58,6 +60,15 @@ const isPremoveTurn = (state: GameState): boolean =>
   state.mode === 'pvai' &&
   state.currentPlayer === (state.aiSettings?.aiPlays ?? 'black') &&
   (state.gameStatus === 'active' || state.gameStatus === 'check')
+
+/** Poveča AI revizijo in počisti prehodno stanje AI ob spremembi pozicije/nastavitev/ponovitve. */
+const advanceAiRevision = (prev: GameState, next: GameState): GameState => ({
+  ...next,
+  aiRevision: prev.aiRevision + 1,
+  aiThinking: false,
+  aiProgress: null,
+  aiError: null,
+})
 
 // Game state reducer
 export const gameReducer = (state: GameState, action: GameAction): GameState => {
@@ -161,7 +172,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
 
       const move = createMoveFromState(state, from, to)
       if (!move) return state
-      return applyMoveToState(state, move)
+      return advanceAiRevision(state, applyMoveToState(state, move))
     }
 
     case 'REQUEST_PROMOTION': {
@@ -178,7 +189,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       if (!pp) return state
       const move = createMoveFromState(state, pp.from, pp.to, action.piece)
       if (!move) return { ...state, pendingPromotion: null }
-      return { ...applyMoveToState(state, move), pendingPromotion: null }
+      return advanceAiRevision(state, { ...applyMoveToState(state, move), pendingPromotion: null })
     }
 
     case 'CANCEL_PROMOTION': {
@@ -197,8 +208,8 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     }
 
     case 'RESET_GAME':
-      // Nova igra obdrži izbrano barvno temo plošče (uporabniška nastavitev).
-      return { ...initialGameState, boardTheme: state.boardTheme }
+      // Nova igra obdrži izbrano barvno temo plošče (uporabniška nastavitev) in poveča AI revizijo.
+      return { ...initialGameState, boardTheme: state.boardTheme, aiRevision: state.aiRevision + 1 }
 
     case 'TOGGLE_ORIENTATION': {
       const next = state.orientation === 'whiteBottom' ? 'blackBottom' : 'whiteBottom'
@@ -206,22 +217,27 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     }
     case 'TOGGLE_MODE': {
       const next = (state.mode ?? 'pvp') === 'pvai' ? 'pvp' : 'pvai'
-      return { ...state, mode: next, premove: null, premoveNotice: null }
+      return advanceAiRevision(state, { ...state, mode: next, premove: null, premoveNotice: null })
     }
     case 'SET_AI_SETTINGS': {
-      return { ...state, aiSettings: { ...(state.aiSettings ?? { aiPlays: 'black' }), ...action.settings }, premove: null, premoveNotice: null }
+      return advanceAiRevision(state, {
+        ...state,
+        aiSettings: { ...(state.aiSettings ?? { aiPlays: 'black' }), ...action.settings },
+        premove: null,
+        premoveNotice: null,
+      })
     }
 
     case 'UNDO_MOVE': {
       if (state.moveHistory.length === 0) return state
       const lastMove = state.moveHistory[state.moveHistory.length - 1]
-      return { ...undoMoveInState(state, lastMove), premove: null, premoveNotice: null }
+      return advanceAiRevision(state, { ...undoMoveInState(state, lastMove), premove: null, premoveNotice: null })
     }
 
     case 'REDO_MOVE': {
       if (state.redoHistory.length === 0) return state
       const moveToRedo = state.redoHistory[state.redoHistory.length - 1]
-      return { ...redoMoveInState(state, moveToRedo), premove: null, premoveNotice: null }
+      return advanceAiRevision(state, { ...redoMoveInState(state, moveToRedo), premove: null, premoveNotice: null })
     }
 
     case 'SET_VALID_MOVES':
@@ -236,6 +252,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
         gameStatus: action.status
       }
     case 'SET_AI_THINKING':
+      if (action.revision !== state.aiRevision) return state
       return {
         ...state,
         aiThinking: action.value,
@@ -243,10 +260,26 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
         aiProgress: action.value ? state.aiProgress : null
       }
     case 'SET_AI_PROGRESS':
+      if (action.revision !== state.aiRevision) return state
       return {
         ...state,
         aiProgress: action.progress
       }
+    case 'AI_FAILED':
+      if (action.revision !== state.aiRevision) return state
+      return {
+        ...state,
+        aiThinking: false,
+        aiProgress: null,
+        aiError: action.message,
+      }
+    case 'RETRY_AI': {
+      if (state.mode !== 'pvai') return state
+      if (state.gameStatus !== 'active' && state.gameStatus !== 'check') return state
+      if (state.currentPlayer !== (state.aiSettings?.aiPlays ?? 'black')) return state
+      if (state.pendingPromotion) return state
+      return advanceAiRevision(state, state)
+    }
     case 'SET_BOARD_THEME':
       return {
         ...state,

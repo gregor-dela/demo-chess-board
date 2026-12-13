@@ -20,6 +20,7 @@ const renderControls = (
     onSetAiSettings: () => {},
     onPreviewMove: () => {},
     onSetBoardTheme,
+    onRetryAI: () => {},
   }
   return render(<GameControls {...props} />)
 }

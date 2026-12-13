@@ -1,4 +1,4 @@
-import { GameState, GameAction } from '../types/chess'
+import { GameState, GameAction, PendingPromotion, PromotionPiece } from '../types/chess'
 import { createInitialBoard, createInitialCastlingRights, generatePositionKey } from '../utils/chessUtils'
 import { getPieceAtSquare } from '../utils/board'
 import { getValidMoves, getPremoveMoves } from '../utils/moveValidation'
@@ -50,8 +50,7 @@ export const initialGameState: GameState = seedPositionCounts({
   castlingRights: createInitialCastlingRights(),
   enPassantTarget: null,
   pendingPromotion: null,
-  orientation: 'whiteBottom'
-  ,
+  orientation: 'whiteBottom',
   halfMoveClock: 0,
   positionCounts: {},
   mode: 'pvp',
@@ -70,6 +69,17 @@ const isPremoveTurn = (state: GameState): boolean =>
   state.mode === 'pvai' &&
   state.currentPlayer === (state.aiSettings?.aiPlays ?? 'black') &&
   (state.gameStatus === 'active' || state.gameStatus === 'check')
+
+const isHumanPromotion = (
+  state: GameState,
+  { from, to, color }: PendingPromotion,
+  promotion?: PromotionPiece
+): boolean =>
+  !isPremoveTurn(state) &&
+  color === state.currentPlayer &&
+  getPieceAtSquare(state.board, from)?.type === 'pawn' &&
+  isPromotionRank(to, color) &&
+  isLegalMoveForTurn(state, { from, to, promotion })
 
 /** Počisti izbiro in njene veljavne cilje. */
 export const clearSelection = (state: GameState): GameState => ({
@@ -241,8 +251,8 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     }
 
     case 'REQUEST_PROMOTION': {
+      if (!isHumanPromotion(state, action)) return state
       const { from, to, color } = action
-      // Allow UI to request promotion explicitly (optional entrypoint)
       return {
         ...state,
         pendingPromotion: { from, to, color },
@@ -252,16 +262,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     case 'COMPLETE_PROMOTION': {
       const pp = state.pendingPromotion
       if (!pp) return state
-      const piece = getPieceAtSquare(state.board, pp.from)
-      const isValidPromotion =
-        (state.gameStatus === 'active' || state.gameStatus === 'check') &&
-        piece !== null &&
-        piece.type === 'pawn' &&
-        piece.color === pp.color &&
-        pp.color === state.currentPlayer &&
-        isPromotionRank(pp.to, pp.color) &&
-        isLegalMoveForTurn(state, { from: pp.from, to: pp.to, promotion: action.piece })
-      if (!isValidPromotion) {
+      if (!isHumanPromotion(state, pp, action.piece)) {
         return { ...clearSelection(state), pendingPromotion: null }
       }
       const move = createMoveFromState(state, pp.from, pp.to, action.piece, action.timestamp)

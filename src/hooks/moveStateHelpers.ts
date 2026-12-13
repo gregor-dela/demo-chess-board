@@ -79,9 +79,9 @@ export const isLegalMoveForTurn = (state: GameState, move: EngineMove): boolean 
     state.enPassantTarget
   )
   if (!legalTargets.includes(move.to)) return false
-  const onPromoRank = piece.type === 'pawn' && isPromotionRank(move.to, piece.color)
-  if (move.promotion && !onPromoRank) return false
-  return true
+  if (move.promotion === undefined) return true
+  return piece.type === 'pawn' && isPromotionRank(move.to, piece.color) &&
+    ['queen', 'rook', 'bishop', 'knight'].includes(move.promotion)
 }
 
 /**

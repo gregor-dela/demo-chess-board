@@ -188,6 +188,39 @@ describe('gameReducer - premove', () => {
     expect(next.moveHistory).toHaveLength(1)
   })
 
+  it('only accepts human promotion requests and confirmations on the human turn', () => {
+    const state = premoveState()
+    setPiece(state.board, 'h2', { type: 'pawn', color: 'black', hasMoved: true })
+    const promotion = { from: 'h2', to: 'h1', color: 'black' } as const
+    const request = { type: 'REQUEST_PROMOTION', ...promotion } as const
+    expect(gameReducer(state, request)).toBe(state)
+    const confirmed = gameReducer({ ...state, pendingPromotion: promotion }, {
+      type: 'COMPLETE_PROMOTION', piece: 'rook', timestamp: TS,
+    })
+    expect(confirmed.pendingPromotion).toBeNull()
+    expect(confirmed.moveHistory).toHaveLength(0)
+    expect(confirmed.board).toBe(state.board)
+
+    const human = gameReducer(state, { type: 'TOGGLE_MODE' })
+    expect(gameReducer(human, { ...request, from: 'e7' })).toBe(human)
+    expect(gameReducer(human, request).pendingPromotion).toEqual(promotion)
+  })
+
+  it('rejects an invalid promotion piece from the worker without changing the board', () => {
+    const state = premoveState()
+    setPiece(state.board, 'h2', { type: 'pawn', color: 'black', hasMoved: true })
+    const next = gameReducer(state, {
+      type: 'AI_MOVE',
+      revision: state.aiRevision,
+      // @ts-expect-error Worker messages can violate the static PromotionPiece type.
+      move: { from: 'h2', to: 'h1', promotion: 'king' },
+      timestamp: TS,
+    })
+    expect(next.aiError).toBe('AI could not finish this turn.')
+    expect(next.board).toBe(state.board)
+    expect(next.moveHistory).toHaveLength(0)
+  })
+
   it('rejects an illegal current AI_MOVE with error state and ignores stale responses', () => {
     const state = premoveState({ aiThinking: true })
     const illegal = gameReducer(state, {

@@ -1,39 +1,31 @@
 import React, { useEffect, useRef, useState } from 'react'
-import type { PieceColor } from '../types/chess'
+import type { PieceColor, PromotionPiece } from '../types/chess'
 
 export interface PromotionDialogProps {
   isOpen: boolean
   color: PieceColor
-  onSelect: (piece: 'queen' | 'rook' | 'bishop' | 'knight') => void
+  onSelect: (piece: PromotionPiece) => void
   onCancel: () => void
 }
 
-const pieceOrder: Array<'queen' | 'rook' | 'bishop' | 'knight'> = ['queen', 'rook', 'bishop', 'knight']
+const pieceOrder: PromotionPiece[] = ['queen', 'rook', 'bishop', 'knight']
 
 const titleId = 'promotion-dialog-title'
 
 const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, onSelect, onCancel }) => {
-  const [selected, setSelected] = useState<'queen' | 'rook' | 'bishop' | 'knight'>('queen')
-  const firstBtnRef = useRef<HTMLButtonElement | null>(null)
+  const [selected, setSelected] = useState<PromotionPiece>('queen')
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
   const dialogRef = useRef<HTMLDivElement | null>(null)
-  const prevFocusRef = useRef<HTMLElement | null>(null)
 
-  // Manage initial focus and remember previous focus for restoration
+  // Manage initial focus and restore focus to the opener when closing/unmounting
   useEffect(() => {
-    if (isOpen) {
-      prevFocusRef.current = (document.activeElement as HTMLElement) ?? null
-      setSelected('queen')
-      // Focus first button
-      firstBtnRef.current?.focus()
-    }
+    if (!isOpen) return
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setSelected('queen')
+    optionRefs.current[0]?.focus()
     return () => {
-      // On close/unmount, restore focus to previous focus target if possible
-      if (!isOpen && prevFocusRef.current) {
-        try {
-          prevFocusRef.current.focus()
-        } catch {
-          // ignore if element is no longer focusable
-        }
+      if (opener && opener.isConnected) {
+        opener.focus()
       }
     }
   }, [isOpen])
@@ -79,13 +71,7 @@ const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, onSele
       const idx = pieceOrder.indexOf(selected)
       const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + pieceOrder.length) % pieceOrder.length
       setSelected(pieceOrder[nextIdx])
-      return
-    }
-
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      onSelect(selected)
-      return
+      optionRefs.current[nextIdx]?.focus()
     }
   }
 
@@ -109,7 +95,8 @@ const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, onSele
           {pieceOrder.map((p, idx) => (
             <button
               key={p}
-              ref={idx === 0 ? firstBtnRef : undefined}
+              type="button"
+              ref={(el) => { optionRefs.current[idx] = el }}
               className={`border rounded-lg py-2 px-3 text-sm font-semibold transition bg-white text-slate-800 hover:bg-slate-100 ${selected === p ? 'border-blue-600 ring-2 ring-blue-300' : 'border-gray-300 hover:border-gray-400'}`}
               onClick={() => onSelect(p)}
               aria-pressed={selected === p}
@@ -120,10 +107,12 @@ const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, onSele
         </div>
         <div className="flex justify-end gap-2">
           <button
+            type="button"
             onClick={onCancel}
             className="bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-1 px-3 rounded"
           >Cancel</button>
           <button
+            type="button"
             onClick={() => onSelect(selected)}
             className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1 px-3 rounded"
           >Confirm</button>

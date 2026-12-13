@@ -1,5 +1,4 @@
-import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ChessGame from '../ChessGame'
 
@@ -19,16 +18,16 @@ describe('GameControls integration and a11y states', () => {
     const from = await screen.findByLabelText(/e2\s+white pawn/i)
     const to = await screen.findByLabelText(/e4\s+empty/i)
 
-    from.focus()
+    act(() => from.focus())
     await user.keyboard('{Enter}')
-    to.focus()
+    act(() => to.focus())
     await user.keyboard('{Enter}')
 
     // Undo should be enabled now
     expect(undoBtn.disabled).toBe(false)
 
     // Activate Undo via keyboard
-    undoBtn.focus()
+    act(() => undoBtn.focus())
     await user.keyboard('{Enter}')
 
     // Redo should be enabled now

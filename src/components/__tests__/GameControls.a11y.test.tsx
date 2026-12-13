@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen } from '@testing-library/react'
 import GameControls from '../GameControls'
 import type { GameControlsProps } from '../../types/chess'
@@ -13,6 +12,12 @@ describe('GameControls a11y live status', () => {
       onResetGame: () => {},
       onUndoMove: () => {},
       onRedoMove: () => {},
+      onToggleOrientation: () => {},
+      onToggleMode: () => {},
+      onSetAiSettings: () => {},
+      onPreviewMove: () => {},
+      onSetBoardTheme: () => {},
+      onRetryAI: () => {},
     }
 
     const { rerender } = render(<GameControls {...props} />)

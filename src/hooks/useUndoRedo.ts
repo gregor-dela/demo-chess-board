@@ -13,22 +13,16 @@ export const useUndoRedo = (
   bumpAiVersion: () => void
 ) => {
   const undoMove = useCallback(() => {
+    if (gameState.moveHistory.length === 0) return
     bumpAiVersion()
     dispatch({ type: 'UNDO_MOVE' })
-    // V pvai načinu: če je zadnjo potezo odigral AI, bi po enem Undo spet prišel na vrsto
-    // AI in takoj ponovno odigral (poteza se uporabniku "ne bi vrnila"). Zato v tem primeru
-    // odstranimo še človekovo potezo, da uporabnik dobi svoj položaj nazaj.
-    const aiColor = gameState.aiSettings?.aiPlays ?? 'black'
-    const lastMover = gameState.currentPlayer === 'white' ? 'black' : 'white'
-    if ((gameState.mode ?? 'pvp') === 'pvai' && lastMover === aiColor && gameState.moveHistory.length > 1) {
-      dispatch({ type: 'UNDO_MOVE' })
-    }
-  }, [dispatch, bumpAiVersion, gameState])
+  }, [dispatch, bumpAiVersion, gameState.moveHistory.length])
 
   const redoMove = useCallback(() => {
+    if (gameState.redoHistory.length === 0) return
     bumpAiVersion()
     dispatch({ type: 'REDO_MOVE' })
-  }, [dispatch, bumpAiVersion])
+  }, [dispatch, bumpAiVersion, gameState.redoHistory.length])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -1,9 +1,15 @@
 // Core game types
 export type PieceType = 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king';
+export type PromotionPiece = Exclude<PieceType, 'king' | 'pawn'>;
 export type PieceColor = 'white' | 'black';
 export type File = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h';
 export type Rank = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8';
 export type Square = `${File}${Rank}`; // e.g., 'e4', 'a1'
+export interface EngineMove {
+  from: Square;
+  to: Square;
+  promotion?: PromotionPiece;
+}
 export type GameStatus = 'active' | 'check' | 'checkmate' | 'stalemate' | 'draw';
 export type BoardOrientation = 'whiteBottom' | 'blackBottom';
 export type GameMode = 'pvp' | 'pvai';
@@ -76,19 +82,19 @@ export interface MovePreview {
 
 // Napredek iskanja AI (issue #14): en zapis na vsako dokončano globino.
 export interface AiProgress {
-  // 'book' = poteza iz otvoritvene knjižnice (brez iskanja), 'search' = rezultat alpha-beta iskanja
-  source: 'book' | 'search';
+  // 'book' = otvoritvena knjižnica, 'search' = alpha-beta iskanje, 'fallback' = zakonita poteza ob izteku časa pred globino 1
+  source: 'book' | 'search' | 'fallback';
   // Trenutno dokončana globina (pri 'book' je 0) in ciljna globina iz nastavitev.
   depth: number;
   maxDepth: number;
   // Ocena pozicije v centipawnih z vidika BELIH (pozitivno = bolje za belega).
   scoreCp: number;
   // Principal variation kot zaporedje koordinatnih potez (npr. e2e4, e7e5 …).
-  pv: Array<{ from: Square; to: Square }>;
+  pv: EngineMove[];
   elapsedMs: number;
   timeBudgetMs: number;
   // Najboljša poteza, znana po tej globini.
-  bestMove: { from: Square; to: Square } | null;
+  bestMove: EngineMove | null;
 }
 
 export interface GameState {
@@ -96,6 +102,8 @@ export interface GameState {
   currentPlayer: PieceColor;
   moveHistory: Move[];
   redoHistory: Move[];
+  // Število polpotez (1 ali 2), odstranjenih ob vsakem uporabniškem Undo, za atomarni Redo.
+  redoGroups: Array<1 | 2>;
   gameStatus: GameStatus;
   selectedSquare: Square | null;
   validMoves: Square[];
@@ -117,6 +125,10 @@ export interface GameState {
   aiThinking: boolean;
   // Zadnji znani napredek iskanja AI; null, ko AI ne razmišlja.
   aiProgress: AiProgress | null;
+  // Monotoni števec AI revizij; vsaka neveljavnost pozicije/nastavitev ga poveča.
+  aiRevision: number;
+  // Sporočilo o napaki trenutne AI poteze; blokira samodejne ponovne poskuse do izrecnega Retry.
+  aiError: string | null;
   // Izbrana barvna tema šahovnice (issue #11).
   boardTheme: BoardTheme;
   // Vnaprej nastavljena poteza (premove); null, ko je ni.
@@ -141,7 +153,7 @@ export interface ChessPieceProps {
   isSelected: boolean;
   isValidMove: boolean;
   onDragStart: (square: Square) => void;
-  onDragEnd: (from: Square, to: Square) => void;
+  onDragEnd: () => void;
 }
 
 export interface GameControlsProps {
@@ -154,6 +166,7 @@ export interface GameControlsProps {
   onSetAiSettings: (settings: Partial<NonNullable<GameState['aiSettings']>>) => void;
   onPreviewMove: (move: MovePreview | null) => void;
   onSetBoardTheme: (theme: BoardTheme) => void;
+  onRetryAI: () => void;
   onCancelPremove?: () => void;
 }
 
@@ -174,11 +187,12 @@ export interface SquareInfo {
 
 // State management actions
 export type GameAction = 
-  | { type: 'SELECT_SQUARE'; square: Square }
+  | { type: 'SELECT_SQUARE'; square: Square; timestamp: Date }
   | { type: 'DESELECT_SQUARE' }
-  | { type: 'MAKE_MOVE'; from: Square; to: Square }
+  | { type: 'MAKE_MOVE'; from: Square; to: Square; timestamp: Date }
+  | { type: 'AI_MOVE'; revision: number; move: EngineMove; timestamp: Date }
   | { type: 'REQUEST_PROMOTION'; from: Square; to: Square; color: PieceColor }
-  | { type: 'COMPLETE_PROMOTION'; piece: Exclude<PieceType, 'king' | 'pawn'> }
+  | { type: 'COMPLETE_PROMOTION'; piece: PromotionPiece; timestamp: Date }
   | { type: 'CANCEL_PROMOTION' }
   | { type: 'CLEAR_PREMOVE' }
   | { type: 'RESET_GAME' }
@@ -186,8 +200,10 @@ export type GameAction =
   | { type: 'REDO_MOVE' }
   | { type: 'SET_VALID_MOVES'; moves: Square[] }
   | { type: 'UPDATE_GAME_STATUS'; status: GameStatus }
-  | { type: 'SET_AI_THINKING'; value: boolean }
-  | { type: 'SET_AI_PROGRESS'; progress: AiProgress | null }
+  | { type: 'SET_AI_THINKING'; value: boolean; revision: number }
+  | { type: 'SET_AI_PROGRESS'; progress: AiProgress | null; revision: number }
+  | { type: 'AI_FAILED'; revision: number; message: string }
+  | { type: 'RETRY_AI' }
   | { type: 'SET_BOARD_THEME'; theme: BoardTheme }
   | { type: 'TOGGLE_ORIENTATION' }
   | { type: 'TOGGLE_MODE' }

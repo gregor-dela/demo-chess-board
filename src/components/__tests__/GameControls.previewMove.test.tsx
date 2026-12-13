@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import GameControls from '../GameControls'
@@ -32,6 +31,8 @@ const renderControls = (moveHistory: Move[], onPreviewMove = vi.fn()) => {
     onToggleMode: vi.fn(),
     onSetAiSettings: vi.fn(),
     onPreviewMove,
+    onSetBoardTheme: vi.fn(),
+    onRetryAI: vi.fn(),
   }
   return { ...render(<GameControls {...props} />), onPreviewMove }
 }

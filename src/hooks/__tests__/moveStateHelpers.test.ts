@@ -1,13 +1,14 @@
-import { describe, test, expect } from 'vitest'
+import { describe, test, expect, afterEach, vi } from 'vitest'
 import {
   applyMoveToState,
   undoMoveInState,
   redoMoveInState,
   createMoveFromState,
 } from '../moveStateHelpers'
+import { gameReducer, initialGameState } from '../gameReducer'
 import type { GameState, PieceType, Square } from '../../types/chess'
 import { createEmptyBoard, setPiece, baseGameState, getPiece } from '../../test/chessTestUtils'
-import { generatePositionKey } from '../../utils/chessUtils'
+import { applyEngineMove, generatePositionKey } from '../../utils/chessUtils'
 
 // Apply a move described only by coordinates (mirrors the reducer public path).
 const play = (state: GameState, from: Square, to: Square, promotion?: PieceType): GameState => {
@@ -358,5 +359,152 @@ describe('premove execution (applyMoveToState)', () => {
     expect(after.moveHistory).toHaveLength(2)
     expect(after.premove).toBeNull()
     expect(after.premoveNotice).toBe('played')
+  })
+
+  test('board parity with applyEngineMove for normal moves, both castles, en passant, and all 4 promotions', () => {
+    // 1. Normal move
+    const normal = pawnBoard()
+    const uiNormal = play(normal, 'e2', 'e4')
+    const engNormal = applyEngineMove(normal.board, 'e2', 'e4', normal.castlingRights, normal.enPassantTarget, { applyPromotion: true })
+    expect(uiNormal.board).toEqual(engNormal!.board)
+    expect(uiNormal.castlingRights).toEqual(engNormal!.nextRights)
+    expect(uiNormal.enPassantTarget).toEqual(engNormal!.nextEnPassant)
+
+    // 2. King-side & queen-side castling
+    const castleBoard = createEmptyBoard()
+    setPiece(castleBoard, 'e1', { type: 'king', color: 'white', hasMoved: false })
+    setPiece(castleBoard, 'a1', { type: 'rook', color: 'white', hasMoved: false })
+    setPiece(castleBoard, 'h1', { type: 'rook', color: 'white', hasMoved: false })
+    setPiece(castleBoard, 'e8', { type: 'king', color: 'black', hasMoved: false })
+    const castleState = baseGameState({ board: castleBoard })
+    for (const to of ['g1', 'c1'] as const) {
+      const uiCastle = play(castleState, 'e1', to)
+      const engCastle = applyEngineMove(castleState.board, 'e1', to, castleState.castlingRights, null, { applyPromotion: true })
+      expect(uiCastle.board).toEqual(engCastle!.board)
+      expect(uiCastle.castlingRights).toEqual(engCastle!.nextRights)
+    }
+
+    // 3. En passant
+    const epBoard = createEmptyBoard()
+    setPiece(epBoard, 'e1', { type: 'king', color: 'white', hasMoved: false })
+    setPiece(epBoard, 'e8', { type: 'king', color: 'black', hasMoved: false })
+    setPiece(epBoard, 'e5', { type: 'pawn', color: 'white', hasMoved: true })
+    setPiece(epBoard, 'd5', { type: 'pawn', color: 'black', hasMoved: true })
+    const epState = baseGameState({ board: epBoard, enPassantTarget: 'd6' })
+    const uiEp = play(epState, 'e5', 'd6')
+    const engEp = applyEngineMove(epState.board, 'e5', 'd6', epState.castlingRights, 'd6', { applyPromotion: true })
+    expect(uiEp.board).toEqual(engEp!.board)
+
+    // 4. All four human promotion choices
+    const promoBoard = createEmptyBoard()
+    setPiece(promoBoard, 'e1', { type: 'king', color: 'white', hasMoved: false })
+    setPiece(promoBoard, 'h6', { type: 'king', color: 'black', hasMoved: false })
+    setPiece(promoBoard, 'a7', { type: 'pawn', color: 'white', hasMoved: true })
+    const promoState = baseGameState({ board: promoBoard })
+    for (const promo of ['queen', 'rook', 'bishop', 'knight'] as const) {
+      const uiPromo = play(promoState, 'a7', 'a8', promo)
+      const engPromo = applyEngineMove(promoState.board, 'a7', 'a8', promoState.castlingRights, null, {
+        applyPromotion: true,
+        promotionPiece: promo,
+      })
+      expect(uiPromo.board).toEqual(engPromo!.board)
+      expect(getPiece(uiPromo.board, 'a8')?.type).toBe(promo)
+    }
+  })
+})
+
+describe('deterministic action timestamps (Task 22)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('reducing the same state and action twice produces identical state even when system time advances (click, drop, promotion, automatic premove, replay)', () => {
+    vi.useFakeTimers()
+    const fixedTime = new Date('2026-12-13T12:00:00.000Z')
+    vi.setSystemTime(fixedTime)
+
+    // 1. Click move (SELECT_SQUARE on valid target)
+    const selectedClick = gameReducer(initialGameState, {
+      type: 'SELECT_SQUARE',
+      square: 'e2',
+      timestamp: fixedTime,
+    })
+    const clickAction = {
+      type: 'SELECT_SQUARE' as const,
+      square: 'e4' as const,
+      timestamp: new Date('2026-12-13T12:00:01.000Z'),
+    }
+    const clickFirst = gameReducer(selectedClick, clickAction)
+    vi.advanceTimersByTime(5000)
+    const clickSecond = gameReducer(selectedClick, clickAction)
+    expect(clickSecond).toEqual(clickFirst)
+    expect(clickFirst.moveHistory[0].timestamp).toEqual(clickAction.timestamp)
+
+    // 2. Drop move (MAKE_MOVE)
+    const dropAction = {
+      type: 'MAKE_MOVE' as const,
+      from: 'e2' as const,
+      to: 'e4' as const,
+      timestamp: new Date('2026-12-13T12:00:02.000Z'),
+    }
+    const dropFirst = gameReducer(selectedClick, dropAction)
+    vi.advanceTimersByTime(5000)
+    const dropSecond = gameReducer(selectedClick, dropAction)
+    expect(dropSecond).toEqual(dropFirst)
+    expect(dropFirst.moveHistory[0].timestamp).toEqual(dropAction.timestamp)
+
+    // 3. Human promotion (COMPLETE_PROMOTION)
+    const promoBoard = createEmptyBoard()
+    setPiece(promoBoard, 'e1', { type: 'king', color: 'white', hasMoved: true })
+    setPiece(promoBoard, 'h6', { type: 'king', color: 'black', hasMoved: true })
+    setPiece(promoBoard, 'a7', { type: 'pawn', color: 'white', hasMoved: true })
+    const promoPending: GameState = baseGameState({
+      board: promoBoard,
+      currentPlayer: 'white',
+      pendingPromotion: { from: 'a7', to: 'a8', color: 'white' },
+    })
+    const promoAction = {
+      type: 'COMPLETE_PROMOTION' as const,
+      piece: 'rook' as const,
+      timestamp: new Date('2026-12-13T12:00:03.000Z'),
+    }
+    const promoFirst = gameReducer(promoPending, promoAction)
+    vi.advanceTimersByTime(5000)
+    const promoSecond = gameReducer(promoPending, promoAction)
+    expect(promoSecond).toEqual(promoFirst)
+    expect(promoFirst.moveHistory[0].timestamp).toEqual(promoAction.timestamp)
+
+    // 4. AI move with automatic premove (both moves share the triggering AI action's timestamp)
+    const premoveBoard = createEmptyBoard()
+    setPiece(premoveBoard, 'e1', { type: 'king', color: 'white', hasMoved: false })
+    setPiece(premoveBoard, 'e8', { type: 'king', color: 'black', hasMoved: false })
+    setPiece(premoveBoard, 'e2', { type: 'pawn', color: 'white', hasMoved: false })
+    setPiece(premoveBoard, 'e7', { type: 'pawn', color: 'black', hasMoved: false })
+    const aiState: GameState = baseGameState({
+      board: premoveBoard,
+      currentPlayer: 'black',
+      mode: 'pvai',
+      aiSettings: { aiPlays: 'black', depth: 2, moveTimeMs: 500 },
+      premove: { from: 'e2', to: 'e4', pieceType: 'pawn', color: 'white' },
+    })
+    const aiAction = {
+      type: 'AI_MOVE' as const,
+      revision: aiState.aiRevision,
+      move: { from: 'e7' as const, to: 'e6' as const },
+      timestamp: new Date('2026-12-13T12:00:04.000Z'),
+    }
+    const aiFirst = gameReducer(aiState, aiAction)
+    vi.advanceTimersByTime(5000)
+    const aiSecond = gameReducer(aiState, aiAction)
+    expect(aiSecond).toEqual(aiFirst)
+    expect(aiFirst.moveHistory).toHaveLength(2)
+    expect(aiFirst.moveHistory[0].timestamp).toEqual(aiAction.timestamp)
+    expect(aiFirst.moveHistory[1].timestamp).toEqual(aiAction.timestamp)
+
+    // 5. Undo + Redo preserves original timestamps without sampling clock
+    const undone = gameReducer(clickFirst, { type: 'UNDO_MOVE' })
+    vi.advanceTimersByTime(10000)
+    const redone = gameReducer(undone, { type: 'REDO_MOVE' })
+    expect(redone.moveHistory[0].timestamp).toEqual(clickAction.timestamp)
   })
 })

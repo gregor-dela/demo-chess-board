@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen, within } from '@testing-library/react'
 import { axe } from 'jest-axe'
 import ChessBoard from '../ChessBoard'
@@ -21,6 +20,7 @@ describe('ChessBoard a11y', () => {
       gameState: makeBoardWithPieces(),
       onSquareClick: () => {},
       onPieceDrop: () => {},
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)

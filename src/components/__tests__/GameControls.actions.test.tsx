@@ -1,8 +1,16 @@
-import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import GameControls from '../GameControls'
 import { baseGameState } from '../../test/chessTestUtils'
 import { vi } from 'vitest'
+
+const defaultCallbacks = {
+  onToggleOrientation: () => {},
+  onToggleMode: () => {},
+  onSetAiSettings: () => {},
+  onPreviewMove: () => {},
+  onSetBoardTheme: () => {},
+  onRetryAI: () => {},
+}
 
 describe('GameControls actions', () => {
   it('invokes onUndoMove and onRedoMove when enabled', () => {
@@ -23,7 +31,7 @@ describe('GameControls actions', () => {
       }]
     })
 
-    render(<GameControls gameState={gs} onResetGame={onResetGame} onUndoMove={onUndoMove} onRedoMove={onRedoMove} />)
+    render(<GameControls {...defaultCallbacks} gameState={gs} onResetGame={onResetGame} onUndoMove={onUndoMove} onRedoMove={onRedoMove} />)
 
     const undoBtn = screen.getByRole('button', { name: /Undo Move/i })
     const redoBtn = screen.getByRole('button', { name: /Redo Move/i })
@@ -41,7 +49,7 @@ describe('GameControls actions', () => {
     const onRedoMove = vi.fn()
 
     const gs = baseGameState({ moveHistory: [], redoHistory: [] })
-    render(<GameControls gameState={gs} onResetGame={onResetGame} onUndoMove={onUndoMove} onRedoMove={onRedoMove} />)
+    render(<GameControls {...defaultCallbacks} gameState={gs} onResetGame={onResetGame} onUndoMove={onUndoMove} onRedoMove={onRedoMove} />)
 
     const undoBtn = screen.getByRole('button', { name: /Undo Move/i }) as HTMLButtonElement
     const redoBtn = screen.getByRole('button', { name: /Redo Move/i }) as HTMLButtonElement
@@ -71,6 +79,7 @@ describe('GameControls actions', () => {
 
     render(
       <GameControls
+        {...defaultCallbacks}
         gameState={gs}
         onResetGame={onResetGame}
         onUndoMove={onUndoMove}
@@ -110,6 +119,7 @@ describe('GameControls actions', () => {
 
     render(
       <GameControls
+        {...defaultCallbacks}
         gameState={gs}
         onResetGame={onResetGame}
         onUndoMove={onUndoMove}

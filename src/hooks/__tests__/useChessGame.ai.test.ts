@@ -1,8 +1,9 @@
 import { renderHook, act } from '@testing-library/react'
 import { useChessGame, initialGameState } from '../useChessGame'
 import { createEmptyBoard, setPiece } from '../../test/chessTestUtils'
+import type { GameState } from '../../types/chess'
 
-function setupPvAi() {
+function setupPvAi(): GameState {
   const board = createEmptyBoard()
   setPiece(board, 'e1', { type: 'king', color: 'white', hasMoved: false })
   setPiece(board, 'e8', { type: 'king', color: 'black', hasMoved: false })
@@ -28,7 +29,7 @@ describe('AI integration', () => {
     setPiece(board, 'e1', { type: 'king', color: 'white', hasMoved: false })
     setPiece(board, 'e8', { type: 'king', color: 'black', hasMoved: false })
     setPiece(board, 'e2', { type: 'pawn', color: 'white', hasMoved: false })
-    const init = { ...initialGameState, board, mode: 'pvp' }
+    const init: GameState = { ...initialGameState, board, mode: 'pvp' }
     const { result } = renderHook(() => useChessGame(init))
     act(() => {
       result.current.handleSquareClick('e2')

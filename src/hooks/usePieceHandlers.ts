@@ -9,7 +9,7 @@ import { isValidSquare } from '../utils/board'
 export const usePieceHandlers = (dispatch: Dispatch<GameAction>) => {
   const handleSquareClick = useCallback((square: Square) => {
     if (!isValidSquare(square)) return
-    dispatch({ type: 'SELECT_SQUARE', square })
+    dispatch({ type: 'SELECT_SQUARE', square, timestamp: new Date() })
   }, [dispatch])
 
   const handlePieceDrop = useCallback((from: Square, to: Square) => {
@@ -21,7 +21,7 @@ export const usePieceHandlers = (dispatch: Dispatch<GameAction>) => {
       console.error('Invalid move attempt: source and destination squares are the same', { from, to })
       return
     }
-    dispatch({ type: 'MAKE_MOVE', from, to })
+    dispatch({ type: 'MAKE_MOVE', from, to, timestamp: new Date() })
   }, [dispatch])
 
   const handleDeselect = useCallback(() => {

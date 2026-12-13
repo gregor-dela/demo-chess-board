@@ -1,12 +1,12 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import GameControls from '../GameControls'
 import { baseGameState, createEmptyBoard, setPiece } from '../../test/chessTestUtils'
 import type { AiProgress, GameControlsProps, GameState } from '../../types/chess'
 
 const noop = () => {}
 
-const renderControls = (overrides: Partial<GameState>) => {
+const renderControls = (overrides: Partial<GameState>, onRetryAI = noop) => {
   const props: GameControlsProps = {
     gameState: baseGameState(overrides),
     onResetGame: noop,
@@ -15,6 +15,9 @@ const renderControls = (overrides: Partial<GameState>) => {
     onToggleOrientation: noop,
     onToggleMode: noop,
     onSetAiSettings: noop,
+    onPreviewMove: noop,
+    onSetBoardTheme: noop,
+    onRetryAI,
   }
   return render(<GameControls {...props} />)
 }
@@ -111,5 +114,43 @@ describe('GameControls - kartica napredka AI (issue #14)', () => {
       aiProgress: searchProgress({ scoreCp: 0 }),
     })
     expect(screen.getByTestId('ai-progress')).toHaveTextContent('Eval: 0.00')
+  })
+
+  it('prikaže napako AI z gumbom Retry AI move in sproži onRetryAI ob kliku', () => {
+    const onRetryAI = vi.fn()
+    renderControls(
+      {
+        mode: 'pvai',
+        aiThinking: false,
+        aiProgress: null,
+        aiError: 'AI could not finish this turn.',
+      } as Partial<GameState>,
+      onRetryAI
+    )
+
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('AI could not finish this turn.')
+    const retryBtn = screen.getByRole('button', { name: 'Retry AI move' })
+    fireEvent.click(retryBtn)
+    expect(onRetryAI).toHaveBeenCalledTimes(1)
+  })
+
+  it('za fallback prikaže Time limit reached brez izmišljene globine ali ocene', () => {
+    renderControls({
+      mode: 'pvai',
+      aiThinking: true,
+      aiProgress: searchProgress({
+        source: 'fallback' as AiProgress['source'],
+        depth: 0,
+        scoreCp: 0,
+        pv: [{ from: 'e7', to: 'e5' }],
+        bestMove: { from: 'e7', to: 'e5' },
+      }),
+    })
+
+    const card = screen.getByTestId('ai-progress')
+    expect(card).toHaveTextContent('Time limit reached')
+    expect(card).not.toHaveTextContent('Search depth')
+    expect(card).not.toHaveTextContent('Eval:')
   })
 })

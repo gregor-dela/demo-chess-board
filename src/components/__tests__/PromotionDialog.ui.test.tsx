@@ -1,5 +1,4 @@
-import React from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ChessGame from '../ChessGame'
 import type { GameState, ChessPiece } from '../../types/chess'
@@ -33,6 +32,22 @@ function setupGameWithPromotionPending() {
 }
 
 describe('PromotionDialog UI', () => {
+  it('navigates from the focused option after Tab and names the piece Confirm will promote to', async () => {
+    const user = userEvent.setup()
+    render(<ChessGame initialState={setupGameWithPromotionPending()} />)
+    await user.click(screen.getByLabelText('e7 white pawn'))
+    await user.click(screen.getByLabelText('e8 empty'))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.tab()
+    expect(dialog.getByRole('button', { name: 'White Rook' })).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    expect(dialog.getByRole('button', { name: 'White Bishop', pressed: true })).toHaveFocus()
+    await user.keyboard('{Tab}{Tab}{Tab}')
+    expect(dialog.getByRole('button', { name: /confirm bishop/i })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByLabelText('e8 white bishop')).toBeInTheDocument()
+  })
+
   it('opens on promotion attempt and promotes to queen on confirm', async () => {
     const user = userEvent.setup()
     const init = setupGameWithPromotionPending()
@@ -162,5 +177,90 @@ describe('PromotionDialog UI', () => {
 
     // Pawn remains on e7 after cancel
     expect(await screen.findByLabelText(/e7\s+white pawn/i)).toBeInTheDocument()
+  })
+
+  it('activates focused Cancel button with Enter and Space and restores focus to trigger', async () => {
+    const user = userEvent.setup()
+    const init = setupGameWithPromotionPending()
+
+    render(<ChessGame initialState={init} />)
+
+    const openDialog = async () => {
+      const from = await screen.findByLabelText(/e7\s+white pawn/i)
+      const trigger = await screen.findByLabelText(/e8\s+empty/i)
+      await user.click(from)
+      act(() => trigger.focus())
+      await user.click(trigger)
+      const dialog = await screen.findByRole('dialog', { name: /promote pawn/i })
+      return { dialog, trigger }
+    }
+
+    // Tab to Cancel (4 piece buttons -> 4 Tabs from Queen) and press Enter
+    const first = await openDialog()
+    const cancel1 = within(first.dialog).getByRole('button', { name: /cancel/i })
+    await user.tab()
+    await user.tab()
+    await user.tab()
+    await user.tab()
+    expect(cancel1).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('dialog', { name: /promote pawn/i })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('e7 white pawn')).toBeInTheDocument()
+    expect(first.trigger).toHaveFocus()
+
+    // Repeat with Space
+    const second = await openDialog()
+    const cancel2 = within(second.dialog).getByRole('button', { name: /cancel/i })
+    await user.tab()
+    await user.tab()
+    await user.tab()
+    await user.tab()
+    expect(cancel2).toHaveFocus()
+    await user.keyboard(' ')
+    expect(screen.queryByRole('dialog', { name: /promote pawn/i })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('e7 white pawn')).toBeInTheDocument()
+    expect(second.trigger).toHaveFocus()
+  })
+
+  it('activates focused Rook via Tab+Enter, Confirm via Enter, and moves focus on Arrow navigation', async () => {
+    const user = userEvent.setup()
+
+    // Case 1: Tab from Queen to Rook and press Enter -> promotes to Rook
+    const { unmount } = render(<ChessGame initialState={setupGameWithPromotionPending()} />)
+    await user.click(await screen.findByLabelText(/e7\s+white pawn/i))
+    await user.click(await screen.findByLabelText(/e8\s+empty/i))
+    const dialog1 = await screen.findByRole('dialog', { name: /promote pawn/i })
+    await user.tab()
+    expect(within(dialog1).getByRole('button', { name: /white rook/i })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByLabelText(/e8\s+white rook/i)).toBeInTheDocument()
+    unmount()
+
+    // Case 2: ArrowRight twice moves actual focus to Bishop, then Tab to Confirm and Space -> promotes to Bishop
+    const { unmount: unmount2 } = render(<ChessGame initialState={setupGameWithPromotionPending()} />)
+    await user.click(await screen.findByLabelText(/e7\s+white pawn/i))
+    await user.click(await screen.findByLabelText(/e8\s+empty/i))
+    const dialog2 = await screen.findByRole('dialog', { name: /promote pawn/i })
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    expect(within(dialog2).getByRole('button', { name: /white bishop/i })).toHaveFocus()
+    // Tab: Bishop -> Knight -> Cancel -> Confirm
+    await user.tab()
+    await user.tab()
+    await user.tab()
+    expect(within(dialog2).getByRole('button', { name: /confirm/i })).toHaveFocus()
+    await user.keyboard(' ')
+    expect(await screen.findByLabelText(/e8\s+white bishop/i)).toBeInTheDocument()
+    unmount2()
+
+    // Case 3: Escape restores focus to opener
+    render(<ChessGame initialState={setupGameWithPromotionPending()} />)
+    await user.click(await screen.findByLabelText(/e7\s+white pawn/i))
+    const opener = await screen.findByLabelText(/e8\s+empty/i)
+    act(() => opener.focus())
+    await user.click(opener)
+    await screen.findByRole('dialog', { name: /promote pawn/i })
+    await user.keyboard('{Escape}')
+    expect(screen.getByLabelText('e7 white pawn')).toBeInTheDocument()
+    expect(opener).toHaveFocus()
   })
 })

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computeBestMove, computeBestMoveProgress, resetTranspositionTable } from '../ai'
-import { initialGameState } from '../../hooks/useChessGame'
-import { createInitialBoard } from '../../utils/chessUtils'
+import { gameReducer, initialGameState } from '../../hooks/gameReducer'
 import { getPieceAtSquare, BOARD_SIZE } from '../../utils/board'
 import type { AiProgress, Board, CastlingRights, ChessPiece, GameState, Square } from '../../types/chess'
 
@@ -54,6 +53,30 @@ beforeEach(() => {
 })
 
 describe('computeBestMoveProgress (issue #14)', () => {
+  it('ends the preview at a draw even when a previous search cached a reply', async () => {
+    const board = emptyBoard()
+    setAt(board, 'e1', { type: 'king', color: 'white', hasMoved: true })
+    setAt(board, 'e8', { type: 'king', color: 'black', hasMoved: true })
+    setAt(board, 'a1', { type: 'rook', color: 'white', hasMoved: true })
+    const state = baseState({ board, currentPlayer: 'white', aiSettings: { aiPlays: 'white', style: 'balanced' } })
+    const before = (await collect(state, 2, 3000)).at(-1)!
+    expect(before.pv).toHaveLength(2)
+
+    const nearDraw = { ...state, halfMoveClock: 99 }
+    const warm = (await collect(nearDraw, 2, 3000)).at(-1)!
+    const after = gameReducer(nearDraw, {
+      type: 'AI_MOVE', revision: nearDraw.aiRevision, move: warm.bestMove!, timestamp: new Date(0),
+    })
+    expect(after.gameStatus).toBe('draw')
+    expect(warm.scoreCp).toBe(0)
+    expect(warm.pv).toEqual([warm.bestMove])
+
+    resetTranspositionTable()
+    const cold = (await collect(nearDraw, 2, 3000)).at(-1)!
+    expect(cold.pv).toEqual([cold.bestMove])
+    expect(cold.scoreCp).toBe(warm.scoreCp)
+  })
+
   it('vrne po en zapis na dokončano globino z naraščajočo globino', async () => {
     const state = baseState({ board: queenBoard('white'), currentPlayer: 'white' })
     const progress = await collect(state, 2, 2000)
@@ -101,21 +124,12 @@ describe('computeBestMoveProgress (issue #14)', () => {
   })
 
   it('poteza iz otvoritvene knjižnice vrne en zapis z source="book"', async () => {
-    const board = createInitialBoard()
+    const timestamp = new Date(0)
+    const selected = gameReducer(initialGameState, { type: 'SELECT_SQUARE', square: 'e2', timestamp })
+    const afterE4 = gameReducer(selected, { type: 'MAKE_MOVE', from: 'e2', to: 'e4', timestamp })
     const state = baseState({
-      board,
-      currentPlayer: 'black',
-      moveHistory: [
-        {
-          from: 'e2',
-          to: 'e4',
-          piece: { type: 'pawn', color: 'white', hasMoved: true },
-          notation: 'e4',
-          timestamp: new Date(),
-          prevHasMoved: false,
-          prevCastlingRights: NO_RIGHTS,
-        },
-      ],
+      ...afterE4,
+      mode: 'pvai',
       aiSettings: { aiPlays: 'black', depth: 3, moveTimeMs: 500, autoAnalyze: false, style: 'balanced' },
     })
 

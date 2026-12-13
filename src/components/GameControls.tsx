@@ -65,6 +65,7 @@ const GameControls: React.FC<GameControlsProps> = ({
   onSetAiSettings,
   onPreviewMove,
   onSetBoardTheme,
+  onRetryAI,
   onCancelPremove,
 }) => {
   const [showResetDialog, setShowResetDialog] = useState(false)
@@ -151,12 +152,12 @@ const GameControls: React.FC<GameControlsProps> = ({
           <p className="control-card__eyebrow">Queued move</p>
           <h2 id="premove-title" className="control-section-title">Premove</h2>
           <div role="status" aria-live="polite" aria-atomic="true" data-testid="premove-notice">
-            <p className="control-card__title">
-              {gameState.premove
-                ? `${gameState.premove.from} → ${gameState.premove.to}`
-                : PREMOVE_NOTICE_TEXT[gameState.premoveNotice!]}
-            </p>
-            <p data-testid="premove-announcement">
+            {gameState.premove && (
+              <p className="control-card__title">
+                {gameState.premove.from} → {gameState.premove.to}
+              </p>
+            )}
+            <p className={gameState.premove ? undefined : 'control-card__title'} data-testid="premove-announcement">
               {gameState.premoveNotice ? PREMOVE_NOTICE_TEXT[gameState.premoveNotice] : ''}
             </p>
           </div>
@@ -171,6 +172,23 @@ const GameControls: React.FC<GameControlsProps> = ({
         </section>
       )}
 
+      {gameState.mode === 'pvai' && gameState.aiError && (
+        <section className="control-card control-card--danger" aria-labelledby="ai-error-title">
+          <p className="control-card__eyebrow">Engine recovery</p>
+          <h2 id="ai-error-title" className="control-section-title">AI turn interrupted</h2>
+          <div role="alert" data-testid="ai-error">
+            <p className="control-card__title">{gameState.aiError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onRetryAI}
+            className="control-button control-button--primary"
+          >
+            Retry AI move
+          </button>
+        </section>
+      )}
+
       {gameState.mode === 'pvai' && gameState.aiThinking && aiProgress && (
         <section className="control-card control-card--thinking" aria-labelledby="ai-progress-title">
           <p className="control-card__eyebrow">Engine telemetry</p>
@@ -180,6 +198,8 @@ const GameControls: React.FC<GameControlsProps> = ({
               <p className="control-card__title">
                 Opening book{aiProgress.pv[0] ? `: ${aiProgress.pv[0].from} → ${aiProgress.pv[0].to}` : ''}
               </p>
+            ) : aiProgress.source === 'fallback' ? (
+              <p className="control-card__title">Time limit reached</p>
             ) : (
               <>
                 <p className="control-card__title">

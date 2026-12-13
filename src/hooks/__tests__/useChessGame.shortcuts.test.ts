@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { useChessGame } from '../useChessGame'
 import { createEmptyBoard, setPiece } from '../../test/chessTestUtils'
 import { initialGameState } from '../useChessGame'
+import type { Square } from '../../types/chess'
 
 function setupSimple() {
   const board = createEmptyBoard()
@@ -14,9 +15,9 @@ function setupSimple() {
 }
 
 const doMove = (
-  result: ReturnType<typeof renderHook<ReturnType<typeof useChessGame>>>['result'],
-  from: string,
-  to: string
+  result: { current: ReturnType<typeof useChessGame> },
+  from: Square,
+  to: Square
 ) => {
   act(() => {
     result.current.handleSquareClick(from)

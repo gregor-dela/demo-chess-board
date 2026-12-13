@@ -1,6 +1,7 @@
 import { Dispatch, useCallback, useEffect, useRef } from 'react'
-import { GameAction, GameState, Square } from '../types/chess'
+import { EngineMove, GameAction, GameState } from '../types/chess'
 import { computeBestMoveProgressAsync } from '../engine/aiClient'
+import { AI_FAILURE_MESSAGE } from './gameReducer'
 
 /**
  * Odda kontrolo dogodkovni zanki na naslednje makroopravilo. Iskanje AI pri večjih
@@ -18,65 +19,120 @@ const yieldToEventLoop = (): Promise<void> =>
  * - `aiVersionRef` (prek `bumpAiVersion`) prepreči izvajanje zastarelih potez
  *   po Undo/Redo/Reset/spremembi nastavitev
  */
+export { AI_FAILURE_MESSAGE }
+
 export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction>) => {
-  const aiBusyRef = useRef(false)
   const aiVersionRef = useRef(0)
   const aiThinkingTokenRef = useRef(0)
+  const activeControllerRef = useRef<AbortController | null>(null)
+  const latestStateRef = useRef(gameState)
+  latestStateRef.current = gameState
 
-  const bumpAiVersion = useCallback(() => {
+  const cancelActiveRequest = useCallback(() => {
     aiVersionRef.current += 1
+    if (activeControllerRef.current) {
+      activeControllerRef.current.abort()
+      activeControllerRef.current = null
+    }
   }, [])
 
-  const requestAiMove = useCallback(async () => {
-    if (gameState.mode !== 'pvai') return
-    if (gameState.gameStatus !== 'active' && gameState.gameStatus !== 'check') return
-    if (gameState.currentPlayer !== (gameState.aiSettings?.aiPlays ?? 'black')) return
-    if (aiBusyRef.current) return
+  const bumpAiVersion = cancelActiveRequest
+
+  const runAiRequestForState = useCallback(async (snapshot: GameState, controller: AbortController) => {
+    const { signal } = controller
+    const revisionAtRequest = snapshot.aiRevision
     const versionAtRequest = aiVersionRef.current
     const thinkingToken = ++aiThinkingTokenRef.current
-    aiBusyRef.current = true
-    dispatch({ type: 'SET_AI_THINKING', value: true })
+    let failed = false
+
+    const isObsolete = (): boolean => signal.aborted || aiVersionRef.current !== versionAtRequest
+
+    dispatch({ type: 'SET_AI_THINKING', value: true, revision: revisionAtRequest })
     try {
       // Oddamo nit brskalniku, preden zasedemo glavno nit z iskanjem: tako se izrišejo
       // poteza človeka, indikator "AI is thinking" in morebitni predhodni premove.
       await yieldToEventLoop()
-      if (aiVersionRef.current !== versionAtRequest) return
-      let best: { from: Square; to: Square } | null = null
+      if (isObsolete()) return
+      let best: EngineMove | null = null
       const progressStream = computeBestMoveProgressAsync(
-        gameState,
-        gameState.aiSettings?.depth ?? 3,
-        gameState.aiSettings?.moveTimeMs ?? 1000
+        snapshot,
+        snapshot.aiSettings?.depth ?? 3,
+        snapshot.aiSettings?.moveTimeMs ?? 1000,
+        signal
       )
       for await (const progress of progressStream) {
-        if (aiVersionRef.current !== versionAtRequest) return
-        dispatch({ type: 'SET_AI_PROGRESS', progress })
+        if (isObsolete()) return
+        dispatch({ type: 'SET_AI_PROGRESS', progress, revision: revisionAtRequest })
         best = progress.bestMove
       }
-      if (aiVersionRef.current !== versionAtRequest) {
-        return
-      }
+      if (isObsolete()) return
       if (best) {
         // Zadnje okno med razmišljanjem in potezo: obdelaj še morebitni klik premove,
         // preden AI odigra, da ga `applyMoveCore` lahko takoj izvede.
         await yieldToEventLoop()
-        if (aiVersionRef.current !== versionAtRequest) return
-        dispatch({ type: 'SELECT_SQUARE', square: best.from })
-        dispatch({ type: 'MAKE_MOVE', from: best.from, to: best.to })
+        if (isObsolete()) return
+        dispatch({ type: 'AI_MOVE', revision: revisionAtRequest, move: best, timestamp: new Date() })
+      } else {
+        failed = true
+        dispatch({ type: 'AI_FAILED', revision: revisionAtRequest, message: AI_FAILURE_MESSAGE })
+      }
+    } catch {
+      if (!isObsolete()) {
+        failed = true
+        dispatch({ type: 'AI_FAILED', revision: revisionAtRequest, message: AI_FAILURE_MESSAGE })
       }
     } finally {
-      // Indikator ugasnemo, dokler ta zahteva še "poseduje" žeton razmišljanja.
-      // Tako ob preklicu (Undo/Reset/sprememba nastavitev) AI ne pusti viseti
-      // "AI is thinking"; nova zahteva pa prevzame nov žeton in ponovno prižge indikator.
-      if (aiThinkingTokenRef.current === thinkingToken) {
-        dispatch({ type: 'SET_AI_THINKING', value: false })
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null
       }
-      aiBusyRef.current = false
+      // Indikator ugasnemo, dokler ta zahteva še "poseduje" žeton razmišljanja.
+      // Zastarela revizija se v reduktorju tiho zavrže; pri ročnem preklicu pa
+      // ugasne indikator.
+      if (!failed && aiThinkingTokenRef.current === thinkingToken) {
+        dispatch({ type: 'SET_AI_THINKING', value: false, revision: revisionAtRequest })
+      }
     }
-  }, [gameState, dispatch])
+  }, [dispatch])
+
+  const aiPlays = gameState.aiSettings?.aiPlays ?? 'black'
+  const shouldRunAi =
+    gameState.mode === 'pvai' &&
+    (gameState.gameStatus === 'active' || gameState.gameStatus === 'check') &&
+    gameState.currentPlayer === aiPlays &&
+    gameState.aiError === null &&
+    gameState.pendingPromotion === null
 
   useEffect(() => {
-    requestAiMove()
-  }, [requestAiMove])
+    if (!shouldRunAi) {
+      return
+    }
+    const snapshot = latestStateRef.current
+    const controller = new AbortController()
+    activeControllerRef.current = controller
+    void runAiRequestForState(snapshot, controller)
+    return () => {
+      controller.abort()
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null
+      }
+    }
+  }, [
+    shouldRunAi,
+    gameState.aiRevision,
+    runAiRequestForState,
+  ])
+
+  const requestAiMove = useCallback(async () => {
+    const snapshot = latestStateRef.current
+    if (snapshot.mode !== 'pvai') return
+    if (snapshot.gameStatus !== 'active' && snapshot.gameStatus !== 'check') return
+    if (snapshot.currentPlayer !== (snapshot.aiSettings?.aiPlays ?? 'black')) return
+    if (snapshot.aiError !== null || snapshot.pendingPromotion !== null) return
+    if (activeControllerRef.current) return
+    const controller = new AbortController()
+    activeControllerRef.current = controller
+    await runAiRequestForState(snapshot, controller)
+  }, [runAiRequestForState])
 
   return { requestAiMove, bumpAiVersion }
 }

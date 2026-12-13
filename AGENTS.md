@@ -22,11 +22,12 @@ This file provides guidance to agents when working with code in this repository.
   - npm run lint
   - ESLint runs on . with ts/tsx extensions and max-warnings=0
 - Tests
+  - npm run typecheck:tests (runs TypeScript type-checker across tests via tsconfig.tests.json)
   - npm test (runs Vitest test suite)
   - npm run test:ui (opens Vitest UI for interactive testing)
   - npm run test:coverage (generates coverage in coverage/ with text, lcov, html; thresholds enforced)
   - npm run test:quick (quick subset used by pre-commit)
-  - Coverage thresholds: statements ≥ 80%, functions ≥ 80%, lines ≥ 80%, branches ≥ 70%
+  - Coverage thresholds: statements ≥ 95%, functions ≥ 95%, lines ≥ 95%, branches ≥ 90% (enforced in vitest.config.ts)
   - Test files located in src/components/__tests__/, src/hooks/__tests__/, src/utils/__tests__/, and src/engine/__tests__/
   - UI tests cover ChessBoard/ChessSquare/ChessPiece DnD, PromotionDialog, ConfirmationDialog, ErrorBoundary, GameControls (status/actions/integration), board orientation, keyboard-only moves, touch tap-to-move, visual feedback, last-move highlights, and move preview from history (hover/focus)
   - Accessibility tests: jest-axe basic checks; live status regions; keyboard and touch flows
@@ -35,8 +36,8 @@ This file provides guidance to agents when working with code in this repository.
 
 - Za vsako novo funkcijo ali popravke napak najprej napiši test, ki sprva pade; nato implementiraj kodo in poskrbi, da test uspe.
 - Vsaka sprememba vedenja mora biti pokrita s testom (novim ali posodobljenim). PR-ji brez ustreznih testov se ne smejo združiti.
-- Ohranite ali povečajte pokritost: `statements ≥ 80%`, `functions ≥ 80%`, `lines ≥ 80%`, `branches ≥ 70%`.
-- Pred commitom se poganjajo `lint` in `npm run test:quick`; pred združitvijo poganjaj `npm test` in `npm run test:coverage`.
+- Ohranite ali povečajte pokritost: `statements ≥ 95%`, `functions ≥ 95%`, `lines ≥ 95%`, `branches ≥ 90%`.
+- Pred commitom se poganjajo `lint` in `npm run test:quick`; pred združitvijo poganjaj `npm run typecheck:tests`, `npm test` in `npm run test:coverage`.
 - Testi naj bodo locirani v `src/components/__tests__/`, `src/hooks/__tests__/`, `src/utils/__tests__/`, `src/engine/__tests__/`; po potrebi dodaj nove mape.
 - Pri regresijah najprej napiši reprodukcijski test in ga pusti padati, dokler napaka ni odpravljena.
 
@@ -58,15 +59,14 @@ This file provides guidance to agents when working with code in this repository.
     - ErrorBoundary: wraps the board grid to handle rendering errors gracefully
 - State management and game logic
   - src/hooks/useChessGame.ts encapsulates all game state using useReducer
-    - State (useReducer): board (8×8), currentPlayer, moveHistory, redoHistory, gameStatus, selectedSquare, validMoves, isInCheck, castlingRights, enPassantTarget, pendingPromotion, orientation, halfMoveClock, positionCounts, mode, aiSettings, aiThinking, aiProgress, boardTheme
-    - Actions: SELECT_SQUARE, MAKE_MOVE, REQUEST_PROMOTION, COMPLETE_PROMOTION, CANCEL_PROMOTION, RESET_GAME, UNDO_MOVE, REDO_MOVE, SET_VALID_MOVES, UPDATE_GAME_STATUS, TOGGLE_ORIENTATION, TOGGLE_MODE, SET_AI_SETTINGS, SET_AI_THINKING, SET_AI_PROGRESS, SET_BOARD_THEME
+    - `src/types/chess.ts` defines `GameState` and `GameAction`. Move-producing actions carry the timestamp captured by the hook. History navigation restores the original timestamps and uses `redoGroups` to replay the same one or two plies removed by undo.
     - Workflow: clicks or drops dispatch actions; reducer updates board and history, toggles player; promotion handled via pendingPromotion flow
     - Move preview (issue #13): UI-only state kept outside the reducer (useState in useChessGame) and passed to ChessBoard as a `previewMove` prop, so hovering history rows does not re-render the control panel; cleared when moveHistory changes (move/undo/redo/reset) so it never lags behind history
     - Board theme: SET_BOARD_THEME sets boardTheme; RESET_GAME keeps the chosen theme ({ ...initialGameState, boardTheme: state.boardTheme }) so the user preference survives a new game
     - Tracks castling rights and en passant target based on king/rook/pawn moves
     - Automatically detects and sets checkmate/stalemate/check status after each move and undo/redo
     - Draw detection: threefold repetition + 50-move rule via positionCounts and halfMoveClock
-    - AI flow: in pvai mode, useChessGame requests computeBestMove on the AI turn and toggles aiThinking
+    - In PvAI mode, `useAIManager` streams progress through `computeBestMoveProgressAsync`. The reducer checks the revision and legality of each `AI_MOVE` separately from human input, then revalidates any queued premove. A failed search waits for `RETRY_AI` or a change to the position or settings.
     - Full undo/redo functionality with state restoration
   - src/types/chess.ts defines core types (PieceType, PieceColor, Square, Board, GameState, Move, props interfaces)
   - src/types/ui.ts defines UI component types (ConfirmationDialogProps)
@@ -110,7 +110,7 @@ This file provides guidance to agents when working with code in this repository.
 
 - Package manager: npm (package-lock.json present)
 - Husky pre-commit hook runs lint and npm run test:quick (install via: npm run prepare)
-- CI: GitHub Actions runs lint + tests with coverage; Codecov upload is conditional on CODECOV_TOKEN secret (badge in README)
+- CI: GitHub Actions runs lint, test type-checking (`npm run typecheck:tests`), tests with coverage (`npm run test:coverage`), and `npm run build` across Node 18.x and 20.x
 - README.md includes quickstart (npm install, npm run dev/build/preview/lint) and feature overview
  
 ## Git smernice

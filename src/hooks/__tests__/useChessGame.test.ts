@@ -1,12 +1,12 @@
 import { renderHook, act } from '@testing-library/react'
 import { describe, test, expect } from 'vitest'
 import { useChessGame, initialGameState } from '../useChessGame'
-import { GameState, ChessPiece } from '../../types/chess'
+import { GameState, ChessPiece, Square } from '../../types/chess'
 
 // Helper to perform a move via the hook's public API
-type TestHook = ReturnType<typeof renderHook<ReturnType<typeof useChessGame>>>;
+type TestHookResult = { current: ReturnType<typeof useChessGame> };
 
-const move = (hook: { result: TestHook['result'] }, from: string, to: string) => {
+const move = (hook: { result: TestHookResult }, from: Square, to: Square) => {
   console.log(`TEST: Attempting move from ${from} to ${to}`)
   act(() => {
     hook.result.current.handleSquareClick(from)

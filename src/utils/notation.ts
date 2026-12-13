@@ -1,4 +1,4 @@
-import { Board, CastlingRights, ChessPiece, GameStatus, Move, PieceColor, PieceType, Square } from '../types/chess'
+import { Board, CastlingRights, ChessPiece, EngineMove, GameStatus, Move, PieceColor, PieceType, Square } from '../types/chess'
 import { BOARD_SIZE, getPieceAtSquare, getSquareFromCoordinates } from './board'
 import { attacksSquare, isMoveLegal } from './moveValidation'
 import { applyEngineMove, buildMoveRecord } from './chessUtils'
@@ -119,7 +119,7 @@ export const generateAlgebraicNotation = (
  * `startFullMoveNumber` določa številko prve poteze (polna poteza = poteza belih).
  */
 export const formatPrincipalVariation = (
-  pv: Array<{ from: Square; to: Square }>,
+  pv: EngineMove[],
   board: Board,
   startingPlayer: PieceColor,
   castlingRights: CastlingRights,
@@ -138,11 +138,14 @@ export const formatPrincipalVariation = (
   // Kadar je prva poteza na potezi črnega, označi nadaljevanje z "N...".
   if (player === 'black') tokens.push(`${moveNumber}...`)
 
-  for (const { from, to } of pv) {
+  for (const { from, to, promotion } of pv) {
     const piece = getPieceAtSquare(currentBoard, from)
     if (!piece) break
 
-    const applied = applyEngineMove(currentBoard, from, to, rights, ep, { applyPromotion: true })
+    const applied = applyEngineMove(currentBoard, from, to, rights, ep, {
+      applyPromotion: true,
+      promotionPiece: promotion ?? 'queen',
+    })
     if (!applied) break
 
     const move = buildMoveRecord({

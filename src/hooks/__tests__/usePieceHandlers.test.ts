@@ -36,7 +36,8 @@ describe('usePieceHandlers', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { result } = renderHook(() => useHarness())
 
-    act(() => result.current.handleSquareClick('not-a-square'))
+    // Intentional invalid square string to verify runtime validation guard
+    act(() => result.current.handleSquareClick('not-a-square' as unknown as Square))
     expect(result.current.gameState.selectedSquare).toBeNull()
 
     act(() => result.current.handlePieceDrop('e2', 'e2'))

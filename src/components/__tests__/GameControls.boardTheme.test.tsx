@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import GameControls from '../GameControls'
@@ -20,6 +19,7 @@ const renderControls = (
     onSetAiSettings: () => {},
     onPreviewMove: () => {},
     onSetBoardTheme,
+    onRetryAI: () => {},
   }
   return render(<GameControls {...props} />)
 }

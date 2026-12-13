@@ -1,4 +1,3 @@
-import React from 'react'
 import { render } from '@testing-library/react'
 import ChessBoard from '../ChessBoard'
 import { baseGameState, createEmptyBoard } from '../../test/chessTestUtils'
@@ -13,6 +12,7 @@ it('adds selected styling to piece when selectedSquare matches', () => {
       gameState={baseGameState({ board, selectedSquare: 'e2', validMoves: [] })}
       onSquareClick={() => {}}
       onPieceDrop={() => {}}
+      onDeselect={() => {}}
     />
   )
 

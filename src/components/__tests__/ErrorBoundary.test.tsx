@@ -1,9 +1,8 @@
-import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import ErrorBoundary from '../ErrorBoundary'
 import { vi } from 'vitest'
 
-function Bomb() {
+function Bomb(): never {
   throw new Error('Boom')
 }
 

@@ -1,4 +1,3 @@
-import React from 'react'
 import { render } from '@testing-library/react'
 import ChessBoard from '../ChessBoard'
 import type { ChessBoardProps, MovePreview } from '../../types/chess'
@@ -13,6 +12,7 @@ const renderBoard = (
     previewMove,
     onSquareClick: () => {},
     onPieceDrop: () => {},
+    onDeselect: () => {},
   }
   return render(<ChessBoard {...props} />)
 }

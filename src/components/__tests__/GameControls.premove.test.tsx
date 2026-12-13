@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import GameControls from '../GameControls'
@@ -16,6 +15,7 @@ const renderControls = (overrides: Partial<GameControlsProps['gameState']> = {},
     onSetAiSettings: vi.fn(),
     onPreviewMove: vi.fn(),
     onSetBoardTheme: vi.fn(),
+    onRetryAI: vi.fn(),
     onCancelPremove,
   }
   return { ...render(<GameControls {...props} />), onCancelPremove }
@@ -45,6 +45,7 @@ describe('GameControls - premove', () => {
 
   it('najavi zavržen premove brez gumba za preklic', () => {
     renderControls({ premove: null, premoveNotice: 'discarded' })
+    expect(screen.getByTestId('premove-notice')).toHaveTextContent(/^Premove discarded$/)
     expect(screen.getByTestId('premove-announcement')).toHaveTextContent('Premove discarded')
     expect(screen.queryByRole('button', { name: /Cancel premove/i })).toBeNull()
   })

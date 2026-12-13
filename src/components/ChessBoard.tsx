@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react'
 import ChessSquare from './ChessSquare'
 import ErrorBoundary from './ErrorBoundary'
-import { CapturedPiecesTop, CapturedPiecesBottom } from './CapturedPieces'
+import { CapturedPiecesBar } from './CapturedPieces'
+import { summarizeCaptures } from '../utils/capturedPieces'
 import { ChessBoardProps, ChessPiece, Square } from '../types/chess'
 import { getSquareColor, getCoordinatesFromSquare } from '../utils/board'
 import { getBoardThemePalette } from '../utils/boardThemes'
@@ -30,6 +31,10 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
   // Prej se je `lastMove` bral znotraj zanke (64× redundantno), `validMoves`
   // pa je linearno iskal z `includes` za vsako polje posebej.
   const validMoveSet = useMemo(() => new Set(gameState.validMoves), [gameState.validMoves])
+  const capturedSummary = useMemo(
+    () => summarizeCaptures(gameState.moveHistory),
+    [gameState.moveHistory]
+  )
   const lastMove = gameState.moveHistory.length > 0
     ? gameState.moveHistory[gameState.moveHistory.length - 1]
     : null
@@ -81,22 +86,32 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
   // tako se odzivnost približa chess.com.
   const handleSquarePointerDown = useCallback((square: Square, e: React.PointerEvent): boolean => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return false
+    // Če je že izbrana figura in je to veljaven cilj (npr. zajem ali ponovni zajem premove),
+    // prepustimo razrešitev cilja dogodku click namesto ponovne izbire.
+    if (gameState.selectedSquare && validMoveSet.has(square)) return false
     const [row, col] = getCoordinatesFromSquare(square)
     const piece = board[row][col]
     if (!piece) return false
-    // Navadna izbira (figura na potezi) ali premove izbira (človekova figura med potezo AI)
-    if (piece.color === currentPlayer || (isPremoveTurn && piece.color === humanColor)) {
+    if (isPremoveTurn) {
+      if (piece.color === humanColor) {
+        onSquareClick(square)
+        return true
+      }
+      return false
+    }
+    if (piece.color === currentPlayer) {
       onSquareClick(square)
       return true
     }
     return false
-  }, [board, currentPlayer, isPremoveTurn, humanColor, onSquareClick])
+  }, [board, currentPlayer, isPremoveTurn, humanColor, gameState.selectedSquare, validMoveSet, onSquareClick])
 
   return (
     <div className="board-stage">
-      <CapturedPiecesTop
-        moveHistory={gameState.moveHistory}
-        orientation={gameState.orientation}
+      <CapturedPiecesBar
+        capturer={isWhiteBottom ? 'white' : 'black'}
+        pieces={isWhiteBottom ? capturedSummary.capturedByWhite : capturedSummary.capturedByBlack}
+        advantage={isWhiteBottom ? capturedSummary.materialDiff : -capturedSummary.materialDiff}
       />
       <div className="board-stage__frame">
         <div className="board-stage__ranks" aria-hidden="true">
@@ -173,9 +188,10 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
           </ErrorBoundary>
         </div>
       </div>
-      <CapturedPiecesBottom
-        moveHistory={gameState.moveHistory}
-        orientation={gameState.orientation}
+      <CapturedPiecesBar
+        capturer={isWhiteBottom ? 'black' : 'white'}
+        pieces={isWhiteBottom ? capturedSummary.capturedByBlack : capturedSummary.capturedByWhite}
+        advantage={isWhiteBottom ? -capturedSummary.materialDiff : capturedSummary.materialDiff}
       />
     </div>
   )

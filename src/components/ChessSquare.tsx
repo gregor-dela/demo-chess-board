@@ -108,7 +108,8 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
   }
 
   const handleDragEnd = () => {
-    // Drag end cleanup if needed
+    // Native dragging can finish without a click on the source square.
+    gestureSelectedRef.current = false
   }
 
   const squareClasses = [
@@ -124,14 +125,10 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      if (!currentSelected) {
-        onSquareClick(square)
-      } else if (currentSelected !== square) {
-        onPieceDrop(currentSelected as Square, square)
-      }
+      onSquareClick(square)
     }
-    // Escape odizbere izbrano figuro ali prekliče premove na tem polju
-    if (e.key === 'Escape' && (isSelected || isPremoveFrom)) {
+    // Arrow keys can move focus away from the selection or queued move.
+    if (e.key === 'Escape') {
       onDeselect()
     }
   }

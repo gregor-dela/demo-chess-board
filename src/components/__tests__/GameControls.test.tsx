@@ -1,32 +1,16 @@
-import React from 'react'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import GameControls from '../GameControls'
-import { GameState, ChessPiece, Move } from '../../types/chess'
+import { ChessPiece, Move } from '../../types/chess'
+import { baseGameState } from '../../test/chessTestUtils'
 import { vi } from 'vitest'
 
-function createEmptyBoard(): (ChessPiece | null)[][] {
-  return Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => null))
-}
-
-function baseGameState(overrides: Partial<GameState> = {}): GameState {
-  return {
-    board: createEmptyBoard(),
-    currentPlayer: 'white',
-    moveHistory: [],
-    redoHistory: [],
-    gameStatus: 'active',
-    selectedSquare: null,
-    validMoves: [],
-    isInCheck: false,
-    castlingRights: {
-      white: { kingSide: true, queenSide: true },
-      black: { kingSide: true, queenSide: true }
-    },
-    enPassantTarget: null,
-    orientation: 'whiteBottom',
-    boardTheme: 'classic',
-    ...overrides,
-  }
+const defaultHandlers = {
+  onToggleOrientation: () => {},
+  onToggleMode: () => {},
+  onSetAiSettings: () => {},
+  onPreviewMove: () => {},
+  onSetBoardTheme: () => {},
+  onRetryAI: () => {},
 }
 
 function createMove(partial: Partial<Move>): Move {
@@ -55,6 +39,7 @@ describe('GameControls', () => {
 
     render(
       <GameControls
+        {...defaultHandlers}
         gameState={baseGameState({ mode: 'pvp' })}
         onResetGame={onResetGame}
         onUndoMove={onUndoMove}
@@ -97,7 +82,7 @@ describe('GameControls', () => {
     })
 
     render(
-      <GameControls gameState={gs} onResetGame={onResetGame} onUndoMove={onUndoMove} onRedoMove={onRedoMove} />
+      <GameControls {...defaultHandlers} gameState={gs} onResetGame={onResetGame} onUndoMove={onUndoMove} onRedoMove={onRedoMove} />
     )
 
     const undoBtn = screen.getByRole('button', { name: /Undo move/i }) as HTMLButtonElement
@@ -116,6 +101,7 @@ describe('GameControls', () => {
   it('shows the AI thinking indicator when pvai mode is active and the AI is thinking', () => {
     render(
       <GameControls
+        {...defaultHandlers}
         gameState={baseGameState({ mode: 'pvai', aiThinking: true })}
         onResetGame={() => {}}
         onUndoMove={() => {}}
@@ -134,6 +120,7 @@ describe('GameControls', () => {
 
     render(
       <GameControls
+        {...defaultHandlers}
         gameState={baseGameState()}
         onResetGame={onResetGame}
         onUndoMove={onUndoMove}
@@ -160,6 +147,7 @@ describe('GameControls', () => {
   it('prikazuje in posodablja AI nastavitve (težavnost, stil, stran)', () => {
     const onSetAiSettings = vi.fn()
     const commonProps = {
+      ...defaultHandlers,
       onResetGame: () => {},
       onUndoMove: () => {},
       onRedoMove: () => {},

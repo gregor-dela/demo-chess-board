@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { vi } from 'vitest'
 import ChessBoard from '../ChessBoard'
@@ -37,11 +36,25 @@ const renderBoard = (
     gameState: baseGameState({ board: boardWithPieces(), ...overrides }),
     onSquareClick,
     onPieceDrop: () => {},
+    onDeselect: () => {},
   }
   return render(<ChessBoard {...props} />)
 }
 
 describe('Takojšnja izbira ob pritisku (hitrejše vlečenje)', () => {
+  it('accepts a click without pointerdown after a cancelled drag', () => {
+    const onSquareClick = vi.fn()
+    renderBoard(onSquareClick)
+    const square = screen.getByLabelText('e2 white pawn')
+    const piece = square.querySelector('.chess-piece')!
+    firePointerDown(square, { pointerType: 'mouse' })
+    fireEvent.dragStart(piece, { dataTransfer: { setData: vi.fn() } })
+    fireEvent.dragEnd(piece)
+    expect(onSquareClick).toHaveBeenCalledTimes(1)
+    fireEvent.click(square)
+    expect(onSquareClick).toHaveBeenCalledTimes(2)
+  })
+
   it('ob pritisku z levim gumbom miške na figuro trenutnega igralca takoj izbere polje', () => {
     const onSquareClick = vi.fn()
     const { container } = renderBoard(onSquareClick)

@@ -5,8 +5,8 @@
 - Uporabljaj testno voden razvoj (TDD).
 - Za vsako novo funkcijo ali popravke napak napiši najprej test, ki pade; nato implementiraj kodo, dokler test ne uspe.
 - Vsaka sprememba vedenja mora biti pokrita s testom (novim ali posodobljenim).
-- Pokritost mora ostati ≥ 80% za statements/lines/functions in ≥ 70% za branches (uveljavljeno v `vitest.config.ts`).
-- Testi naj bodo v `src/components/__tests__/`, `src/hooks/__tests__/`, `src/utils/__tests__/`.
+- Pokritost mora ostati ≥ 95% za statements/lines/functions in ≥ 90% za branches (uveljavljeno v `vitest.config.ts`).
+- Testi naj bodo v `src/components/__tests__/`, `src/hooks/__tests__/`, `src/utils/__tests__/` ali `src/engine/__tests__/`.
 
 ## Potek dela
 
@@ -15,6 +15,7 @@
 - Lint: `npm run lint` (ESLint, max-warnings=0).
 - Testiranje:
   - `npm test` za celoten testni nabor.
+  - `npm run typecheck:tests` za preverjanje tipov v testih.
   - `npm run test:coverage` za poročilo pokritosti.
   - `npm run test:ui` za interaktivno odpravljanje napak v Vitest UI.
 - Pre-commit: `npm run prepare` namesti Husky; hook poganja `lint` in `npm run test:quick`.

@@ -93,7 +93,9 @@ function dangerFor(board: Board, kr: number, kc: number, color: PieceColor): num
     const p = board[r][c]
     if (p && p.color === enemy && p.type === 'knight') ring++
   }
-  const pr = enemy === 'white' ? -1 : 1
+  // An enemy pawn attacks [kr, kc] from one row behind its movement direction:
+  // white pawns move -1 (up), so they attack from kr + 1; black pawns move +1 (down), so they attack from kr - 1.
+  const pr = enemy === 'white' ? 1 : -1
   for (const dc of [-1, 1]) {
     const r = kr + pr, c = kc + dc
     if (!inBounds(r,c)) continue
@@ -139,7 +141,7 @@ function dangerFor(board: Board, kr: number, kc: number, color: PieceColor): num
   return s
 }
 
-function kingDanger(board: Board): number {
+export function kingDanger(board: Board): number {
   let wk: [number, number] | null = null
   let bk: [number, number] | null = null
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
@@ -225,7 +227,7 @@ function bishopPairBonus(board: Board): number {
   return s
 }
 
-function rookFileBonuses(board: Board): number {
+export function rookFileBonuses(board: Board): number {
   let s = 0
   for (let c = 0; c < 8; c++) {
     let hasWhitePawn = false, hasBlackPawn = false
@@ -236,9 +238,8 @@ function rookFileBonuses(board: Board): number {
         else hasBlackPawn = true
       }
     }
-    const fileSquares: Array<[number, number]> = Array.from({ length: 8 }, (_, r) => [r, c])
-    for (const [r, col] of fileSquares) {
-      const p = board[r][col]
+    for (let r = 0; r < 8; r++) {
+      const p = board[r][c]
       if (!p || p.type !== 'rook') continue
       if (p.color === 'white') {
         if (!hasWhitePawn && !hasBlackPawn) s += 12
@@ -253,7 +254,7 @@ function rookFileBonuses(board: Board): number {
 }
 
 
-function kingSafety(board: Board): number {
+export function kingSafety(board: Board): number {
   let wk: [number, number] | null = null
   let bk: [number, number] | null = null
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
@@ -266,7 +267,8 @@ function kingSafety(board: Board): number {
   let s = 0
   if (wk) {
     const [kr, kc] = wk
-    const shieldSquares: Array<[number, number]> = [[kr + 1, kc - 1], [kr + 1, kc], [kr + 1, kc + 1]]
+    // White pawns advance toward row 0 (rank 8), so the shield is one row ahead (kr - 1)
+    const shieldSquares: Array<[number, number]> = [[kr - 1, kc - 1], [kr - 1, kc], [kr - 1, kc + 1]]
     let shield = 0
     for (const [r, c] of shieldSquares) {
       if (r >= 0 && r < 8 && c >= 0 && c < 8) {
@@ -278,7 +280,8 @@ function kingSafety(board: Board): number {
   }
   if (bk) {
     const [kr, kc] = bk
-    const shieldSquares: Array<[number, number]> = [[kr - 1, kc - 1], [kr - 1, kc], [kr - 1, kc + 1]]
+    // Black pawns advance toward row 7 (rank 1), so the shield is one row ahead (kr + 1)
+    const shieldSquares: Array<[number, number]> = [[kr + 1, kc - 1], [kr + 1, kc], [kr + 1, kc + 1]]
     let shield = 0
     for (const [r, c] of shieldSquares) {
       if (r >= 0 && r < 8 && c >= 0 && c < 8) {
@@ -347,12 +350,56 @@ function chebyshev(a: [number, number], b: [number, number]): number {
   return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]))
 }
 
+type MajorPiece = { r: number; c: number; type: 'queen' | 'rook' }
+
+function isMajorAttackingSquare(
+  strongK: [number, number],
+  major: MajorPiece,
+  nr: number,
+  nc: number
+): boolean {
+  const dr = nr - major.r
+  const dc = nc - major.c
+  if (dr === 0 && dc === 0) return false
+  const isOrtho = dr === 0 || dc === 0
+  const isDiag = Math.abs(dr) === Math.abs(dc)
+  if (!isOrtho && !(major.type === 'queen' && isDiag)) return false
+  const rstep = Math.sign(dr)
+  const cstep = Math.sign(dc)
+  let rr = major.r + rstep
+  let cc = major.c + cstep
+  while (inBounds(rr, cc) && (rr !== nr || cc !== nc)) {
+    // The lone king has left its square. Only the attacking king can block the ray.
+    if (rr === strongK[0] && cc === strongK[1]) return false
+    rr += rstep
+    cc += cstep
+  }
+  return inBounds(rr, cc)
+}
+
+export function countLoneKingEscapes(
+  weakK: [number, number],
+  strongK: [number, number],
+  major: MajorPiece
+): number {
+  const [wr, wc] = weakK
+  let weakLegal = 0
+  for (let nr = wr - 1; nr <= wr + 1; nr++) {
+    for (let nc = wc - 1; nc <= wc + 1; nc++) {
+      if ((nr === wr && nc === wc) || !inBounds(nr, nc)) continue
+      if (chebyshev([nr, nc], strongK) <= 1) continue
+      if (!isMajorAttackingSquare(strongK, major, nr, nc)) weakLegal++
+    }
+  }
+  return weakLegal
+}
+
 function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveClock: number): number {
   const result = detectSimpleEndgame(board)
   if (result.kind === 'none') return 0
   let wk: [number, number] | null = null
   let bk: [number, number] | null = null
-  let major: { r: number, c: number, type: 'queen' | 'rook', color: PieceColor } | null = null
+  let major: MajorPiece | null = null
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const p = board[r][c]
     if (!p) continue
@@ -360,7 +407,7 @@ function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveCloc
       if (p.color === 'white') wk = [r, c]
       else bk = [r, c]
     } else if ((p.type === 'queen' || p.type === 'rook') && (result.kind === 'KQvsK' || result.kind === 'KRvsK')) {
-      major = { r, c, type: p.type as 'queen' | 'rook', color: p.color }
+      major = { r, c, type: p.type }
     }
   }
   if (!wk || !bk) return 0
@@ -375,61 +422,12 @@ function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveCloc
     s += (14 - manhattan(strongK, weakK)) * 12
     if (major) {
       const [wr, wc] = weakK
-      const drs = [-1, -1, -1, 0, 0, 1, 1, 1]
-      const dcs = [-1, 0, 1, -1, 1, -1, 0, 1]
-      let weakLegal = 0
-      for (let i = 0; i < 8; i++) {
-        const nr = wr + drs[i]
-        const nc = wc + dcs[i]
-        if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue
-        let attacked = false
-        if (major.type === 'rook' || major.type === 'queen') {
-          if (nr === major.r) {
-            attacked = true
-            const step = nc < major.c ? -1 : 1
-            for (let cc = major.c + step; cc !== nc; cc += step) {
-              if (cc < 0 || cc > 7) { break }
-              if (board[nr][cc]) { attacked = false; break }
-            }
-          }
-          if (!attacked && nc === major.c) {
-            attacked = true
-            const step = nr < major.r ? -1 : 1
-            for (let rr = major.r + step; rr !== nr; rr += step) {
-              if (rr < 0 || rr > 7) { break }
-              if (board[rr][nc]) { attacked = false; break }
-            }
-          }
-        }
-        if (major.type === 'queen') {
-          if (!attacked && Math.abs(nr - major.r) === Math.abs(nc - major.c)) {
-            attacked = true
-            const rstep = nr < major.r ? -1 : 1
-            const cstep = nc < major.c ? -1 : 1
-            let rr = major.r + rstep
-            let cc = major.c + cstep
-            while (rr !== nr && cc !== nc) {
-              if (board[rr][cc]) { attacked = false; break }
-              rr += rstep
-              cc += cstep
-            }
-          }
-        }
-        const occup = board[nr][nc]
-        if (occup && occup.type === 'king' && occup.color === (strongIsWhite ? 'white' : 'black')) continue
-        if (!attacked) weakLegal++
-      }
+      const weakLegal = countLoneKingEscapes(weakK, strongK, major)
       s += (8 - weakLegal) * 150
-      let minR = Math.min(wr, strongK[0])
-      let maxR = Math.max(wr, strongK[0])
-      let minC = Math.min(wc, strongK[1])
-      let maxC = Math.max(wc, strongK[1])
-      if (major) {
-        minR = Math.min(minR, major.r)
-        maxR = Math.max(maxR, major.r)
-        minC = Math.min(minC, major.c)
-        maxC = Math.max(maxC, major.c)
-      }
+      const minR = Math.min(wr, strongK[0], major.r)
+      const maxR = Math.max(wr, strongK[0], major.r)
+      const minC = Math.min(wc, strongK[1], major.c)
+      const maxC = Math.max(wc, strongK[1], major.c)
       const boxArea = (maxR - minR + 1) * (maxC - minC + 1)
       s += (64 - boxArea) * 40
     }
@@ -441,6 +439,14 @@ function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveCloc
     s -= Math.min(excess * excess, 100) * 20
   }
   return strongIsWhite ? s : -s
+}
+
+const MAX_PHASE = 16
+
+export function phaseWeights(nonPawnPhase: number): { mg: number; eg: number } {
+  const clamped = Math.max(0, Math.min(MAX_PHASE, nonPawnPhase))
+  const mg = clamped / MAX_PHASE
+  return { mg, eg: 1 - mg }
 }
 
 export function evaluate(board: Board, turn: PieceColor, halfMoveClock = 0): number {
@@ -472,10 +478,7 @@ export function evaluate(board: Board, turn: PieceColor, halfMoveClock = 0): num
   const egExtras = commonExtras + Math.floor(kingSafe * 0.6) + Math.floor(kingDangerScore * 0.6)
   scoreMg += mgExtras
   scoreEg += egExtras
-  const maxPhase = 16
-  if (phase > maxPhase) phase = maxPhase
-  const egWeight = phase / maxPhase
-  const mgWeight = 1 - egWeight
+  const { mg: mgWeight, eg: egWeight } = phaseWeights(phase)
   const tapered = Math.floor(scoreMg * mgWeight + scoreEg * egWeight)
   const endgameHeur = forcedMateEndgameHeuristic(board, turn, halfMoveClock)
   const final = tapered + endgameHeur * 3

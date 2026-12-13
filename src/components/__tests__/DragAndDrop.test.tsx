@@ -1,9 +1,10 @@
-import React from 'react'
+import React, { useReducer } from 'react'
 import { render, fireEvent } from '@testing-library/react'
 import ChessBoard from '../ChessBoard'
-import { ChessBoardProps } from '../../types/chess'
+import { ChessBoardProps, Square } from '../../types/chess'
+import { gameReducer, initialGameState } from '../../hooks/gameReducer'
 import { vi } from 'vitest'
-import { createEmptyBoard, baseGameState } from '../../test/chessTestUtils'
+import { createEmptyBoard, baseGameState, getPiece } from '../../test/chessTestUtils'
 
 function createDataTransfer() {
   const store: Record<string, string> = {}
@@ -30,6 +31,7 @@ describe('Drag-and-Drop Integration', () => {
       gameState: baseGameState({ board }),
       onSquareClick: () => {},
       onPieceDrop,
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)
@@ -59,6 +61,7 @@ describe('Drag-and-Drop Integration', () => {
       gameState: baseGameState({ board }),
       onSquareClick: () => {},
       onPieceDrop,
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)
@@ -84,6 +87,7 @@ describe('Drag-and-Drop Integration', () => {
       gameState: baseGameState({ board }),
       onSquareClick: () => {},
       onPieceDrop,
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)
@@ -112,6 +116,7 @@ describe('Drag-and-Drop Integration', () => {
       gameState: baseGameState({ board }),
       onSquareClick: () => {},
       onPieceDrop,
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)
@@ -135,5 +140,38 @@ describe('Drag-and-Drop Integration', () => {
     expect(errorSpy).not.toHaveBeenCalled()
 
     errorSpy.mockRestore()
+  })
+
+  it('rejects a forged drop payload from an unselected square at reducer level', () => {
+    let latestState = initialGameState
+    const Harness: React.FC = () => {
+      const [state, dispatch] = useReducer(gameReducer, initialGameState)
+      latestState = state
+      return (
+        <ChessBoard
+          gameState={state}
+          onSquareClick={(square: Square) => dispatch({ type: 'SELECT_SQUARE', square, timestamp: new Date() })}
+          onPieceDrop={(from: Square, to: Square) => dispatch({ type: 'MAKE_MOVE', from, to, timestamp: new Date() })}
+          onDeselect={() => dispatch({ type: 'DESELECT_SQUARE' })}
+        />
+      )
+    }
+
+    const { container } = render(<Harness />)
+    const e2 = container.querySelector('[data-square="e2"]') as HTMLElement
+    const e4 = container.querySelector('[data-square="e4"]') as HTMLElement
+
+    // Select e2 legitimately
+    fireEvent.click(e2)
+    expect(latestState.selectedSquare).toBe('e2')
+
+    // Forged drop claiming a1 -> e4
+    const dt = createDataTransfer()
+    dt.setData('text/plain', 'a1')
+    fireEvent.drop(e4, { dataTransfer: dt })
+
+    expect(latestState.moveHistory).toHaveLength(0)
+    expect(getPiece(latestState.board, 'a1')?.type).toBe('rook')
+    expect(getPiece(latestState.board, 'e4')).toBeNull()
   })
 })

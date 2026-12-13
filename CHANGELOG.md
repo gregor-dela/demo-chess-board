@@ -82,6 +82,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - sinhroniziraj `docs/MILESTONES.md`: MVP milestone 100 %, v1.0 odraža dokončan tehnični dolg in preostale UX/QA postavke
 - zabeleži pravilo angleške ključne besede `Closes #N` za samodejno zapiranje izdaj (AGENTS.md)
 - add implementation plan and design spec
+- pregled pravilnosti šahovske igre in načrt izboljšav zmogljivosti
 
 ### Vzdrževanje
 - postopno dvigni pragove pokritosti na 90/85/90/90 (vmesni korak proti DoD v1.0)

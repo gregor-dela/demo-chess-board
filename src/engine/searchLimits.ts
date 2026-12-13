@@ -7,6 +7,7 @@ export interface SearchTraceEvent {
   alpha: number
   beta: number
   isNullMove: boolean
+  moveIndex?: number
 }
 
 export interface SearchLimits {
@@ -14,6 +15,7 @@ export interface SearchLimits {
   now: () => number
   signal?: AbortSignal
   onNode?: (event: SearchTraceEvent) => void
+  disableLmr?: boolean
 }
 
 export class SearchInterruptedError extends Error {

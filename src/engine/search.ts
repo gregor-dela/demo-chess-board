@@ -188,7 +188,12 @@ const drawOrMateAtBoundary = (
   return { score: 0 }
 }
 
-export function search(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext, limits?: SearchLimits): { score: number, move?: EngineMove } {
+export function reductionForMove(depth: number, index: number, tactical: boolean): number {
+  if (depth >= 4 && index > 6 && !tactical) return 2
+  return 0
+}
+
+export function search(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext, limits?: SearchLimits, moveIndex?: number): { score: number, move?: EngineMove } {
   checkLimits(limits)
   // 50-move rule: mate takes precedence over draw at half-move 100
   if (halfMoveClock >= 100) {
@@ -204,20 +209,20 @@ export function search(board: Board, turn: PieceColor, rights: CastlingRights, e
     }
     repCtx.path.set(posKey, (repCtx.path.get(posKey) || 0) + 1)
     try {
-      result = searchNode(board, turn, rights, enPassant, depth, alpha, beta, tt, ply, halfMoveClock, repCtx, limits)
+      result = searchNode(board, turn, rights, enPassant, depth, alpha, beta, tt, ply, halfMoveClock, repCtx, limits, moveIndex)
     } finally {
       const remaining = (repCtx.path.get(posKey) || 1) - 1
       if (remaining <= 0) repCtx.path.delete(posKey)
       else repCtx.path.set(posKey, remaining)
     }
   } else {
-    result = searchNode(board, turn, rights, enPassant, depth, alpha, beta, tt, ply, halfMoveClock, repCtx, limits)
+    result = searchNode(board, turn, rights, enPassant, depth, alpha, beta, tt, ply, halfMoveClock, repCtx, limits, moveIndex)
   }
   // Normalize a negated zero (-0) to +0 so draw scores compare equal
   return result.score === 0 ? { score: 0, move: result.move } : result
 }
 
-function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext, limits?: SearchLimits): { score: number, move?: EngineMove } {
+function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext, limits?: SearchLimits, moveIndex?: number): { score: number, move?: EngineMove } {
   checkLimits(limits)
   alpha = Math.max(alpha, -INF)
   beta = Math.min(beta, INF)
@@ -230,6 +235,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     alpha,
     beta,
     isNullMove: Boolean(repCtx?.synthetic),
+    moveIndex,
   })
   if (isInsufficientMaterial(board)) return { score: 0 }
   const inCheck = isKingInCheck(board, turn)
@@ -305,20 +311,20 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
       promotionPiece: m.promotion ?? 'queen',
     })?.board ?? cloneBoard(board)
     // Nasprotnikov kralj se med našo potezo ne premakne → uporabimo znano polje (brez skena)
-    const checkBonus = isKingInCheck(appliedBoard, oppColor, oppKingSquare) ? 300 : 0
+    const givesCheck = isKingInCheck(appliedBoard, oppColor, oppKingSquare)
+    const checkBonus = givesCheck ? 300 : 0
     const pv = pvMove && pvMove.from === m.from && pvMove.to === m.to && pvMove.promotion === m.promotion ? 2000 : 0
     const friedLiverPenalty = (turn === 'black' && m.from === 'f6' && m.to === 'd5' && isFriedLiverPattern(board)) ? -5000 : 0
     const viennaPenalty = (turn === 'black' && m.from === 'f8' && m.to === 'b4' && isViennaGambitPattern(board)) ? -1500 : 0
     const viennaBoost = (turn === 'black' && m.from === 'd7' && m.to === 'd5' && isViennaGambitPattern(board)) ? 1500 : 0
-    return { m, score: base + promoBonus + hist + kill + checkBonus + pv + friedLiverPenalty + viennaPenalty + viennaBoost }
+    return { m, givesCheck, score: base + promoBonus + hist + kill + checkBonus + pv + friedLiverPenalty + viennaPenalty + viennaBoost }
   })
   ordered.sort((A, B) => (B.score - A.score))
-  const sortedMoves = ordered.map(o => o.m)
   let best: { score: number, move?: EngineMove } = { score: -Infinity }
   let first = true
-  for (let i = 0; i < sortedMoves.length; i++) {
+  for (let i = 0; i < ordered.length; i++) {
     checkLimits(limits)
-    const m = sortedMoves[i]
+    const { m, givesCheck } = ordered[i]
     const applied = applyEngineMove(board, m.from, m.to, rights, enPassant, {
       applyPromotion: true,
       promotionPiece: m.promotion ?? 'queen',
@@ -330,17 +336,25 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     const isPawnMove = !!(movingPiece && movingPiece.type === 'pawn')
     const nextClock = (applied.captured || isPawnMove) ? 0 : halfMoveClock + 1
     if (!first) {
-      const pvs = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -alpha - 1, -alpha, tt, ply + 1, nextClock, repCtx, limits)
-      let score = -pvs.score
-      const isCapture = !!applied.captured
-      if (!isCapture && depth >= 4 && i > 6) {
-        checkLimits(limits)
-        const reduced = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 3, -alpha - 1, -alpha, tt, ply + 1, nextClock, repCtx, limits)
+      const tactical = inCheck || !!applied.captured || !!m.promotion || givesCheck
+      const reduction = limits?.disableLmr ? 0 : reductionForMove(depth, i, tactical)
+      let score: number
+      if (reduction > 0) {
+        const reducedDepth = Math.max(0, depth - 1 - reduction)
+        const reduced = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, reducedDepth, -alpha - 1, -alpha, tt, ply + 1, nextClock, repCtx, limits, i)
         score = -reduced.score
+        if (score > alpha) {
+          checkLimits(limits)
+          const verified = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -alpha - 1, -alpha, tt, ply + 1, nextClock, repCtx, limits, i)
+          score = -verified.score
+        }
+      } else {
+        const pvs = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -alpha - 1, -alpha, tt, ply + 1, nextClock, repCtx, limits, i)
+        score = -pvs.score
       }
       if (score > alpha && score < beta) {
         checkLimits(limits)
-        const full = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -beta, -alpha, tt, ply + 1, nextClock, repCtx, limits)
+        const full = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -beta, -alpha, tt, ply + 1, nextClock, repCtx, limits, i)
         score = -full.score
       }
       if (score > best.score) best = { score, move: m }
@@ -352,7 +366,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
       if (alpha >= beta) break
       continue
     }
-    const res = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -beta, -alpha, tt, ply + 1, nextClock, repCtx, limits)
+    const res = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -beta, -alpha, tt, ply + 1, nextClock, repCtx, limits, i)
     const score = -res.score
     if (score > best.score) best = { score, move: m }
     if (score > alpha) alpha = score

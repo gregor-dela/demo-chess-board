@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach } from 'vitest'
-import { search, resetSearchGlobals, type RepetitionContext } from '../search'
+import { search, resetSearchGlobals, reductionForMove, type RepetitionContext } from '../search'
 import { zobristHash, type TTEntry } from '../zobrist'
 import type { SearchLimits, SearchTraceEvent } from '../searchLimits'
 import { NO_CASTLING_RIGHTS, position } from '../../test/chessTestUtils'
@@ -109,5 +109,104 @@ describe('selective search — null-move isolation', () => {
     expect(nearTrace.filter((e) => e.isNullMove)).toHaveLength(0)
     expect(nearRes.score).toBeGreaterThan(0)
     expect(nearRes.move?.from).toBe('a2')
+  })
+})
+
+describe('selective search — late-move reductions (LMR)', () => {
+  beforeEach(() => {
+    resetSearchGlobals()
+  })
+
+  test('late quiet move probes shallow first and verifies alpha improvements at full depth', () => {
+    // Pure reduction thresholds
+    expect(reductionForMove(4, 7, false)).toBe(2)
+    expect(reductionForMove(5, 10, false)).toBe(2)
+    expect(reductionForMove(3, 7, false)).toBe(0)
+    expect(reductionForMove(4, 6, false)).toBe(0)
+    expect(reductionForMove(4, 0, false)).toBe(0)
+    expect(reductionForMove(4, 8, true)).toBe(0)
+
+    // Trace a depth-4 search where early quiet moves (higher ranks) are passive while a late quiet move
+    // (row 7 rook moving quietly to an open/attacking square) raises alpha and triggers full-depth verification.
+    const quietPos = position(
+      {
+        a8: { type: 'king', color: 'black', hasMoved: true },
+        e5: { type: 'bishop', color: 'black', hasMoved: true },
+        a7: { type: 'pawn', color: 'black', hasMoved: false },
+        b7: { type: 'pawn', color: 'black', hasMoved: false },
+        b6: { type: 'knight', color: 'white', hasMoved: true },
+        a5: { type: 'pawn', color: 'white', hasMoved: true },
+        g2: { type: 'pawn', color: 'white', hasMoved: false },
+        h2: { type: 'pawn', color: 'white', hasMoved: false },
+        g1: { type: 'king', color: 'white', hasMoved: true },
+        h1: { type: 'rook', color: 'white', hasMoved: true },
+      },
+      'white',
+      0
+    )
+
+    const ply1Probes = new Map<number, number[]>()
+    const traceLimits: SearchLimits = {
+      deadline: Number.POSITIVE_INFINITY,
+      now: () => 0,
+      onNode: (e) => {
+        if (e.ply === 1 && !e.isNullMove && e.moveIndex !== undefined) {
+          const arr = ply1Probes.get(e.moveIndex) ?? []
+          arr.push(e.depth)
+          ply1Probes.set(e.moveIndex, arr)
+        }
+      },
+    }
+
+    const withLmr = search(quietPos.board, 'white', NO_CASTLING_RIGHTS, null, 4, -Infinity, Infinity, new Map(), 0, 0, undefined, traceLimits)
+
+    // At least one late quiet move (index > 6) must probe reduced depth (1) BEFORE any full depth (3),
+    // and at least one late quiet move that raises alpha must immediately verify at full depth (3).
+    const lateIndices = Array.from(ply1Probes.keys()).filter((idx) => idx > 6)
+    expect(lateIndices.length).toBeGreaterThan(0)
+    let sawReducedFirst = false
+    let sawReducedThenVerified = false
+    for (const idx of lateIndices) {
+      const depths = ply1Probes.get(idx)!
+      if (depths[0] === 1) {
+        sawReducedFirst = true
+        if (depths.length > 1) {
+          expect(depths[1]).toBe(3)
+          sawReducedThenVerified = true
+        }
+      }
+    }
+    expect(sawReducedFirst).toBe(true)
+    expect(sawReducedThenVerified).toBe(true)
+
+    // Compare tactical mate-in-2 fixture against a reference search with LMR disabled
+    const tactical = position(
+      {
+        h8: { type: 'king', color: 'black', hasMoved: true },
+        f6: { type: 'king', color: 'white', hasMoved: true },
+        a1: { type: 'queen', color: 'white', hasMoved: true },
+      },
+      'white',
+      0
+    )
+    resetSearchGlobals()
+    const tacticalLmr = search(tactical.board, 'white', NO_CASTLING_RIGHTS, null, 4, -Infinity, Infinity, new Map(), 0, 0)
+    resetSearchGlobals()
+    const tacticalNoLmr = search(
+      tactical.board,
+      'white',
+      NO_CASTLING_RIGHTS,
+      null,
+      4,
+      -Infinity,
+      Infinity,
+      new Map(),
+      0,
+      0,
+      undefined,
+      { deadline: Number.POSITIVE_INFINITY, now: () => 0, disableLmr: true }
+    )
+    expect(tacticalLmr.score).toBe(tacticalNoLmr.score)
+    expect(withLmr.move).toBeDefined()
   })
 })

@@ -61,43 +61,8 @@ function genCaptureMoves(board: Board, color: PieceColor, rights: CastlingRights
   return moves
 }
 
-// CS-015 Optimization #2: zgradi attack map enkrat na node in ga reuse-aj za SEE,
-// namesto ponovnega skeniranja vseh figur pri vsakem zajemu.
-function buildAttackerMap(board: Board, color: PieceColor, rights: CastlingRights, enPassant: Square | null): Map<Square, Array<{ from: Square, val: number }>> {
-  const map = new Map<Square, Array<{ from: Square, val: number }>>()
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const p = board[r][c]
-      if (!p || p.color !== color) continue
-      const from = getSquareFromCoordinates(r, c)
-      const val = pieceValues[p.type]
-      for (const to of getValidMoves(board, from, color, rights, enPassant)) {
-        const arr = map.get(to)
-        if (arr) arr.push({ from, val })
-        else map.set(to, [{ from, val }])
-      }
-    }
-  }
-  for (const arr of map.values()) arr.sort((a, b) => a.val - b.val)
-  return map
-}
-
-function attackersToSquare(board: Board, square: Square, color: PieceColor, rights: CastlingRights, enPassant: Square | null): Array<{ from: Square, val: number }> {
-  return buildAttackerMap(board, color, rights, enPassant).get(square) ?? []
-}
-
-function seeGain(board: Board, from: Square, to: Square, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, oppAttackerMap?: Map<Square, Array<{ from: Square, val: number }>>): number {
-  const [tr, tc] = getCoordinatesFromSquare(to)
-  const captured = board[tr][tc]
-  if (!captured) return 0
-  const [fr, fc] = getCoordinatesFromSquare(from)
-  const mover = board[fr][fc]!
-  const base = pieceValues[captured.type] - pieceValues[mover.type]
-  const opp = turn === 'white' ? 'black' : 'white'
-  const oppAttackers = oppAttackerMap ? (oppAttackerMap.get(to) ?? []) : attackersToSquare(board, to, opp, rights, enPassant)
-  if (oppAttackers.length === 0) return base
-  // subtract cheapest recapture value (approximate SEE)
-  return base - oppAttackers[0].val
+export function captureOrderScore(victim: ChessPiece, mover: ChessPiece): number {
+  return 1000 + pieceValues[victim.type] - pieceValues[mover.type]
 }
 
 const MATE = 100000
@@ -291,21 +256,19 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     return inCheck ? { score: -(MATE - ply) } : { score: 0 }
   }
   const pvMove = ttEntry?.move
-  // CS-015 Optimization #2: attack map nasprotnika zgradimo največ enkrat na node
   const oppColor = turn === 'white' ? 'black' : 'white'
   const oppKingSquare = findKingPosition(board, oppColor)
-  let oppAttackerMap: Map<Square, Array<{ from: Square, val: number }>> | undefined
   const ordered = moves.map(m => {
     checkLimits(limits)
     const [tr, tc] = getCoordinatesFromSquare(m.to)
     const target = board[tr][tc]
     let base = 0
     if (target) {
-      if (!oppAttackerMap) {
-        if (limits?.stats) limits.stats.defenderMaps++
-        oppAttackerMap = buildAttackerMap(board, oppColor, rights, enPassant)
+      const [fr, fc] = getCoordinatesFromSquare(m.from)
+      const mover = board[fr][fc]
+      if (mover) {
+        base = captureOrderScore(target, mover)
       }
-      base = 1000 + seeGain(board, m.from, m.to, turn, rights, enPassant, oppAttackerMap)
     }
     const hist = history.get(historyKey(m, turn)) || 0
     const kill = (killers[depth] || []).some(k => k.from === m.from && k.to === m.to && k.promotion === m.promotion) ? 500 : 0

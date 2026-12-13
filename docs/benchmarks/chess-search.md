@@ -67,3 +67,22 @@ Zero `Array.from` allocations verified in `evaluation.advanced.test.ts`; every p
 
 Timed Bb5 (5 runs, 840 ms effective): `840.55, 840.26, 840.19, 840.15, 840.22 ms`, depth 3, `g8-f6`, `6 cp`.
 **Decision**: Retain (`perf(eval): remove rook file coordinate arrays`).
+
+---
+
+## Task 18 — Eliminate Unused Defender Map (`captureOrderScore`)
+
+Removed `buildAttackerMap`, `attackersToSquare`, and `seeGain` (which scanned opponent legal moves on the pre-capture board, where friendly pieces never appear as legal destinations, yielding 0 useful lookups). Replaced with `captureOrderScore(victim, mover)` preserving `1000 + pieceValues[victim.type] - pieceValues[mover.type]`.
+
+`defenderMaps` dropped to `0` across every fixture (from 1,071 on `bb5` and 153 on `rook-knight-middlegame`) before removing the obsolete counter from `SearchStats`. Every position produced identical moves, scores, and node/application counts.
+
+| Position | Task 17 Median (ms) | Task 18 Median (ms) | Delta vs T17 | Def. Maps | Parity (move / score / nodes) | Raw Samples (ms) |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| `initial` | 132.60 | **136.43** | +2.9% (noise) | 70 → 0 | identical (`b1-c3` / `0` / 3,296+2,914) | `150.73, 133.99, 130.12, 136.43, 141.07, 137.47, 136` |
+| `bb5` | 1413.10 | **1355.48** | **-4.1%** | 1,071 → 0 | identical (`g8-e7` / `-25` / 11,561+29,026) | `1385.79, 1357.46, 1353.31, 1350.43, 1356.01, 1352.02, 1355.48` |
+| `rook-knight-middlegame` | 47.56 | **39.02** | **-18.0%** | 153 → 0 | identical (`e1-e8` / `119` / 933+938) | `39.46, 38.07, 39.11, 39.96, 38.76, 39.02, 38.99` |
+| `rook-endgame` | 128.93 | **124.49** | **-3.4%** | 99 → 0 | identical (`a1-a3` / `10646` / 3,094+2,110) | `124.49, 123.98, 126.94, 122.52, 126.78, 168.41, 123.97` |
+| `kiwipete-censored` (15k) | 873.14 | **873.50** | +0.0% | 9 → 0 | identical (censored / 63+14,937) | `883.09, 874.72, 873.16, 871.25, 873.5, 871.61, 873.68` |
+
+Timed Bb5 (5 runs, 840 ms effective): `840.48, 840.16, 840.16, 840.15, 840.21 ms`, depth 3, `g8-f6`, `6 cp`.
+**Decision**: Retain (`perf(search): remove unused defender generation`).

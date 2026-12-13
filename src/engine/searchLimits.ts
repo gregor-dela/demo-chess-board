@@ -16,7 +16,6 @@ export interface SearchStats {
   evaluations: number
   orderingApplications: number
   searchedApplications: number
-  defenderMaps: number
 }
 
 export function createSearchStats(): SearchStats {
@@ -26,7 +25,6 @@ export function createSearchStats(): SearchStats {
     evaluations: 0,
     orderingApplications: 0,
     searchedApplications: 0,
-    defenderMaps: 0,
   }
 }
 

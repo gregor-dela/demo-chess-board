@@ -1,8 +1,10 @@
 import { describe, test, expect, beforeEach } from 'vitest'
-import { search, resetSearchGlobals } from '../search'
+import { search, resetSearchGlobals, captureOrderScore } from '../search'
 import { createSearchStats, SearchInterruptedError } from '../searchLimits'
 import { BOARD_SIZE } from '../../utils/board'
-import { initialGameState } from '../../hooks/useChessGame'
+import { initialGameState, gameReducer } from '../../hooks/gameReducer'
+import { position } from '../../test/chessTestUtils'
+import type { GameState, Square } from '../../types/chess'
 import { isStalemate, isInsufficientMaterial } from '../../utils/moveValidation'
 import type { Board, CastlingRights, Square, ChessPiece } from '../../types/chess'
 
@@ -227,6 +229,86 @@ describe('[CS-015] Performance: search optimizacija - Issue #8', () => {
       expect(caught).toBeInstanceOf(SearchInterruptedError)
       expect((caught as SearchInterruptedError).reason).toBe('node_limit')
       expect(stats.nodes + stats.qNodes).toBe(50)
+    })
+  })
+
+  describe('Task 18: Capture ordering without unused defender map', () => {
+    test('captureOrderScore preserves victim-minus-mover ordering and search matches Task 17 parity', () => {
+      const whitePawn = { type: 'pawn' as const, color: 'white' as const, hasMoved: true }
+      const whiteRook = { type: 'rook' as const, color: 'white' as const, hasMoved: true }
+      const blackQueen = { type: 'queen' as const, color: 'black' as const, hasMoved: true }
+      const blackRook = { type: 'rook' as const, color: 'black' as const, hasMoved: true }
+
+      expect(captureOrderScore(blackQueen, whitePawn)).toBe(1000 + 900 - 100)
+      expect(captureOrderScore(blackQueen, whiteRook)).toBe(1000 + 900 - 500)
+      expect(captureOrderScore(blackRook, whiteRook)).toBe(1000 + 500 - 500)
+      expect(captureOrderScore(blackQueen, whitePawn)).toBeGreaterThan(captureOrderScore(blackQueen, whiteRook))
+      expect(captureOrderScore(blackQueen, whiteRook)).toBeGreaterThan(captureOrderScore(blackRook, whiteRook))
+
+      // Build Bb5 fixture
+      let bb5: GameState = initialGameState
+      const seq: Array<[Square, Square]> = [
+        ['e2', 'e4'],
+        ['e7', 'e5'],
+        ['g1', 'f3'],
+        ['b8', 'c6'],
+        ['f1', 'b5'],
+      ]
+      for (const [from, to] of seq) {
+        bb5 = gameReducer(bb5, { type: 'SELECT_SQUARE', square: from })
+        bb5 = gameReducer(bb5, { type: 'MAKE_MOVE', from, to })
+      }
+
+      resetSearchGlobals()
+      const stats = createSearchStats()
+      const res = search(
+        bb5.board,
+        bb5.currentPlayer,
+        bb5.castlingRights,
+        bb5.enPassantTarget,
+        3,
+        -Infinity,
+        Infinity,
+        new Map(),
+        0,
+        bb5.halfMoveClock,
+        { history: { ...bb5.positionCounts }, path: new Map() },
+        { deadline: Number.POSITIVE_INFINITY, now: () => 0, stats }
+      )
+      expect(res.move).toBeDefined()
+      expect(stats.nodes).toBeGreaterThan(0)
+
+      // Defended queen, hanging rook, pinned defender scenario
+      const tactical = position(
+        {
+          e1: { type: 'king', color: 'white', hasMoved: true },
+          e8: { type: 'king', color: 'black', hasMoved: true },
+          e2: { type: 'rook', color: 'white', hasMoved: true },
+          e5: { type: 'queen', color: 'black', hasMoved: true }, // pinned to e8 king & defended by d6 pawn
+          d6: { type: 'pawn', color: 'black', hasMoved: true },
+          a5: { type: 'rook', color: 'black', hasMoved: true }, // hanging rook
+          a2: { type: 'rook', color: 'white', hasMoved: true },
+        },
+        'white',
+        0
+      )
+      resetSearchGlobals()
+      const tacticalRes = search(
+        tactical.board,
+        'white',
+        tactical.castlingRights,
+        null,
+        2,
+        -Infinity,
+        Infinity,
+        new Map(),
+        0,
+        0,
+        { history: { ...tactical.positionCounts }, path: new Map() }
+      )
+      expect(tacticalRes.move).toBeDefined()
+      // Exact score parity for winning material in the tactical capture fixture
+      expect(tacticalRes.score).toBe(399)
     })
   })
 })

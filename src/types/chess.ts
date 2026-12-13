@@ -102,6 +102,8 @@ export interface GameState {
   currentPlayer: PieceColor;
   moveHistory: Move[];
   redoHistory: Move[];
+  // Število polpotez (1 ali 2), odstranjenih ob vsakem uporabniškem Undo, za atomarni Redo.
+  redoGroups: Array<1 | 2>;
   gameStatus: GameStatus;
   selectedSquare: Square | null;
   validMoves: Square[];

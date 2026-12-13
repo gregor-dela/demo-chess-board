@@ -123,4 +123,117 @@ describe('useUndoRedo', () => {
     expect(bumpAiVersion).not.toHaveBeenCalled()
     unmount()
   })
+
+  it('redo restores the original AI reply atomically without triggering a replacement search', () => {
+    const { result } = renderHook(() => usePvAiHarness())
+
+    playMove(result, 'e2', 'e4')
+    act(() => {
+      result.current.dispatch({
+        type: 'AI_MOVE',
+        revision: result.current.gameState.aiRevision,
+        move: { from: 'e7', to: 'e5' },
+      })
+    })
+    const before = result.current.gameState
+
+    act(() => result.current.undoMove())
+    expect(result.current.gameState.moveHistory).toHaveLength(0)
+    expect(result.current.gameState.currentPlayer).toBe('white')
+
+    act(() => result.current.redoMove())
+    const after = result.current.gameState
+    expect(after.moveHistory).toEqual(before.moveHistory)
+    expect(after.board).toEqual(before.board)
+    expect(after.currentPlayer).toBe('white')
+    expect(after.redoHistory).toHaveLength(0)
+    expect(after.positionCounts).toEqual(before.positionCounts)
+    expect(after.halfMoveClock).toBe(before.halfMoveClock)
+    expect(after.gameStatus).toBe(before.gameStatus)
+    expect(after.castlingRights).toEqual(before.castlingRights)
+    expect(after.enPassantTarget).toBe(before.enPassantTarget)
+  })
+
+  it('handles single human ply undo before AI reply, multiple undo groups, AI as White, and new branch clearing both stacks', () => {
+    // Single human ply undone before AI replied
+    const { result } = renderHook(() => usePvAiHarness())
+    playMove(result, 'e2', 'e4')
+    expect(result.current.gameState.moveHistory).toHaveLength(1)
+    act(() => result.current.undoMove())
+    expect(result.current.gameState.moveHistory).toHaveLength(0)
+    expect(result.current.gameState.redoGroups).toEqual([1])
+    act(() => result.current.redoMove())
+    expect(result.current.gameState.moveHistory.map((m) => m.notation)).toEqual(['e4'])
+    expect(result.current.gameState.redoGroups).toEqual([])
+
+    // Multiple undo groups (pair + pair)
+    act(() => {
+      result.current.dispatch({
+        type: 'AI_MOVE',
+        revision: result.current.gameState.aiRevision,
+        move: { from: 'e7', to: 'e5' },
+      })
+    })
+    playMove(result, 'g1', 'f3')
+    act(() => {
+      result.current.dispatch({
+        type: 'AI_MOVE',
+        revision: result.current.gameState.aiRevision,
+        move: { from: 'b8', to: 'c6' },
+      })
+    })
+    expect(result.current.gameState.moveHistory.map((m) => m.notation)).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
+
+    act(() => result.current.undoMove())
+    expect(result.current.gameState.moveHistory.map((m) => m.notation)).toEqual(['e4', 'e5'])
+    expect(result.current.gameState.redoGroups).toEqual([2])
+
+    act(() => result.current.undoMove())
+    expect(result.current.gameState.moveHistory).toEqual([])
+    expect(result.current.gameState.redoGroups).toEqual([2, 2])
+
+    // Redo restores first pair, then new branch clears both redoHistory and redoGroups
+    act(() => result.current.redoMove())
+    expect(result.current.gameState.moveHistory.map((m) => m.notation)).toEqual(['e4', 'e5'])
+    expect(result.current.gameState.redoGroups).toEqual([2])
+
+    playMove(result, 'd2', 'd4')
+    expect(result.current.gameState.redoHistory).toEqual([])
+    expect(result.current.gameState.redoGroups).toEqual([])
+
+    // AI as White: AI plays e4, human plays e5, AI plays Nf3 -> undo removes pair (e5 + Nf3) leaving e4
+    const whiteAi = renderHook(() => {
+      const init = {
+        ...initialGameState,
+        mode: 'pvai' as const,
+        aiSettings: { aiPlays: 'white' as const, depth: 2, moveTimeMs: 100 },
+      }
+      const { gameState, dispatch } = useGameState(init)
+      const ur = useUndoRedo(gameState, dispatch, () => {})
+      const ph = usePieceHandlers(dispatch)
+      return { gameState, dispatch, ...ur, ...ph }
+    })
+    act(() => {
+      whiteAi.result.current.dispatch({
+        type: 'AI_MOVE',
+        revision: whiteAi.result.current.gameState.aiRevision,
+        move: { from: 'e2', to: 'e4' },
+      })
+    })
+    playMove(whiteAi.result, 'e7', 'e5')
+    act(() => {
+      whiteAi.result.current.dispatch({
+        type: 'AI_MOVE',
+        revision: whiteAi.result.current.gameState.aiRevision,
+        move: { from: 'g1', to: 'f3' },
+      })
+    })
+    expect(whiteAi.result.current.gameState.moveHistory.map((m) => m.notation)).toEqual(['e4', 'e5', 'Nf3'])
+    act(() => whiteAi.result.current.undoMove())
+    expect(whiteAi.result.current.gameState.moveHistory.map((m) => m.notation)).toEqual(['e4'])
+    expect(whiteAi.result.current.gameState.currentPlayer).toBe('black')
+    act(() => whiteAi.result.current.redoMove())
+    expect(whiteAi.result.current.gameState.moveHistory.map((m) => m.notation)).toEqual(['e4', 'e5', 'Nf3'])
+    expect(whiteAi.result.current.gameState.currentPlayer).toBe('black')
+  })
 })

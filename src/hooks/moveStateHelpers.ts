@@ -88,7 +88,12 @@ export const isLegalMoveForTurn = (state: GameState, move: EngineMove): boolean 
  * Skupna jedrna logika premika: premakne figuro, izvede castling/en passant/promocijo,
  * posodobi pravice, pol ure, števec ponovitev in status. Uporabljata jo apply in redo.
  */
-const applyMoveCore = (state: GameState, move: Move): GameState => {
+const applyMoveCore = (
+  state: GameState,
+  move: Move,
+  options: { executePremove?: boolean } = {}
+): GameState => {
+  const { executePremove = true } = options
   const board = cloneBoard(state.board)
   const [fromRow, fromCol] = getCoordinatesFromSquare(move.from)
   const [toRow, toCol] = getCoordinatesFromSquare(move.to)
@@ -139,8 +144,10 @@ const applyMoveCore = (state: GameState, move: Move): GameState => {
     currentPlayer: opponent,
     moveHistory: [...state.moveHistory, { ...move, notation }],
     redoHistory: [],
+    redoGroups: [],
     selectedSquare: null,
     validMoves: [],
+    pendingPromotion: null,
     isInCheck: computedStatus === 'check' || computedStatus === 'checkmate',
     gameStatus: finalStatus,
     castlingRights: nextCastlingRights,
@@ -151,7 +158,8 @@ const applyMoveCore = (state: GameState, move: Move): GameState => {
   }
 
   // Izvedba vnaprej nastavljene poteze (premove), če je po tej potezi na vrsti njen avtor.
-  const pending = state.premove
+  // Pri ponovnem predvajanju (redo) se vnaprej nastavljenih potez nikoli ne porablja.
+  const pending = executePremove ? state.premove : null
   if (pending && pending.color === next.currentPlayer) {
     if (!isTerminalStatus(next.gameStatus)) {
       const legalTargets = getValidMoves(next.board, pending.from, pending.color, next.castlingRights, next.enPassantTarget)
@@ -216,6 +224,9 @@ export const undoMoveInState = (state: GameState, move: Move): GameState => {
     redoHistory: [...state.redoHistory, move],
     selectedSquare: null,
     validMoves: [],
+    pendingPromotion: null,
+    premove: null,
+    premoveNotice: null,
     isInCheck: statusBase === 'check' || statusBase === 'checkmate',
     gameStatus: finalStatus,
     castlingRights: prevRights,
@@ -225,8 +236,82 @@ export const undoMoveInState = (state: GameState, move: Move): GameState => {
   }
 }
 
-/** Ponovno izvede potezo iz redo zgodovine (inverz undo). */
+/** Ponovno izvede potezo iz redo zgodovine (inverz undo), brez porabe premove. */
 export const redoMoveInState = (state: GameState, move: Move): GameState => ({
-  ...applyMoveCore(state, move),
+  ...applyMoveCore(
+    {
+      ...state,
+      selectedSquare: null,
+      validMoves: [],
+      pendingPromotion: null,
+      premove: null,
+      premoveNotice: null,
+    },
+    move,
+    { executePremove: false }
+  ),
   redoHistory: state.redoHistory.slice(0, -1),
+  redoGroups: state.redoGroups ?? [],
 })
+
+/** Transakcijski Undo na ravni reduktorja: v PvAI razveljavi par (AI + človek), sicer eno polpotezo. */
+export const undoTurn = (state: GameState): GameState => {
+  if (state.moveHistory.length === 0) return state
+
+  const aiColor = state.aiSettings?.aiPlays ?? 'black'
+  const lastMove = state.moveHistory[state.moveHistory.length - 1]
+  const prevMove = state.moveHistory.length >= 2 ? state.moveHistory[state.moveHistory.length - 2] : null
+  const count: 1 | 2 =
+    (state.mode ?? 'pvp') === 'pvai' &&
+    lastMove.piece.color === aiColor &&
+    prevMove !== null &&
+    prevMove.piece.color !== aiColor
+      ? 2
+      : 1
+
+  let current: GameState = {
+    ...state,
+    selectedSquare: null,
+    validMoves: [],
+    pendingPromotion: null,
+    premove: null,
+    premoveNotice: null,
+  }
+  for (let i = 0; i < count; i++) {
+    const move = current.moveHistory[current.moveHistory.length - 1]
+    current = undoMoveInState(current, move)
+  }
+
+  return {
+    ...current,
+    redoGroups: [...(state.redoGroups ?? []), count],
+  }
+}
+
+/** Transakcijski Redo na ravni reduktorja: obnovi točno skupino (1 ali 2 polpotezi), ki jo je odstranil Undo. */
+export const redoTurn = (state: GameState): GameState => {
+  if (state.redoHistory.length === 0) return state
+
+  const groups = state.redoGroups ?? []
+  const requested = groups.length > 0 ? groups[groups.length - 1] : 1
+  const count = Math.min(requested, state.redoHistory.length)
+  const remainingGroups = groups.length > 0 ? groups.slice(0, -1) : []
+
+  let current: GameState = {
+    ...state,
+    selectedSquare: null,
+    validMoves: [],
+    pendingPromotion: null,
+    premove: null,
+    premoveNotice: null,
+  }
+  for (let i = 0; i < count; i++) {
+    const moveToRedo = current.redoHistory[current.redoHistory.length - 1]
+    current = redoMoveInState(current, moveToRedo)
+  }
+
+  return {
+    ...current,
+    redoGroups: remainingGroups,
+  }
+}

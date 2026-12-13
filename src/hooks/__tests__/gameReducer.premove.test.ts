@@ -304,4 +304,35 @@ describe('gameReducer - premove', () => {
     expect(afterQuiet.premove).toBeNull()
     expect(afterQuiet.premoveNotice).toBe('discarded')
   })
+
+  it('redo ignores queued input', () => {
+    const play = (s: GameState, from: Square, to: Square) => {
+      const sel = gameReducer(s, { type: 'SELECT_SQUARE', square: from })
+      return gameReducer(sel, { type: 'MAKE_MOVE', from, to })
+    }
+    let state: GameState = { ...initialGameState, mode: 'pvp' }
+    state = play(state, 'e2', 'e4')
+    state = play(state, 'e7', 'e5')
+    state = play(state, 'g1', 'f3')
+    state = play(state, 'b8', 'c6')
+
+    // Undo three times -> only e4 remains
+    state = gameReducer(state, { type: 'UNDO_MOVE' })
+    state = gameReducer(state, { type: 'UNDO_MOVE' })
+    state = gameReducer(state, { type: 'UNDO_MOVE' })
+    expect(state.moveHistory.map((m) => m.notation)).toEqual(['e4'])
+
+    // Switch to Black AI, queue premove d2->d4, then redo twice before AI replies
+    state = gameReducer(state, { type: 'TOGGLE_MODE' })
+    state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'd2' })
+    state = gameReducer(state, { type: 'MAKE_MOVE', from: 'd2', to: 'd4' })
+    expect(state.premove).toMatchObject({ from: 'd2', to: 'd4' })
+
+    state = gameReducer(state, { type: 'REDO_MOVE' })
+    state = gameReducer(state, { type: 'REDO_MOVE' })
+
+    expect(state.moveHistory.map((m) => m.notation)).toEqual(['e4', 'e5', 'Nf3'])
+    expect(state.redoHistory.map((m) => m.notation)).toEqual(['Nc6'])
+    expect(state.premove).toBeNull()
+  })
 })

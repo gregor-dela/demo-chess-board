@@ -3,7 +3,14 @@ import { createInitialBoard, createInitialCastlingRights, generatePositionKey } 
 import { getPieceAtSquare } from '../utils/board'
 import { getValidMoves, getPremoveMoves } from '../utils/moveValidation'
 import { DEFAULT_BOARD_THEME } from '../utils/boardThemes'
-import { applyMoveToState, undoMoveInState, redoMoveInState, createMoveFromState, isLegalMoveForTurn, isPromotionRank } from './moveStateHelpers'
+import {
+  applyMoveToState,
+  createMoveFromState,
+  isLegalMoveForTurn,
+  isPromotionRank,
+  redoTurn,
+  undoTurn,
+} from './moveStateHelpers'
 
 export const AI_FAILURE_MESSAGE = 'AI could not finish this turn.'
 
@@ -35,6 +42,7 @@ export const initialGameState: GameState = seedPositionCounts({
   currentPlayer: 'white',
   moveHistory: [],
   redoHistory: [],
+  redoGroups: [],
   gameStatus: 'active',
   selectedSquare: null,
   validMoves: [],
@@ -239,8 +247,20 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     case 'COMPLETE_PROMOTION': {
       const pp = state.pendingPromotion
       if (!pp) return state
+      const piece = getPieceAtSquare(state.board, pp.from)
+      const isValidPromotion =
+        (state.gameStatus === 'active' || state.gameStatus === 'check') &&
+        piece !== null &&
+        piece.type === 'pawn' &&
+        piece.color === pp.color &&
+        pp.color === state.currentPlayer &&
+        isPromotionRank(pp.to, pp.color) &&
+        isLegalMoveForTurn(state, { from: pp.from, to: pp.to, promotion: action.piece })
+      if (!isValidPromotion) {
+        return { ...clearSelection(state), pendingPromotion: null }
+      }
       const move = createMoveFromState(state, pp.from, pp.to, action.piece)
-      if (!move) return { ...state, pendingPromotion: null }
+      if (!move) return { ...clearSelection(state), pendingPromotion: null }
       return advanceAiRevision(state, { ...applyMoveToState(state, move), pendingPromotion: null })
     }
 
@@ -288,15 +308,15 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     }
 
     case 'UNDO_MOVE': {
-      if (state.moveHistory.length === 0) return state
-      const lastMove = state.moveHistory[state.moveHistory.length - 1]
-      return advanceAiRevision(state, { ...undoMoveInState(state, lastMove), premove: null, premoveNotice: null })
+      const next = undoTurn(state)
+      if (next === state) return state
+      return advanceAiRevision(state, next)
     }
 
     case 'REDO_MOVE': {
-      if (state.redoHistory.length === 0) return state
-      const moveToRedo = state.redoHistory[state.redoHistory.length - 1]
-      return advanceAiRevision(state, { ...redoMoveInState(state, moveToRedo), premove: null, premoveNotice: null })
+      const next = redoTurn(state)
+      if (next === state) return state
+      return advanceAiRevision(state, next)
     }
 
     case 'SET_VALID_MOVES':

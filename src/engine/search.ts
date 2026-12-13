@@ -133,6 +133,19 @@ export interface RepetitionContext {
   history: Record<string, number>
   path: Map<string, number>
   rootToken?: number
+  synthetic?: boolean
+}
+
+function hasNonPawnMaterial(board: Board, color: PieceColor): boolean {
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = board[r][c]
+      if (p && p.color === color && p.type !== 'king' && p.type !== 'pawn') {
+        return true
+      }
+    }
+  }
+  return false
 }
 
 function formatMapEntries(map: Map<string, number>): string {
@@ -145,16 +158,17 @@ function formatMapEntries(map: Map<string, number>): string {
 
 function drawContextKey(repCtx?: RepetitionContext): string {
   if (!repCtx) return ''
+  const prefix = repCtx.synthetic ? 'null:' : ''
   const pathSig = formatMapEntries(repCtx.path)
   if (repCtx.rootToken !== undefined) {
-    return pathSig ? `r:${repCtx.rootToken}|${pathSig}` : `r:${repCtx.rootToken}`
+    return pathSig ? `${prefix}r:${repCtx.rootToken}|${pathSig}` : `${prefix}r:${repCtx.rootToken}`
   }
   const histEntries = Object.entries(repCtx.history)
     .filter(([, count]) => count > 0)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([k, v]) => `${k}=${v}`)
     .join(',')
-  return `h:${histEntries}|${pathSig}`
+  return `${prefix}h:${histEntries}|${pathSig}`
 }
 
 export function isRepetitionDraw(key: string, context: RepetitionContext): boolean {
@@ -209,6 +223,14 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
   beta = Math.min(beta, INF)
   const origAlpha = alpha
   const origBeta = beta
+  limits?.onNode?.({
+    ply,
+    depth,
+    enPassant,
+    alpha,
+    beta,
+    isNullMove: Boolean(repCtx?.synthetic),
+  })
   if (isInsufficientMaterial(board)) return { score: 0 }
   const inCheck = isKingInCheck(board, turn)
   if (inCheck) depth = Math.max(0, depth + 1)
@@ -233,11 +255,24 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
       if (ttEntry.bound === 'upper' && ttScore <= alpha) return { score: ttScore, move: ttEntry.move }
     }
   }
-  if (!inCheck && depth >= 3 && detectSimpleEndgame(board).kind === 'none') {
+  if (
+    !inCheck &&
+    !repCtx?.synthetic &&
+    depth >= 3 &&
+    halfMoveClock < 98 &&
+    detectSimpleEndgame(board).kind === 'none' &&
+    hasNonPawnMaterial(board, turn)
+  ) {
     checkLimits(limits)
     const R = depth >= 5 ? 2 : 1
     const nullTurn = turn === 'white' ? 'black' : 'white'
-    const nullRes = search(board, nullTurn, rights, enPassant, depth - 1 - R, -beta, -beta + 1, tt, ply + 1, halfMoveClock + 1, repCtx, limits)
+    const nullRepCtx: RepetitionContext = {
+      history: repCtx ? { ...repCtx.history } : {},
+      path: repCtx ? new Map(repCtx.path) : new Map(),
+      rootToken: repCtx?.rootToken,
+      synthetic: true,
+    }
+    const nullRes = search(board, nullTurn, rights, null, depth - 1 - R, -beta, -beta + 1, tt, ply + 1, halfMoveClock, nullRepCtx, limits)
     const nullScore = -nullRes.score
     if (nullScore >= beta) {
       return { score: beta }

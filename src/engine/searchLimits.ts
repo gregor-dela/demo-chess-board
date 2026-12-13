@@ -1,7 +1,19 @@
+import type { Square } from '../types/chess'
+
+export interface SearchTraceEvent {
+  ply: number
+  depth: number
+  enPassant: Square | null
+  alpha: number
+  beta: number
+  isNullMove: boolean
+}
+
 export interface SearchLimits {
   deadline: number
   now: () => number
   signal?: AbortSignal
+  onNode?: (event: SearchTraceEvent) => void
 }
 
 export class SearchInterruptedError extends Error {

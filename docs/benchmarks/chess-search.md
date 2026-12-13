@@ -49,3 +49,21 @@ Verified in `src/utils/__tests__/perft.test.ts` using `getValidMoves` + `applyEn
 | 3 | 1200 | 840 | 840.14 | 3 | `g8-f6` | `6` | `search` |
 | 4 | 1200 | 840 | 840.13 | 3 | `g8-f6` | `6` | `search` |
 | 5 | 1200 | 840 | 840.16 | 3 | `g8-f6` | `6` | `search` |
+
+---
+
+## Task 17 — Remove Per-File Coordinate Allocation (`rookFileBonuses`)
+
+Replaced `Array.from({ length: 8 }, (_, r) => [r, c])` with a direct bounded row loop (`board[r][c]`).
+Zero `Array.from` allocations verified in `evaluation.advanced.test.ts`; every position produced identical moves, scores, and node/evaluation counts.
+
+| Position | Baseline Median (ms) | Task 17 Median (ms) | Delta | Parity (move / score / nodes) | Raw Samples (ms) |
+| --- | ---: | ---: | ---: | --- | --- |
+| `initial` | 170.91 | **132.60** | **-22.4%** | identical (`b1-c3` / `0` / 3,296+2,914) | `148.77, 135.99, 130.54, 130.6, 133.34, 132.6, 130.41` |
+| `bb5` | 1607.94 | **1413.10** | **-12.1%** | identical (`g8-e7` / `-25` / 11,561+29,026) | `1434.21, 1403.63, 1397.24, 1413.1, 1418.64, 1418.29, 1411.73` |
+| `rook-knight-middlegame` | 54.84 | **47.56** | **-13.3%** | identical (`e1-e8` / `119` / 933+938) | `47.89, 47.94, 47.06, 47.56, 47.71, 47.04, 47.18` |
+| `rook-endgame` | 153.60 | **128.93** | **-16.1%** | identical (`a1-a3` / `10646` / 3,094+2,110) | `195.17, 126.53, 131.44, 128.06, 128.93, 129.29, 128.53` |
+| `kiwipete-censored` (15k) | 1027.39 | **873.14** | **-15.0%** | identical (censored / 63+14,937) | `877.68, 875.63, 873.06, 870.57, 873.14, 869.68, 873.27` |
+
+Timed Bb5 (5 runs, 840 ms effective): `840.55, 840.26, 840.19, 840.15, 840.22 ms`, depth 3, `g8-f6`, `6 cp`.
+**Decision**: Retain (`perf(eval): remove rook file coordinate arrays`).

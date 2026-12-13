@@ -227,7 +227,7 @@ function bishopPairBonus(board: Board): number {
   return s
 }
 
-function rookFileBonuses(board: Board): number {
+export function rookFileBonuses(board: Board): number {
   let s = 0
   for (let c = 0; c < 8; c++) {
     let hasWhitePawn = false, hasBlackPawn = false
@@ -238,9 +238,8 @@ function rookFileBonuses(board: Board): number {
         else hasBlackPawn = true
       }
     }
-    const fileSquares: Array<[number, number]> = Array.from({ length: 8 }, (_, r) => [r, c])
-    for (const [r, col] of fileSquares) {
-      const p = board[r][col]
+    for (let r = 0; r < 8; r++) {
+      const p = board[r][c]
       if (!p || p.type !== 'rook') continue
       if (p.color === 'white') {
         if (!hasWhitePawn && !hasBlackPawn) s += 12

@@ -1,4 +1,5 @@
-import { evaluate, kingDanger, kingSafety, phaseWeights } from '../evaluation'
+import { vi } from 'vitest'
+import { evaluate, kingDanger, kingSafety, phaseWeights, rookFileBonuses } from '../evaluation'
 import { createEmptyBoard, position } from '../../test/chessTestUtils'
 
 test('doubled pawns penalize white', () => {
@@ -193,4 +194,64 @@ test('phase weights favor middlegame with material and endgame when material is 
   const mgDelta = evaluate(mgBoard, 'white', 0) - evaluate(mgNoShield, 'white', 0)
   // King shield matters much more in the middlegame than in the king+pawn endgame
   expect(mgDelta).toBeGreaterThan(egDelta)
+})
+
+test('rook files preserve evaluation without per-file Array.from allocations', () => {
+  const openWhite = position({
+    e1: { type: 'king', color: 'white', hasMoved: true },
+    e8: { type: 'king', color: 'black', hasMoved: true },
+    d1: { type: 'rook', color: 'white', hasMoved: true },
+  }).board
+  const semiOpenWhite = position({
+    e1: { type: 'king', color: 'white', hasMoved: true },
+    e8: { type: 'king', color: 'black', hasMoved: true },
+    d1: { type: 'rook', color: 'white', hasMoved: true },
+    d7: { type: 'pawn', color: 'black', hasMoved: false },
+  }).board
+  const closedWhite = position({
+    e1: { type: 'king', color: 'white', hasMoved: true },
+    e8: { type: 'king', color: 'black', hasMoved: true },
+    d1: { type: 'rook', color: 'white', hasMoved: true },
+    d2: { type: 'pawn', color: 'white', hasMoved: false },
+  }).board
+  const doubledOpenWhite = position({
+    e1: { type: 'king', color: 'white', hasMoved: true },
+    e8: { type: 'king', color: 'black', hasMoved: true },
+    d1: { type: 'rook', color: 'white', hasMoved: true },
+    d4: { type: 'rook', color: 'white', hasMoved: true },
+  }).board
+  const mirroredBlack = position({
+    e8: { type: 'king', color: 'black', hasMoved: true },
+    e1: { type: 'king', color: 'white', hasMoved: true },
+    d8: { type: 'rook', color: 'black', hasMoved: true },
+    d2: { type: 'pawn', color: 'white', hasMoved: false },
+    a8: { type: 'rook', color: 'black', hasMoved: true },
+    a5: { type: 'rook', color: 'black', hasMoved: true },
+  }).board
+
+  // Exact rookFileBonuses parity
+  expect(rookFileBonuses(openWhite)).toBe(12)
+  expect(rookFileBonuses(semiOpenWhite)).toBe(6)
+  expect(rookFileBonuses(closedWhite)).toBe(0)
+  expect(rookFileBonuses(doubledOpenWhite)).toBe(24)
+  expect(rookFileBonuses(mirroredBlack)).toBe(-30)
+
+  // Freeze pre-change full evaluate scores across all five positions
+  const evalScores = [
+    evaluate(openWhite, 'white', 0),
+    evaluate(semiOpenWhite, 'white', 0),
+    evaluate(closedWhite, 'white', 0),
+    evaluate(doubledOpenWhite, 'white', 0),
+    evaluate(mirroredBlack, 'black', 0),
+  ]
+  expect(evalScores).toEqual([10997, 418, 592, 1027, 1438])
+
+  // Allocation check: rookFileBonuses must not call Array.from to build coordinate tuples
+  const fromSpy = vi.spyOn(Array, 'from')
+  try {
+    rookFileBonuses(doubledOpenWhite)
+    expect(fromSpy).not.toHaveBeenCalled()
+  } finally {
+    fromSpy.mockRestore()
+  }
 })

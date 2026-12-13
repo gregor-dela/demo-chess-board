@@ -1,5 +1,4 @@
-import React from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import App from '../../App'
@@ -9,6 +8,10 @@ describe('App a11y (celotno drevo)', () => {
     const { container } = render(<App />)
 
     await waitFor(() => screen.getByRole('group', { name: /chess board/i }))
+    // Flush ConfirmationDialog's initial closed-state transition timer before running axe
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    })
 
     const results = await axe(container)
     expect(results).toHaveNoViolations()
@@ -28,13 +31,13 @@ describe('App a11y (celotno drevo)', () => {
 
     // Enter na polju s figuro izbere figuro
     const e2 = screen.getByLabelText(/e2\s+white pawn/i)
-    e2.focus()
+    act(() => e2.focus())
     await user.keyboard('{Enter}')
     expect(e2).toHaveAttribute('aria-pressed', 'true')
 
     // Enter na ciljnem polju izvede potezo
     const e4 = screen.getByLabelText(/e4\s+empty/i)
-    e4.focus()
+    act(() => e4.focus())
     await user.keyboard('{Enter}')
     expect(await screen.findByLabelText(/e4\s+white pawn/i)).toBeInTheDocument()
   })
@@ -55,7 +58,7 @@ describe('App a11y (celotno drevo)', () => {
     expect(results).toHaveNoViolations()
 
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
     // Pod instrumentacijo pokritosti (vzporedna obremenitev) tudi ta test (userEvent + axe)
     // preseže privzetih 5 s, zato mu dodelimo daljši časovni limit.
   }, 20000)
@@ -79,7 +82,7 @@ describe('App a11y (celotno drevo)', () => {
     await user.tab()
     await user.keyboard('{Enter}')
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
     expect(screen.getByLabelText(/e2\s+white pawn/i)).toBeInTheDocument()
     expect(screen.getByText(/no moves yet/i)).toBeInTheDocument()
   })
@@ -122,7 +125,7 @@ describe('App a11y (celotno drevo)', () => {
     expect(results).toHaveNoViolations()
 
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
     // Pod instrumentacijo pokritosti ta integracijski test (18 klikov + 2 axe pregleda)
     // preseže privzetih 5 s, zato mu dodelimo daljši časovni limit.
   }, 20000)

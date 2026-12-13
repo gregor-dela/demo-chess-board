@@ -31,6 +31,7 @@ describe('Drag-and-Drop Integration', () => {
       gameState: baseGameState({ board }),
       onSquareClick: () => {},
       onPieceDrop,
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)
@@ -60,6 +61,7 @@ describe('Drag-and-Drop Integration', () => {
       gameState: baseGameState({ board }),
       onSquareClick: () => {},
       onPieceDrop,
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)
@@ -85,6 +87,7 @@ describe('Drag-and-Drop Integration', () => {
       gameState: baseGameState({ board }),
       onSquareClick: () => {},
       onPieceDrop,
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)
@@ -113,6 +116,7 @@ describe('Drag-and-Drop Integration', () => {
       gameState: baseGameState({ board }),
       onSquareClick: () => {},
       onPieceDrop,
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)

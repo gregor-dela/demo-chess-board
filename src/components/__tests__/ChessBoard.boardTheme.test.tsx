@@ -1,4 +1,3 @@
-import React from 'react'
 import { render } from '@testing-library/react'
 import ChessBoard from '../ChessBoard'
 import type { BoardTheme, ChessBoardProps } from '../../types/chess'
@@ -10,6 +9,7 @@ const renderBoard = (overrides: Partial<ChessBoardProps['gameState']> = {}) => {
     gameState: baseGameState(overrides),
     onSquareClick: () => {},
     onPieceDrop: () => {},
+    onDeselect: () => {},
   }
   return render(<ChessBoard {...props} />)
 }

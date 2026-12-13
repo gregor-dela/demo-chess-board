@@ -4,6 +4,7 @@ import { useGameState } from '../useGameState'
 import { usePieceHandlers } from '../usePieceHandlers'
 import { useUndoRedo } from '../useUndoRedo'
 import { initialGameState } from '../gameReducer'
+import type { Square } from '../../types/chess'
 
 const useHarness = () => {
   const { gameState, dispatch } = useGameState()
@@ -28,8 +29,8 @@ type Harness = ReturnType<typeof useHarness>
 
 const playMove = (
   result: { current: Pick<Harness, 'handleSquareClick' | 'handlePieceDrop'> },
-  from: string,
-  to: string
+  from: Square,
+  to: Square
 ) => {
   act(() => {
     result.current.handleSquareClick(from)

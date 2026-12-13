@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { CapturedPiecesTop, CapturedPiecesBottom } from '../CapturedPieces'
 import { ChessPiece, Move, CastlingRights } from '../../types/chess'

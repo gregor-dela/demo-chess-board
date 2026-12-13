@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ChessGame from '../ChessGame'
@@ -13,11 +12,11 @@ describe('Keyboard-only moves', () => {
     const to = await screen.findByLabelText(/e4\s+empty/i)
 
     // Select the pawn at e2
-    from.focus()
+    act(() => from.focus())
     await user.keyboard('{Enter}')
 
     // Move to e4
-    to.focus()
+    act(() => to.focus())
     await user.keyboard('{Enter}')
 
     // Assert board updated
@@ -33,9 +32,9 @@ describe('Keyboard-only moves', () => {
     const from = await screen.findByLabelText(/d2\s+white pawn/i)
     const to = await screen.findByLabelText(/d4\s+empty/i)
 
-    from.focus()
+    act(() => from.focus())
     await user.keyboard(' ')
-    to.focus()
+    act(() => to.focus())
     await user.keyboard(' ')
 
     expect(await screen.findByLabelText(/d4\s+white pawn/i)).toBeInTheDocument()
@@ -49,7 +48,7 @@ describe('Keyboard-only moves', () => {
 
     const from = await screen.findByLabelText(/e2\s+white pawn/i)
 
-    from.focus()
+    act(() => from.focus())
     await user.keyboard('{Enter}')
     expect(from).toHaveAttribute('aria-pressed', 'true')
 

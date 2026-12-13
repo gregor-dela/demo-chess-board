@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen } from '@testing-library/react'
 import GameControls from '../GameControls'
 import { baseGameState } from '../../test/chessTestUtils'

@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { vi } from 'vitest'
 import ChessBoard from '../ChessBoard'
@@ -37,6 +36,7 @@ const renderBoard = (
     gameState: baseGameState({ board: boardWithPieces(), ...overrides }),
     onSquareClick,
     onPieceDrop: () => {},
+    onDeselect: () => {},
   }
   return render(<ChessBoard {...props} />)
 }

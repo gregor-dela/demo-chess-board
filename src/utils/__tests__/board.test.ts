@@ -43,9 +43,10 @@ describe('board - square validity', () => {
     expect(isValidSquare('e4')).toBe(true)
     expect(isValidSquare('a1')).toBe(true)
     expect(isValidSquare('h8')).toBe(true)
-    expect(isValidSquare('i9')).toBe(false)
-    expect(isValidSquare('e0')).toBe(false)
-    expect(isValidSquare('e')).toBe(false)
+    // Intentional invalid square strings to verify runtime validation guard
+    expect(isValidSquare('i9' as unknown as Square)).toBe(false)
+    expect(isValidSquare('e0' as unknown as Square)).toBe(false)
+    expect(isValidSquare('e' as unknown as Square)).toBe(false)
   })
 
   it('validates and sanitizes raw drag input', () => {
@@ -74,7 +75,8 @@ describe('board - occupancy helpers', () => {
     expect(isOwnPiece(board, 'e2', 'white')).toBe(true)
     expect(isOpponentPiece(board, 'e7', 'white')).toBe(true)
     expect(isEmptySquare(board, 'e4')).toBe(true)
-    expect(getPieceAtSquare(board, 'z9')).toBeNull()
+    // Intentional invalid square string to verify defensive null return
+    expect(getPieceAtSquare(board, 'z9' as unknown as Square)).toBeNull()
   })
 })
 

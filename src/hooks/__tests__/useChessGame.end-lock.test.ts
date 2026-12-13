@@ -1,11 +1,12 @@
 import { renderHook, act } from '@testing-library/react'
 import { useChessGame, initialGameState } from '../useChessGame'
 import { createEmptyBoard, setPiece } from '../../test/chessTestUtils'
+import type { Square } from '../../types/chess'
 
 const move = (
-  result: ReturnType<typeof renderHook<ReturnType<typeof useChessGame>>>['result'],
-  from: Parameters<typeof result.current.handleSquareClick>[0],
-  to: Parameters<typeof result.current.handlePieceDrop>[1]
+  result: { current: ReturnType<typeof useChessGame> },
+  from: Square,
+  to: Square
 ) => {
   act(() => {
     result.current.handleSquareClick(from)

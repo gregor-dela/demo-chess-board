@@ -4,9 +4,8 @@ import { createSearchStats, SearchInterruptedError } from '../searchLimits'
 import { BOARD_SIZE } from '../../utils/board'
 import { initialGameState, gameReducer } from '../../hooks/gameReducer'
 import { position } from '../../test/chessTestUtils'
-import type { GameState, Square } from '../../types/chess'
+import type { Board, CastlingRights, ChessPiece, GameState, Square } from '../../types/chess'
 import { isStalemate, isInsufficientMaterial } from '../../utils/moveValidation'
-import type { Board, CastlingRights, Square, ChessPiece } from '../../types/chess'
 
 beforeEach(() => {
   resetSearchGlobals()

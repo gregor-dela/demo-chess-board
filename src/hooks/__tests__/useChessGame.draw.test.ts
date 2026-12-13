@@ -1,11 +1,12 @@
 import { renderHook, act } from '@testing-library/react'
 import { useChessGame, initialGameState } from '../useChessGame'
 import { createEmptyBoard, setPiece, position } from '../../test/chessTestUtils'
+import type { Square } from '../../types/chess'
 
 const move = (
-  result: ReturnType<typeof renderHook<ReturnType<typeof useChessGame>>>['result'],
-  from: Parameters<typeof result.current.handleSquareClick>[0],
-  to: Parameters<typeof result.current.handlePieceDrop>[1]
+  result: { current: ReturnType<typeof useChessGame> },
+  from: Square,
+  to: Square
 ) => {
   act(() => {
     result.current.handleSquareClick(from)
@@ -51,21 +52,19 @@ describe('Draw rules', () => {
   })
 
   it('declares draw on insufficient material (K v K) via capture that removes last non-king', () => {
-    // Initial: White K e1 + Q d1; Black K e8 + N g8. White queen captures knight on g8 -> K v K draw.
+    // White Ke1 captures undefended black rook on e2 against Black Ke8 -> K v K draw.
     const board = createEmptyBoard()
     setPiece(board, 'e1', { type: 'king', color: 'white', hasMoved: true })
-    setPiece(board, 'd1', { type: 'queen', color: 'white', hasMoved: true })
+    setPiece(board, 'e2', { type: 'rook', color: 'black', hasMoved: true })
     setPiece(board, 'e8', { type: 'king', color: 'black', hasMoved: true })
-    setPiece(board, 'g8', { type: 'knight', color: 'black', hasMoved: true })
     const init = { ...initialGameState, board }
     const { result } = renderHook(() => useChessGame(init))
 
     expect(result.current.gameState.gameStatus).toBe('active')
-    move(result, 'd1', 'g8') // Qxg8+ (or mate? but removes last non-king for black so position -> K v K)
+    move(result, 'e1', 'e2')
 
-    // After QxN, material: K + Q v K -> sufficient for mate, so still active (Rook/Queen can mate).
-    // So we need to verify K+Q v K => NOT a draw first:
-    expect(result.current.gameState.gameStatus).not.toBe('draw')
+    expect(result.current.gameState.moveHistory).toHaveLength(1)
+    expect(result.current.gameState.gameStatus).toBe('draw')
   })
 
   it('declares draw immediately when starting position is already K v K (insufficient material)', () => {

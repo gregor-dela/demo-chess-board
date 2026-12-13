@@ -55,7 +55,7 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
 
     const progressDispatches = actions(dispatch)
       .filter((a): a is Extract<GameAction, { type: 'SET_AI_PROGRESS' }> => a.type === 'SET_AI_PROGRESS')
-    expect(progressDispatches.map((a) => a.progress.depth)).toEqual([1, 2, 3])
+    expect(progressDispatches.map((a) => a.progress?.depth)).toEqual([1, 2, 3])
 
     const thinking = actions(dispatch)
       .filter((a): a is Extract<GameAction, { type: 'SET_AI_THINKING' }> => a.type === 'SET_AI_THINKING')

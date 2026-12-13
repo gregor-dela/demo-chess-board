@@ -1,5 +1,4 @@
-import React from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ChessGame from '../ChessGame'
 import type { GameState, ChessPiece } from '../../types/chess'
@@ -174,7 +173,7 @@ describe('PromotionDialog UI', () => {
       const from = await screen.findByLabelText(/e7\s+white pawn/i)
       const trigger = await screen.findByLabelText(/e8\s+empty/i)
       await user.click(from)
-      trigger.focus()
+      act(() => trigger.focus())
       await user.click(trigger)
       const dialog = await screen.findByRole('dialog', { name: /promote pawn/i })
       return { dialog, trigger }
@@ -241,7 +240,7 @@ describe('PromotionDialog UI', () => {
     render(<ChessGame initialState={setupGameWithPromotionPending()} />)
     await user.click(await screen.findByLabelText(/e7\s+white pawn/i))
     const opener = await screen.findByLabelText(/e8\s+empty/i)
-    opener.focus()
+    act(() => opener.focus())
     await user.click(opener)
     await screen.findByRole('dialog', { name: /promote pawn/i })
     await user.keyboard('{Escape}')

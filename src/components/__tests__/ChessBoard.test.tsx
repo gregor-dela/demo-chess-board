@@ -1,32 +1,7 @@
-import React from 'react'
 import { render, screen } from '@testing-library/react'
 import ChessBoard from '../ChessBoard'
-import { ChessPiece, ChessBoardProps, GameState } from '../../types/chess'
-
-function createEmptyBoard(): (ChessPiece | null)[][] {
-  return Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => null))
-}
-
-function baseGameState(overrides: Partial<GameState> = {}): GameState {
-  return {
-    board: createEmptyBoard(),
-    currentPlayer: 'white',
-    moveHistory: [],
-    redoHistory: [],
-    gameStatus: 'active',
-    selectedSquare: null,
-    validMoves: [],
-    isInCheck: false,
-    castlingRights: {
-      white: { kingSide: true, queenSide: true },
-      black: { kingSide: true, queenSide: true }
-    },
-    enPassantTarget: null,
-    orientation: 'whiteBottom',
-    boardTheme: 'classic',
-    ...overrides,
-  }
-}
+import { ChessPiece, ChessBoardProps } from '../../types/chess'
+import { baseGameState } from '../../test/chessTestUtils'
 
 describe('ChessBoard', () => {
   it('renders board stage wrappers, labels and 64 squares', () => {
@@ -34,6 +9,7 @@ describe('ChessBoard', () => {
       gameState: baseGameState(),
       onSquareClick: () => {},
       onPieceDrop: () => {},
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)
@@ -60,6 +36,7 @@ describe('ChessBoard', () => {
       gameState: baseGameState({ selectedSquare: 'e4', validMoves: ['e5', 'e6'] }),
       onSquareClick: () => {},
       onPieceDrop: () => {},
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)
@@ -94,6 +71,7 @@ describe('ChessBoard', () => {
       }),
       onSquareClick: () => {},
       onPieceDrop: () => {},
+      onDeselect: () => {},
     }
 
     const { container } = render(<ChessBoard {...props} />)

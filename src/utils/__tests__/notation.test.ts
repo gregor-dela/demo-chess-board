@@ -80,7 +80,7 @@ describe('generateAlgebraicNotation - promotion, en passant, castling, disambigu
     const whiteKing: ChessPiece = { type: 'king', color: 'white', hasMoved: false }
     const blackKing: ChessPiece = { type: 'king', color: 'black', hasMoved: false }
 
-    const moveK = (from: string, to: string, piece: ChessPiece, status?: 'active' | 'check' | 'checkmate') => {
+    const moveK = (from: Square, to: Square, piece: ChessPiece, status?: 'active' | 'check' | 'checkmate') => {
       const move: Move = {
         piece,
         from,
@@ -150,7 +150,7 @@ describe('generateAlgebraicNotation - promotion, en passant, castling, disambigu
     const whiteKing: ChessPiece = { type: 'king', color: 'white', hasMoved: true }
     const blackBishop: ChessPiece = { type: 'bishop', color: 'black', hasMoved: true }
 
-    const set = (square: string, p: ChessPiece) => {
+    const set = (square: Square, p: ChessPiece) => {
       const [r, c] = getCoordinatesFromSquare(square)
       board[r][c] = p
     }
@@ -241,7 +241,7 @@ describe('formatPrincipalVariation', () => {
     black: { kingSide: false, queenSide: false },
   }
 
-  const place = (board: Board, sq: string, piece: ChessPiece) => {
+  const place = (board: Board, sq: Square, piece: ChessPiece) => {
     const [r, c] = getCoordinatesFromSquare(sq)
     board[r][c] = piece
   }

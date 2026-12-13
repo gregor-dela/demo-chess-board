@@ -30,6 +30,10 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - hitrejši isKingInCheck in plitvi klon v isMoveLegal
 - izračunaj skupne evaluacijske člene enkrat v evaluate
 - memoiziraj ploščo in izloči predogled poteze iz gameState
+- make move timestamps deterministic
+- filter tactical targets before legality checks
+- remove unused defender generation
+- remove rook file coordinate arrays
 
 ### Popravljeno
 - CS-010 – `quiescence()` zdaj upošteva 50-potezno pravilo (ob `halfMoveClock >= 100` vrne remi, score 0) in pravilno propagira števec navzdol (zajem ali poteza kmeta ga resetira na 0)
@@ -41,6 +45,27 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - odda nit dogodkovni zanki med iskanjem, da UI ostane odziven
 - iskanje AI prestavljeno v Web Worker (`aiWorker.ts`, `aiProtocol.ts`, `aiClient.ts`), da glavna nit ostane prosta in je med razmišljanjem AI mogoče izbrati figuro ter nastaviti premove; brez podpore `Worker` (npr. v jsdom) se iskanje varno vrne na sinhrono pot na glavni niti; worker se ponovno uporabi (topla transpozicijska tabela) in uniči ob prekinitvi zahteve
 - premove ponovnega zajema: `getPremoveMoves` zdaj ponudi tudi ciljna polja lastnih figur, ki jih nasprotnik lahko ujame (prej so bila izločena, ker jih zaseda lastna figura), zato je mogoče vnaprej nastaviti ponovni zajem; izvedba ob potezi AI preveri zakonitost in premove po potrebi zavrže (npr. če nasprotnik figure ne ujame)
+- enforce promotion ownership and validate worker choices
+- announce the side that captured each piece
+- account for the king vacating a rook or queen attack ray
+- isolate null probes from real repetition history
+- weight phases by remaining material
+- orient pawn threats and shields
+- verify late moves at full depth
+- isolate null moves
+- cover book lookup and first move with the deadline
+- interrupt work at the move deadline
+- score terminal leaves and forced evasions
+- honor table bounds and draw context
+- prioritize mate and normalize repetition counts
+- apply promotions throughout search and replay
+- activate the focused promotion control
+- replay recorded turns without consuming live input
+- guard move sources and unify premove cancellation
+- validate and commit AI moves atomically
+- cancel obsolete requests and reset worker caches
+- settle failed turns and expose explicit retry
+- bound king escape evaluation near a queen
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)
@@ -84,6 +109,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - add implementation plan and design spec
 - pregled pravilnosti šahovske igre in načrt izboljšav zmogljivosti
 - podroben načrt popravkov šahovske igre in optimizacije iskanja
+- record chess verification and clarify benchmark limits
 
 ### Vzdrževanje
 - postopno dvigni pragove pokritosti na 90/85/90/90 (vmesni korak proti DoD v1.0)
@@ -93,6 +119,10 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - posodobi CHANGELOG za izboljšano matiranje v končnicah
 - sinhroniziraj marker `.changelog-last-sha` (#5, #10)
 - dodaj playwright in uredi devDependencies
+- use legal endgame positions and narrow fixture types
+- enforce chess test types and coverage
+- type-check chess fixtures and correct stale assertions
+- establish legal move and search benchmarks
 
 ### Dodano
 - add premove panel with cancel and live announcements

@@ -68,7 +68,9 @@ const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, onSele
 
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault()
-      const idx = pieceOrder.indexOf(selected)
+      // Tab visits each button en route to Confirm without changing the choice.
+      const focused = optionRefs.current.findIndex(button => button === e.target)
+      const idx = focused >= 0 ? focused : pieceOrder.indexOf(selected)
       const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + pieceOrder.length) % pieceOrder.length
       setSelected(pieceOrder[nextIdx])
       optionRefs.current[nextIdx]?.focus()
@@ -89,7 +91,7 @@ const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, onSele
         <h2 id={titleId} className="text-lg font-bold mb-4">Promote Pawn</h2>
         <p className="text-sm text-gray-600 mb-3">Choose a piece to promote your pawn to:</p>
         <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-          Promotion prompt open. Choose Queen, Rook, Bishop, or Knight. Press Enter to confirm.
+          Promotion options. Use left and right arrows to select a piece, or press Enter on a piece to promote immediately.
         </p>
         <div className="grid grid-cols-2 gap-3 mb-4">
           {pieceOrder.map((p, idx) => (
@@ -115,7 +117,7 @@ const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, onSele
             type="button"
             onClick={() => onSelect(selected)}
             className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1 px-3 rounded"
-          >Confirm</button>
+          >Confirm {selected}</button>
         </div>
       </div>
     </div>

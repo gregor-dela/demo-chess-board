@@ -153,7 +153,7 @@ export interface ChessPieceProps {
   isSelected: boolean;
   isValidMove: boolean;
   onDragStart: (square: Square) => void;
-  onDragEnd: (from: Square, to: Square) => void;
+  onDragEnd: () => void;
 }
 
 export interface GameControlsProps {

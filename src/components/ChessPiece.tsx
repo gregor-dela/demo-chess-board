@@ -7,7 +7,8 @@ const ChessPiece: React.FC<ChessPieceProps> = ({
   piece,
   square,
   isSelected,
-  onDragStart
+  onDragStart,
+  onDragEnd
 }) => {
   const handleDragStart = (e: React.DragEvent) => {
     try {
@@ -32,11 +33,6 @@ const ChessPiece: React.FC<ChessPieceProps> = ({
     }
   }
 
-  const handleDragEnd = () => {
-    // The actual drop handling is done in ChessSquare's handleDrop
-    // This is just to clean up any drag state if needed
-  }
-
   const pieceSymbol = getPieceSymbol(piece.type, piece.color)
   const dragClasses = 'cursor-grab active:cursor-grabbing'
   const selectedClasses = isSelected ? 'scale-110' : ''
@@ -49,7 +45,7 @@ const ChessPiece: React.FC<ChessPieceProps> = ({
       className={`chess-piece ${colorClasses} ${typeClasses} ${dragClasses} ${selectedClasses}`}
       draggable
       onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
+      onDragEnd={onDragEnd}
       aria-hidden="true"
     >
       {pieceSymbol}

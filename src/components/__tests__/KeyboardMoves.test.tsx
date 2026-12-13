@@ -3,6 +3,22 @@ import userEvent from '@testing-library/user-event'
 import ChessGame from '../ChessGame'
 
 describe('Keyboard-only moves', () => {
+  it('switches pieces on a friendly square and clears selection after moving focus', async () => {
+    const user = userEvent.setup()
+    render(<ChessGame />)
+    const pawn = screen.getByLabelText('e2 white pawn')
+    const knight = screen.getByLabelText('g1 white knight')
+    act(() => pawn.focus())
+    await user.keyboard('{Enter}{ArrowDown}{ArrowRight}{ArrowRight} ')
+    expect(knight).toHaveFocus()
+    expect(knight).toHaveAttribute('aria-pressed', 'true')
+    expect(pawn).not.toHaveAttribute('aria-pressed')
+
+    await user.keyboard('{ArrowLeft}{ArrowUp}{ArrowUp}{Escape}')
+    expect(screen.getByLabelText('f3 empty')).toHaveFocus()
+    expect(knight).not.toHaveAttribute('aria-pressed')
+  })
+
   it('allows selecting a piece and moving to a valid square with Enter key', async () => {
     const user = userEvent.setup()
 

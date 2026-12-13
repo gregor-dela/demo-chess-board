@@ -45,6 +45,7 @@ describe('GameControls - premove', () => {
 
   it('najavi zavržen premove brez gumba za preklic', () => {
     renderControls({ premove: null, premoveNotice: 'discarded' })
+    expect(screen.getByTestId('premove-notice')).toHaveTextContent(/^Premove discarded$/)
     expect(screen.getByTestId('premove-announcement')).toHaveTextContent('Premove discarded')
     expect(screen.queryByRole('button', { name: /Cancel premove/i })).toBeNull()
   })

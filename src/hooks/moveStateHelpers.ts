@@ -149,6 +149,7 @@ const applyMoveCore = (
     halfMoveClock: newHalfMoveClock,
     positionCounts: newCounts,
     premove: null,
+    premoveNotice: null,
   }
 
   // Izvedba vnaprej nastavljene poteze (premove), če je po tej potezi na vrsti njen avtor.
@@ -162,7 +163,7 @@ const applyMoveCore = (
         const premoveMove = createMoveFromState(next, pending.from, pending.to, promotion, move.timestamp)
         if (premoveMove) {
           // `next.premove` je null → rekurzivni klic ne ponovi logike premove.
-          return applyMoveCore({ ...next, premoveNotice: 'played' }, premoveMove)
+          return { ...applyMoveCore(next, premoveMove), premoveNotice: 'played' }
         }
       }
     }

@@ -152,12 +152,12 @@ const GameControls: React.FC<GameControlsProps> = ({
           <p className="control-card__eyebrow">Queued move</p>
           <h2 id="premove-title" className="control-section-title">Premove</h2>
           <div role="status" aria-live="polite" aria-atomic="true" data-testid="premove-notice">
-            <p className="control-card__title">
-              {gameState.premove
-                ? `${gameState.premove.from} → ${gameState.premove.to}`
-                : PREMOVE_NOTICE_TEXT[gameState.premoveNotice!]}
-            </p>
-            <p data-testid="premove-announcement">
+            {gameState.premove && (
+              <p className="control-card__title">
+                {gameState.premove.from} → {gameState.premove.to}
+              </p>
+            )}
+            <p className={gameState.premove ? undefined : 'control-card__title'} data-testid="premove-announcement">
               {gameState.premoveNotice ? PREMOVE_NOTICE_TEXT[gameState.premoveNotice] : ''}
             </p>
           </div>

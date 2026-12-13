@@ -32,6 +32,22 @@ function setupGameWithPromotionPending() {
 }
 
 describe('PromotionDialog UI', () => {
+  it('navigates from the focused option after Tab and names the piece Confirm will promote to', async () => {
+    const user = userEvent.setup()
+    render(<ChessGame initialState={setupGameWithPromotionPending()} />)
+    await user.click(screen.getByLabelText('e7 white pawn'))
+    await user.click(screen.getByLabelText('e8 empty'))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.tab()
+    expect(dialog.getByRole('button', { name: 'White Rook' })).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    expect(dialog.getByRole('button', { name: 'White Bishop', pressed: true })).toHaveFocus()
+    await user.keyboard('{Tab}{Tab}{Tab}')
+    expect(dialog.getByRole('button', { name: /confirm bishop/i })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByLabelText('e8 white bishop')).toBeInTheDocument()
+  })
+
   it('opens on promotion attempt and promotes to queen on confirm', async () => {
     const user = userEvent.setup()
     const init = setupGameWithPromotionPending()

@@ -86,6 +86,15 @@ describe('gameReducer - premove', () => {
     expect(getPiece(next.board, 'e4')?.color).toBe('white')
     expect(next.premove).toBeNull()
     expect(next.currentPlayer).toBe('black')
+    expect(next.premoveNotice).toBe('played')
+    const reply = gameReducer(next, {
+      type: 'AI_MOVE',
+      revision: next.aiRevision,
+      move: { from: 'e8', to: 'd8' },
+      timestamp: TS,
+    })
+    expect(reply.moveHistory).toHaveLength(3)
+    expect(reply.premoveNotice).toBeNull()
   })
 
   it('TOGGLE_MODE in SET_AI_SETTINGS počistita premove', () => {

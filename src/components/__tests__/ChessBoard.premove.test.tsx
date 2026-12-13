@@ -173,7 +173,7 @@ describe('ChessBoard - premove', () => {
     expect(latestState.moveHistory).toHaveLength(0)
   })
 
-  it('Escape from the focused premove destination cancels premove, removes ghost, and sets cancelled notice', () => {
+  it.each(['e4', 'b3'])('Escape on %s cancels the premove even away from the source', (square) => {
     let latestState = pvaiState()
     const premove = { from: 'e2' as Square, to: 'e4' as Square, pieceType: 'pawn' as const, color: 'white' as const }
     const { container } = render(
@@ -184,9 +184,9 @@ describe('ChessBoard - premove', () => {
     )
     expect(screen.getByTestId('premove-ghost-e4')).toBeInTheDocument()
 
-    const e4 = container.querySelector('[data-square="e4"]') as HTMLElement
-    act(() => e4.focus())
-    fireEvent.keyDown(e4, { key: 'Escape' })
+    const focused = container.querySelector(`[data-square="${square}"]`) as HTMLElement
+    act(() => focused.focus())
+    fireEvent.keyDown(focused, { key: 'Escape' })
 
     expect(latestState.premove).toBeNull()
     expect(latestState.premoveNotice).toBe('cancelled')

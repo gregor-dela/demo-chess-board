@@ -3,6 +3,8 @@ import { search, resetSearchGlobals, extractPrincipalVariation, type RepetitionC
 import { TTEntry } from './zobrist'
 import { getBookMove } from './openingBook'
 import { generatePositionKey } from '../utils/chessUtils'
+import { BOARD_SIZE, getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
+import { getValidMoves, isInsufficientMaterial } from '../utils/moveValidation'
 import { checkLimits, isSearchInterruptedError, monotonicNow, type SearchLimits } from './searchLimits'
 
 export interface ComputeBestMoveOptions {
@@ -53,11 +55,42 @@ const pruneTranspositionTable = (tt: Map<bigint, TTEntry>): void => {
   }
 }
 
+/** Vrne prvo zakonito potezo za živo, še trajajočo pozicijo (rezerva ob izteku časa pred globino 1). */
+export function firstLegalMove(state: GameState): EngineMove | null {
+  if (state.gameStatus !== 'active' && state.gameStatus !== 'check') return null
+  if ((state.halfMoveClock ?? 0) >= 100) return null
+  if (isInsufficientMaterial(state.board)) return null
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const piece = state.board[r][c]
+      if (!piece || piece.color !== state.currentPlayer) continue
+      const from = getSquareFromCoordinates(r, c)
+      const targets = getValidMoves(
+        state.board,
+        from,
+        state.currentPlayer,
+        state.castlingRights,
+        state.enPassantTarget
+      )
+      if (targets.length > 0) {
+        const to = targets[0]
+        const [tr] = getCoordinatesFromSquare(to)
+        const isPromo =
+          piece.type === 'pawn' &&
+          ((piece.color === 'white' && tr === 0) || (piece.color === 'black' && tr === 7))
+        return isPromo ? { from, to, promotion: 'queen' } : { from, to }
+      }
+    }
+  }
+  return null
+}
+
 /**
  * Iterativno poglabljanje z napredkom (issue #14).
  * Za vsako dokončano globino vrne `AiProgress` (globina, ocena, PV, pretečeni čas),
  * zadnji yield pa nosi končno najboljšo potezo. Če je na voljo otvoritvena poteza,
- * vrne en sam zapis z `source: 'book'`.
+ * vrne en sam zapis z `source: 'book'`. Če čas poteče pred globino 1, vrne zakonito
+ * rezervno potezo z `source: 'fallback'`.
  */
 export async function* computeBestMoveProgress(
   state: GameState,
@@ -65,6 +98,9 @@ export async function* computeBestMoveProgress(
   moveTimeMs = 1000,
   options?: ComputeBestMoveOptions
 ): AsyncGenerator<AiProgress, void, void> {
+  if (state.gameStatus !== 'active' && state.gameStatus !== 'check') return
+  if (options?.signal?.aborted) return
+
   const now = options?.now ?? monotonicNow
   const start = now()
   const budget = computeTimeBudget(state, moveTimeMs)
@@ -73,8 +109,20 @@ export async function* computeBestMoveProgress(
     now,
     signal: options?.signal,
   }
+  const fallbackMove = firstLegalMove(state)
 
-  const book = await getBookMove(state)
+  let book: EngineMove | null = null
+  let timedOut = false
+  try {
+    book = await getBookMove(state, limits)
+  } catch (err) {
+    if (isSearchInterruptedError(err)) {
+      if (err.reason === 'abort') return
+      timedOut = true
+    } else {
+      throw err
+    }
+  }
   if (book) {
     yield {
       source: 'book',
@@ -83,7 +131,7 @@ export async function* computeBestMoveProgress(
       scoreCp: 0,
       pv: [book],
       elapsedMs: Math.max(0, Math.round(now() - start)),
-      timeBudgetMs: moveTimeMs,
+      timeBudgetMs: budget,
       bestMove: book,
     }
     return
@@ -106,9 +154,10 @@ export async function* computeBestMoveProgress(
 
   let best: EngineMove | null = null
   let lastScore = 0
+  let yieldedAny = false
   let d = 1
   try {
-    while (d <= depth) {
+    while (!timedOut && d <= depth) {
       let res: { score: number; move?: EngineMove }
       try {
         checkLimits(limits)
@@ -149,6 +198,7 @@ export async function* computeBestMoveProgress(
       } catch (err) {
         if (isSearchInterruptedError(err)) {
           if (err.reason === 'abort') return
+          timedOut = true
           break
         }
         throw err
@@ -156,6 +206,7 @@ export async function* computeBestMoveProgress(
 
       if (res.move) best = res.move
       lastScore = res.score
+      yieldedAny = true
       yield {
         source: 'search',
         depth: d,
@@ -170,6 +221,19 @@ export async function* computeBestMoveProgress(
       // Med globinami sprosti glavno nit, da brskalnik izriše UI in obdela morebitne
       // uporabniške klice (npr. nastavitev premove med razmišljanjem AI).
       await yieldToEventLoop()
+    }
+
+    if (!yieldedAny && timedOut && !options?.signal?.aborted && fallbackMove) {
+      yield {
+        source: 'fallback',
+        depth: 0,
+        maxDepth: depth,
+        scoreCp: 0,
+        pv: [fallbackMove],
+        elapsedMs: Math.max(0, Math.round(now() - start)),
+        timeBudgetMs: budget,
+        bestMove: fallbackMove,
+      }
     }
   } finally {
     pruneTranspositionTable(tt)

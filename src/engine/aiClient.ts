@@ -56,7 +56,7 @@ export async function* computeBestMoveProgressAsync(
   const worker = getWorker()
   if (!worker) {
     // Rezervna pot: iskanje opravimo sinhrono na glavni niti (npr. jsdom/SSR).
-    for await (const progress of computeBestMoveProgress(state, depth, moveTimeMs)) {
+    for await (const progress of computeBestMoveProgress(state, depth, moveTimeMs, { signal })) {
       if (signal?.aborted) return
       yield progress
     }

@@ -198,6 +198,8 @@ const GameControls: React.FC<GameControlsProps> = ({
               <p className="control-card__title">
                 Opening book{aiProgress.pv[0] ? `: ${aiProgress.pv[0].from} → ${aiProgress.pv[0].to}` : ''}
               </p>
+            ) : aiProgress.source === 'fallback' ? (
+              <p className="control-card__title">Time limit reached</p>
             ) : (
               <>
                 <p className="control-card__title">

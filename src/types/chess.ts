@@ -82,8 +82,8 @@ export interface MovePreview {
 
 // Napredek iskanja AI (issue #14): en zapis na vsako dokončano globino.
 export interface AiProgress {
-  // 'book' = poteza iz otvoritvene knjižnice (brez iskanja), 'search' = rezultat alpha-beta iskanja
-  source: 'book' | 'search';
+  // 'book' = otvoritvena knjižnica, 'search' = alpha-beta iskanje, 'fallback' = zakonita poteza ob izteku časa pred globino 1
+  source: 'book' | 'search' | 'fallback';
   // Trenutno dokončana globina (pri 'book' je 0) in ciljna globina iz nastavitev.
   depth: number;
   maxDepth: number;

@@ -5,6 +5,7 @@ import { SearchInterruptedError, type SearchLimits } from '../searchLimits'
 import { gameReducer, initialGameState } from '../../hooks/gameReducer'
 import * as openingBook from '../openingBook'
 import { NO_CASTLING_RIGHTS, position } from '../../test/chessTestUtils'
+import { getValidMoves } from '../../utils/moveValidation'
 import type { AiProgress, GameState, Square } from '../../types/chess'
 
 function playMoves(moves: Array<[Square, Square]>): GameState {
@@ -30,6 +31,7 @@ describe('AI search deadline and interruption (Task 12)', () => {
   beforeEach(() => {
     resetTranspositionTable()
     resetSearchGlobals()
+    openingBook.resetOpeningBookCache()
   })
 
   afterEach(() => {
@@ -174,5 +176,81 @@ describe('AI search deadline and interruption (Task 12)', () => {
     expect(() =>
       search(bb5.board, 'black', bb5.castlingRights, bb5.enPassantTarget, 1, -Infinity, Infinity, new Map(), 0, 0, undefined, explodingLimits)
     ).toThrow(TypeError)
+  })
+
+  it('returns legal fallback move with source="fallback" and depth=0 on pre-depth-1 expiration, and no move on finished game', async () => {
+    vi.spyOn(openingBook, 'getBookMove').mockResolvedValue(null)
+    const bb5 = playMoves([
+      ['e2', 'e4'],
+      ['e7', 'e5'],
+      ['g1', 'f3'],
+      ['b8', 'c6'],
+      ['f1', 'b5'],
+    ])
+
+    // Clock immediately expires before depth 1 completes
+    let calls = 0
+    const now = () => {
+      calls++
+      return calls === 1 ? 1000 : 1000 + 1000
+    }
+    const progress: AiProgress[] = []
+    for await (const p of computeBestMoveProgress(bb5, 4, 1200, { now })) {
+      progress.push(p)
+    }
+
+    expect(progress).toHaveLength(1)
+    const last = progress[progress.length - 1]
+    expect(last.source).toBe('fallback')
+    expect(last.depth).toBe(0)
+    expect(last.bestMove).not.toBeNull()
+    const legalTargets = getValidMoves(
+      bb5.board,
+      last.bestMove!.from,
+      bb5.currentPlayer,
+      bb5.castlingRights,
+      bb5.enPassantTarget
+    )
+    expect(legalTargets).toContain(last.bestMove!.to)
+
+    // Finished game yields no move
+    const finishedState: GameState = { ...bb5, gameStatus: 'checkmate' }
+    const finishedProgress: AiProgress[] = []
+    for await (const p of computeBestMoveProgress(finishedState, 2, 1200)) {
+      finishedProgress.push(p)
+    }
+    expect(finishedProgress).toEqual([])
+  })
+
+  it('bounds stalled opening book fetch by deadline without caching cancelled load as permanent miss', async () => {
+    const afterE4 = playMoves([['e2', 'e4']])
+
+    // First call: stalled fetch never resolves; deadline must interrupt and return fallback
+    const neverFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+        })
+    )
+
+    const progress: AiProgress[] = []
+    for await (const p of computeBestMoveProgress(afterE4, 2, 30)) {
+      progress.push(p)
+    }
+    expect(progress.length).toBeGreaterThanOrEqual(1)
+    const last = progress[progress.length - 1]
+    expect(last.bestMove).not.toBeNull()
+    expect(['fallback', 'search']).toContain(last.source)
+    neverFetch.mockRestore()
+
+    // Later normal lookup succeeds (stalled fetch was NOT cached as an empty JSON miss)
+    const okFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      json: async () => ({
+        lines: [{ moves: ['e2e4', 'e7e5'], side: 'black', style: 'balanced' }],
+      }),
+    } as Response)
+    const bookMove = await openingBook.getBookMove(afterE4)
+    expect(bookMove).toEqual({ from: 'e7', to: 'e5' })
+    expect(okFetch).toHaveBeenCalled()
   })
 })

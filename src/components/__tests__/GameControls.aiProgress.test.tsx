@@ -134,4 +134,23 @@ describe('GameControls - kartica napredka AI (issue #14)', () => {
     fireEvent.click(retryBtn)
     expect(onRetryAI).toHaveBeenCalledTimes(1)
   })
+
+  it('za fallback prikaže Time limit reached brez izmišljene globine ali ocene', () => {
+    renderControls({
+      mode: 'pvai',
+      aiThinking: true,
+      aiProgress: searchProgress({
+        source: 'fallback' as AiProgress['source'],
+        depth: 0,
+        scoreCp: 0,
+        pv: [{ from: 'e7', to: 'e5' }],
+        bestMove: { from: 'e7', to: 'e5' },
+      }),
+    })
+
+    const card = screen.getByTestId('ai-progress')
+    expect(card).toHaveTextContent('Time limit reached')
+    expect(card).not.toHaveTextContent('Search depth')
+    expect(card).not.toHaveTextContent('Eval:')
+  })
 })

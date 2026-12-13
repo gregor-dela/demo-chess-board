@@ -1,59 +1,126 @@
-import { getBookMove } from '../openingBook'
-import { initialGameState } from '../../hooks/useChessGame'
+import { beforeEach, afterEach, describe, expect, test, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { getBookMove, resetOpeningBookCache } from '../openingBook'
+import { gameReducer, initialGameState } from '../../hooks/gameReducer'
 import { createEmptyBoard, setPiece } from '../../test/chessTestUtils'
+import { getValidMoves } from '../../utils/moveValidation'
+import type { GameState, Square } from '../../types/chess'
 
-test('book suggests e5 after e4', async () => {
-  const s = { ...initialGameState, mode: 'pvai', aiSettings: { aiPlays: 'black', depth: 3, moveTimeMs: 1200, autoAnalyze: false } }
-  s.moveHistory = [
-    {
-      from: 'e2', to: 'e4', piece: { type: 'pawn', color: 'white', hasMoved: true }, notation: '', timestamp: new Date(), prevHasMoved: false, prevCastlingRights: s.castlingRights,
-      prevCapturedHasMoved: undefined, isEnPassant: false, enPassantCaptureSquare: undefined,
-    }
-  ]
-  const m = await getBookMove(s)
-  expect(m).toBeTruthy()
-  expect(m?.from).toBe('e7')
-  expect(m?.to).toBe('e5')
-})
-
-test('book suggests Nc6 after Nf3 in e4 e5', async () => {
-  const s = { ...initialGameState, mode: 'pvai', aiSettings: { aiPlays: 'black', depth: 3, moveTimeMs: 1200, autoAnalyze: false } }
-  s.moveHistory = [
-    { from: 'e2', to: 'e4', piece: { type: 'pawn', color: 'white', hasMoved: true }, notation: '', timestamp: new Date(), prevHasMoved: false, prevCastlingRights: s.castlingRights },
-    { from: 'e7', to: 'e5', piece: { type: 'pawn', color: 'black', hasMoved: true }, notation: '', timestamp: new Date(), prevHasMoved: false, prevCastlingRights: s.castlingRights },
-    { from: 'g1', to: 'f3', piece: { type: 'knight', color: 'white', hasMoved: true }, notation: '', timestamp: new Date(), prevHasMoved: false, prevCastlingRights: s.castlingRights },
-  ]
-  const m = await getBookMove(s)
-  expect(m).toBeTruthy()
-  expect(m?.from).toBe('b8')
-  expect(m?.to).toBe('c6')
-})
-
-test('book skips candidates whose source piece is missing on the current board', async () => {
-  const board = createEmptyBoard()
-  setPiece(board, 'e1', { type: 'king', color: 'white', hasMoved: false })
-  setPiece(board, 'e8', { type: 'king', color: 'black', hasMoved: false })
-  setPiece(board, 'e4', { type: 'pawn', color: 'white', hasMoved: true })
-
-  const s = {
-    ...initialGameState,
-    board,
-    currentPlayer: 'black' as const,
-    mode: 'pvai' as const,
-    aiSettings: { aiPlays: 'black' as const, depth: 3, moveTimeMs: 300, autoAnalyze: false },
+function playFromStart(moves: Array<[Square, Square]>, style: 'balanced' | 'aggressive' | 'positional' = 'balanced'): GameState {
+  let state: GameState = initialGameState
+  for (const [from, to] of moves) {
+    state = gameReducer(state, { type: 'SELECT_SQUARE', square: from })
+    state = gameReducer(state, { type: 'MAKE_MOVE', from, to })
   }
+  return {
+    ...state,
+    mode: 'pvai',
+    aiSettings: { aiPlays: state.currentPlayer, depth: 3, moveTimeMs: 1200, autoAnalyze: false, style },
+  }
+}
 
-  s.moveHistory = [
-    {
-      from: 'e2',
-      to: 'e4',
-      piece: { type: 'pawn', color: 'white', hasMoved: true },
-      notation: '',
-      timestamp: new Date(),
-      prevHasMoved: false,
-      prevCastlingRights: s.castlingRights,
-    },
-  ]
+describe('openingBook', () => {
+  beforeEach(() => {
+    resetOpeningBookCache()
+  })
 
-  await expect(getBookMove(s)).resolves.toBeNull()
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  test('book suggests e5 after e4', async () => {
+    const s = playFromStart([['e2', 'e4']], 'balanced')
+    const m = await getBookMove(s)
+    expect(m).toEqual({ from: 'e7', to: 'e5' })
+  })
+
+  test('book suggests Nc6 after Nf3 in e4 e5', async () => {
+    const s = playFromStart([['e2', 'e4'], ['e7', 'e5'], ['g1', 'f3']], 'balanced')
+    const m = await getBookMove(s)
+    expect(m).toEqual({ from: 'b8', to: 'c6' })
+  })
+
+  test('book skips candidates whose source piece is missing on the current board', async () => {
+    const board = createEmptyBoard()
+    setPiece(board, 'e1', { type: 'king', color: 'white', hasMoved: false })
+    setPiece(board, 'e8', { type: 'king', color: 'black', hasMoved: false })
+    setPiece(board, 'e4', { type: 'pawn', color: 'white', hasMoved: true })
+
+    const s: GameState = {
+      ...playFromStart([['e2', 'e4']], 'balanced'),
+      board,
+    }
+
+    await expect(getBookMove(s)).resolves.toBeNull()
+  })
+
+  test('book rejects illegal candidates when candidate square is blocked or pinned', async () => {
+    const afterE4 = playFromStart([['e2', 'e4']], 'balanced')
+    // Mock book with an illegal Black move e7->e4 (pawn cannot jump/capture straight ahead)
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      json: async () => ({
+        lines: [{ moves: ['e2e4', 'e7e4'], side: 'black', style: 'balanced' }],
+      }),
+    } as Response)
+
+    await expect(getBookMove(afterE4)).resolves.toBeNull()
+  })
+
+  test('all 12 shipped lines in public/opening-book.json replay legally and return legal book moves', async () => {
+    const raw = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'public/opening-book.json'), 'utf8')
+    ) as { lines: Array<{ moves: string[]; side: 'white' | 'black'; style?: 'balanced' | 'aggressive' | 'positional' }> }
+
+    expect(raw.lines).toHaveLength(12)
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      json: async () => raw,
+    } as Response)
+
+    for (const line of raw.lines) {
+      let state: GameState = initialGameState
+      for (let i = 0; i < line.moves.length; i++) {
+        const moveStr = line.moves[i]
+        const from = moveStr.slice(0, 2) as Square
+        const to = moveStr.slice(2, 4) as Square
+        const legalTargets = getValidMoves(
+          state.board,
+          from,
+          state.currentPlayer,
+          state.castlingRights,
+          state.enPassantTarget
+        )
+        expect(legalTargets).toContain(to)
+
+        // When it's Black's turn (matching line.side), getBookMove must return a legal move
+        if (state.currentPlayer === line.side) {
+          const queryState: GameState = {
+            ...state,
+            mode: 'pvai',
+            aiSettings: {
+              aiPlays: line.side,
+              depth: 2,
+              moveTimeMs: 1200,
+              autoAnalyze: false,
+              style: line.style ?? 'balanced',
+            },
+          }
+          const bookMove = await getBookMove(queryState)
+          expect(bookMove).not.toBeNull()
+          const bookTargets = getValidMoves(
+            queryState.board,
+            bookMove!.from,
+            queryState.currentPlayer,
+            queryState.castlingRights,
+            queryState.enPassantTarget
+          )
+          expect(bookTargets).toContain(bookMove!.to)
+        }
+
+        state = gameReducer(state, { type: 'SELECT_SQUARE', square: from })
+        state = gameReducer(state, { type: 'MAKE_MOVE', from, to })
+      }
+    }
+  })
 })

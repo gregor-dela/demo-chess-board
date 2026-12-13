@@ -1,11 +1,18 @@
 import { EngineMove, GameState, Square } from '../types/chess'
 import { applyEngineMove } from '../utils/chessUtils'
+import { getPieceAtSquare } from '../utils/board'
+import { getValidMoves } from '../utils/moveValidation'
 import { search } from './search'
+import { checkLimits, isSearchInterruptedError, SearchInterruptedError, type SearchLimits } from './searchLimits'
 
 type LineMove = EngineMove
 type BookLine = { moves: LineMove[], side: 'white'|'black', style: 'aggressive'|'positional'|'balanced' }
 
 let jsonLines: BookLine[] | null = null
+
+export function resetOpeningBookCache(): void {
+  jsonLines = null
+}
 const lines: BookLine[] = [
   {
     moves: [
@@ -90,26 +97,78 @@ const lines: BookLine[] = [
 ]
 
 type RawBookLine = { moves: string[]; side: 'white'|'black'; style?: string }
-async function ensureJsonLoaded(): Promise<void> {
+
+function parseJsonLines(data: { lines?: RawBookLine[] }): BookLine[] {
+  return (data.lines || []).map((l) => ({
+    moves: l.moves.map((m: string) => ({ from: m.slice(0, 2) as Square, to: m.slice(2, 4) as Square })),
+    side: l.side,
+    style: (l.style === 'aggressive' || l.style === 'positional' || l.style === 'balanced') ? l.style : 'balanced',
+  }))
+}
+
+async function ensureJsonLoaded(limits?: SearchLimits): Promise<void> {
   if (jsonLines !== null) return
-  try {
-    const res = await fetch('/opening-book.json')
+  checkLimits(limits)
+
+  const fetchController = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let interruptReject: ((err: SearchInterruptedError) => void) | null = null
+
+  const onAbort = () => {
+    fetchController.abort()
+    interruptReject?.(new SearchInterruptedError('abort'))
+  }
+
+  const limitPromise = limits
+    ? new Promise<never>((_, reject) => {
+        interruptReject = reject
+        if (limits.signal?.aborted) {
+          onAbort()
+          return
+        }
+        limits.signal?.addEventListener('abort', onAbort, { once: true })
+        const remainingMs = Math.max(0, limits.deadline - limits.now())
+        timer = setTimeout(() => {
+          fetchController.abort()
+          reject(new SearchInterruptedError('timeout'))
+        }, remainingMs)
+      })
+    : null
+
+  const loadPromise = (async () => {
+    const res = await fetch('/opening-book.json', { signal: fetchController.signal })
     const data: { lines?: RawBookLine[] } = await res.json()
-    jsonLines = (data.lines || []).map((l) => ({
-      moves: l.moves.map((m: string) => ({ from: m.slice(0,2) as Square, to: m.slice(2,4) as Square })),
-      side: l.side,
-      style: (l.style === 'aggressive' || l.style === 'positional' || l.style === 'balanced') ? l.style : 'balanced'
-    }))
-  } catch {
+    return parseJsonLines(data)
+  })()
+
+  try {
+    const parsed = limitPromise
+      ? await Promise.race([loadPromise, limitPromise])
+      : await loadPromise
+    jsonLines = parsed
+  } catch (err) {
+    if (isSearchInterruptedError(err)) {
+      // Ne shranimo prekinjenega ali pretečenega nalaganja kot trajen zgrešek.
+      throw err
+    }
+    if (limits?.signal?.aborted) {
+      throw new SearchInterruptedError('abort')
+    }
     jsonLines = []
+  } finally {
+    if (timer !== null) clearTimeout(timer)
+    limits?.signal?.removeEventListener('abort', onAbort)
   }
 }
 
-export async function getBookMove(state: GameState): Promise<EngineMove | null> {
-  await ensureJsonLoaded()
+export async function getBookMove(state: GameState, limits?: SearchLimits): Promise<EngineMove | null> {
+  checkLimits(limits)
+  await ensureJsonLoaded(limits)
+  checkLimits(limits)
+
   const played: LineMove[] = state.moveHistory.map(m => ({ from: m.from, to: m.to }))
   const source: BookLine[] = (jsonLines && jsonLines.length > 0)
-    ? jsonLines!
+    ? jsonLines
     : lines
   const candidates: Array<{ next: LineMove, weight: number }> = []
   for (const line of source) {
@@ -125,7 +184,7 @@ export async function getBookMove(state: GameState): Promise<EngineMove | null> 
       const aiColor = state.aiSettings?.aiPlays ?? 'black'
       const aiStyle = state.aiSettings?.style ?? 'balanced'
       const moveIndexColor = played.length % 2 === 0 ? 'white' : 'black'
-      if (moveIndexColor !== aiColor) continue
+      if (moveIndexColor !== aiColor || moveIndexColor !== state.currentPlayer) continue
       const weight = line.style === aiStyle ? 3 : line.style === 'balanced' ? 2 : 1
       candidates.push({ next, weight })
     }
@@ -133,15 +192,49 @@ export async function getBookMove(state: GameState): Promise<EngineMove | null> 
   if (candidates.length === 0) return null
   candidates.sort((a, b) => b.weight - a.weight)
   for (const c of candidates) {
+    checkLimits(limits)
+    const piece = getPieceAtSquare(state.board, c.next.from)
+    if (!piece || piece.color !== state.currentPlayer) continue
+    const legalTargets = getValidMoves(
+      state.board,
+      c.next.from,
+      state.currentPlayer,
+      state.castlingRights,
+      state.enPassantTarget ?? null
+    )
+    if (!legalTargets.includes(c.next.to)) continue
+
     const applied = applyEngineMove(state.board, c.next.from, c.next.to, state.castlingRights, state.enPassantTarget ?? null, {
       applyPromotion: true,
       promotionPiece: c.next.promotion ?? 'queen',
     })
     if (!applied) continue
     const nextTurn = state.currentPlayer === 'white' ? 'black' : 'white'
-    const res = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, 2, -Infinity, Infinity)
-    const scoreForAi = -res.score
-    if (scoreForAi > -150) return c.next
+    const nextClock = (applied.captured || applied.moved.type === 'pawn') ? 0 : (state.halfMoveClock ?? 0) + 1
+    try {
+      const res = search(
+        applied.board,
+        nextTurn,
+        applied.nextRights,
+        applied.nextEnPassant,
+        2,
+        -Infinity,
+        Infinity,
+        undefined,
+        1,
+        nextClock,
+        undefined,
+        limits
+      )
+      const scoreForAi = -res.score
+      if (scoreForAi > -150) return c.next
+    } catch (err) {
+      if (isSearchInterruptedError(err)) {
+        if (err.reason === 'abort') throw err
+        return null
+      }
+      throw err
+    }
   }
   return null
 }

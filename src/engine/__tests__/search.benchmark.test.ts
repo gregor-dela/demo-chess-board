@@ -39,9 +39,10 @@ function buildBb5GameState(): GameState {
     ['b8', 'c6'],
     ['f1', 'b5'],
   ]
+  const timestamp = new Date('2026-12-13T12:00:00.000Z')
   for (const [from, to] of moves) {
-    state = gameReducer(state, { type: 'SELECT_SQUARE', square: from })
-    state = gameReducer(state, { type: 'MAKE_MOVE', from, to })
+    state = gameReducer(state, { type: 'SELECT_SQUARE', square: from, timestamp })
+    state = gameReducer(state, { type: 'MAKE_MOVE', from, to, timestamp })
   }
   return {
     ...state,

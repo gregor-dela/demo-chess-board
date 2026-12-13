@@ -187,12 +187,12 @@ export interface SquareInfo {
 
 // State management actions
 export type GameAction = 
-  | { type: 'SELECT_SQUARE'; square: Square }
+  | { type: 'SELECT_SQUARE'; square: Square; timestamp: Date }
   | { type: 'DESELECT_SQUARE' }
-  | { type: 'MAKE_MOVE'; from: Square; to: Square }
-  | { type: 'AI_MOVE'; revision: number; move: EngineMove }
+  | { type: 'MAKE_MOVE'; from: Square; to: Square; timestamp: Date }
+  | { type: 'AI_MOVE'; revision: number; move: EngineMove; timestamp: Date }
   | { type: 'REQUEST_PROMOTION'; from: Square; to: Square; color: PieceColor }
-  | { type: 'COMPLETE_PROMOTION'; piece: PromotionPiece }
+  | { type: 'COMPLETE_PROMOTION'; piece: PromotionPiece; timestamp: Date }
   | { type: 'CANCEL_PROMOTION' }
   | { type: 'CLEAR_PREMOVE' }
   | { type: 'RESET_GAME' }

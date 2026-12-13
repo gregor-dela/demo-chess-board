@@ -253,9 +253,10 @@ describe('[CS-015] Performance: search optimizacija - Issue #8', () => {
         ['b8', 'c6'],
         ['f1', 'b5'],
       ]
+      const timestamp = new Date('2026-12-13T12:00:00.000Z')
       for (const [from, to] of seq) {
-        bb5 = gameReducer(bb5, { type: 'SELECT_SQUARE', square: from })
-        bb5 = gameReducer(bb5, { type: 'MAKE_MOVE', from, to })
+        bb5 = gameReducer(bb5, { type: 'SELECT_SQUARE', square: from, timestamp })
+        bb5 = gameReducer(bb5, { type: 'MAKE_MOVE', from, to, timestamp })
       }
 
       resetSearchGlobals()

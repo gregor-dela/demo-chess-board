@@ -150,8 +150,8 @@ describe('Drag-and-Drop Integration', () => {
       return (
         <ChessBoard
           gameState={state}
-          onSquareClick={(square: Square) => dispatch({ type: 'SELECT_SQUARE', square })}
-          onPieceDrop={(from: Square, to: Square) => dispatch({ type: 'MAKE_MOVE', from, to })}
+          onSquareClick={(square: Square) => dispatch({ type: 'SELECT_SQUARE', square, timestamp: new Date() })}
+          onPieceDrop={(from: Square, to: Square) => dispatch({ type: 'MAKE_MOVE', from, to, timestamp: new Date() })}
           onDeselect={() => dispatch({ type: 'DESELECT_SQUARE' })}
         />
       )

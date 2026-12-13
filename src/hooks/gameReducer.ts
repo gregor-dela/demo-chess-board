@@ -99,7 +99,12 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
 
       // Najprej razrešimo klik na ciljno polje že izbrane figure (navadna poteza ali premove, vključno s ponovnim zajemom).
       if (state.selectedSquare && state.validMoves.includes(square)) {
-        const afterMove = gameReducer(state, { type: 'MAKE_MOVE', from: state.selectedSquare, to: square })
+        const afterMove = gameReducer(state, {
+          type: 'MAKE_MOVE',
+          from: state.selectedSquare,
+          to: square,
+          timestamp: action.timestamp,
+        })
         if (afterMove !== state) {
           return afterMove
         }
@@ -203,7 +208,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
         }
       }
 
-      const move = createMoveFromState(state, from, to)
+      const move = createMoveFromState(state, from, to, undefined, action.timestamp)
       if (!move) return state
       return advanceAiRevision(state, applyMoveToState(state, move))
     }
@@ -230,7 +235,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
         piece.type === 'pawn' && isPromotionRank(action.move.to, piece.color)
           ? (action.move.promotion ?? 'queen')
           : undefined
-      const move = createMoveFromState(state, action.move.from, action.move.to, promotion)
+      const move = createMoveFromState(state, action.move.from, action.move.to, promotion, action.timestamp)
       if (!move) return state
       return advanceAiRevision(state, applyMoveToState(state, move))
     }
@@ -259,7 +264,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       if (!isValidPromotion) {
         return { ...clearSelection(state), pendingPromotion: null }
       }
-      const move = createMoveFromState(state, pp.from, pp.to, action.piece)
+      const move = createMoveFromState(state, pp.from, pp.to, action.piece, action.timestamp)
       if (!move) return { ...clearSelection(state), pendingPromotion: null }
       return advanceAiRevision(state, { ...applyMoveToState(state, move), pendingPromotion: null })
     }

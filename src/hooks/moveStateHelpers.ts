@@ -23,7 +23,8 @@ export const createMoveFromState = (
   state: GameState,
   from: Square,
   to: Square,
-  promotion?: PieceType
+  promotion?: PieceType,
+  timestamp?: Date
 ): Move | null => {
   const piece = getPieceAtSquare(state.board, from)
   if (!piece) return null
@@ -50,6 +51,7 @@ export const createMoveFromState = (
     promotion,
     prevHalfMoveClock: state.halfMoveClock,
     prevPositionCounts: state.positionCounts,
+    timestamp,
   })
 }
 
@@ -157,7 +159,7 @@ const applyMoveCore = (
       const legalTargets = getValidMoves(next.board, pending.from, pending.color, next.castlingRights, next.enPassantTarget)
       if (legalTargets.includes(pending.to)) {
         const promotion = pending.pieceType === 'pawn' && isPromotionRank(pending.to, pending.color) ? 'queen' : undefined
-        const premoveMove = createMoveFromState(next, pending.from, pending.to, promotion)
+        const premoveMove = createMoveFromState(next, pending.from, pending.to, promotion, move.timestamp)
         if (premoveMove) {
           // `next.premove` je null → rekurzivni klic ne ponovi logike premove.
           return applyMoveCore({ ...next, premoveNotice: 'played' }, premoveMove)

@@ -93,6 +93,7 @@ describe('useUndoRedo', () => {
         type: 'AI_MOVE',
         revision: result.current.gameState.aiRevision,
         move: { from: 'e7', to: 'e5' },
+        timestamp: new Date('2026-12-13T12:00:00.000Z'),
       })
     }) // AI (črni)
     expect(result.current.gameState.moveHistory).toHaveLength(2)
@@ -134,6 +135,7 @@ describe('useUndoRedo', () => {
         type: 'AI_MOVE',
         revision: result.current.gameState.aiRevision,
         move: { from: 'e7', to: 'e5' },
+        timestamp: new Date('2026-12-13T12:00:00.000Z'),
       })
     })
     const before = result.current.gameState
@@ -173,6 +175,7 @@ describe('useUndoRedo', () => {
         type: 'AI_MOVE',
         revision: result.current.gameState.aiRevision,
         move: { from: 'e7', to: 'e5' },
+        timestamp: new Date('2026-12-13T12:00:00.000Z'),
       })
     })
     playMove(result, 'g1', 'f3')
@@ -181,6 +184,7 @@ describe('useUndoRedo', () => {
         type: 'AI_MOVE',
         revision: result.current.gameState.aiRevision,
         move: { from: 'b8', to: 'c6' },
+        timestamp: new Date('2026-12-13T12:00:00.000Z'),
       })
     })
     expect(result.current.gameState.moveHistory.map((m) => m.notation)).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
@@ -219,6 +223,7 @@ describe('useUndoRedo', () => {
         type: 'AI_MOVE',
         revision: whiteAi.result.current.gameState.aiRevision,
         move: { from: 'e2', to: 'e4' },
+        timestamp: new Date('2026-12-13T12:00:00.000Z'),
       })
     })
     playMove(whiteAi.result, 'e7', 'e5')
@@ -227,6 +232,7 @@ describe('useUndoRedo', () => {
         type: 'AI_MOVE',
         revision: whiteAi.result.current.gameState.aiRevision,
         move: { from: 'g1', to: 'f3' },
+        timestamp: new Date('2026-12-13T12:00:00.000Z'),
       })
     })
     expect(whiteAi.result.current.gameState.moveHistory.map((m) => m.notation)).toEqual(['e4', 'e5', 'Nf3'])

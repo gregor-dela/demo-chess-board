@@ -1,10 +1,11 @@
-import { describe, test, expect } from 'vitest'
+import { describe, test, expect, afterEach, vi } from 'vitest'
 import {
   applyMoveToState,
   undoMoveInState,
   redoMoveInState,
   createMoveFromState,
 } from '../moveStateHelpers'
+import { gameReducer, initialGameState } from '../gameReducer'
 import type { GameState, PieceType, Square } from '../../types/chess'
 import { createEmptyBoard, setPiece, baseGameState, getPiece } from '../../test/chessTestUtils'
 import { applyEngineMove, generatePositionKey } from '../../utils/chessUtils'
@@ -409,5 +410,101 @@ describe('premove execution (applyMoveToState)', () => {
       expect(uiPromo.board).toEqual(engPromo!.board)
       expect(getPiece(uiPromo.board, 'a8')?.type).toBe(promo)
     }
+  })
+})
+
+describe('deterministic action timestamps (Task 22)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('reducing the same state and action twice produces identical state even when system time advances (click, drop, promotion, automatic premove, replay)', () => {
+    vi.useFakeTimers()
+    const fixedTime = new Date('2026-12-13T12:00:00.000Z')
+    vi.setSystemTime(fixedTime)
+
+    // 1. Click move (SELECT_SQUARE on valid target)
+    const selectedClick = gameReducer(initialGameState, {
+      type: 'SELECT_SQUARE',
+      square: 'e2',
+      timestamp: fixedTime,
+    })
+    const clickAction = {
+      type: 'SELECT_SQUARE' as const,
+      square: 'e4' as const,
+      timestamp: new Date('2026-12-13T12:00:01.000Z'),
+    }
+    const clickFirst = gameReducer(selectedClick, clickAction)
+    vi.advanceTimersByTime(5000)
+    const clickSecond = gameReducer(selectedClick, clickAction)
+    expect(clickSecond).toEqual(clickFirst)
+    expect(clickFirst.moveHistory[0].timestamp).toEqual(clickAction.timestamp)
+
+    // 2. Drop move (MAKE_MOVE)
+    const dropAction = {
+      type: 'MAKE_MOVE' as const,
+      from: 'e2' as const,
+      to: 'e4' as const,
+      timestamp: new Date('2026-12-13T12:00:02.000Z'),
+    }
+    const dropFirst = gameReducer(selectedClick, dropAction)
+    vi.advanceTimersByTime(5000)
+    const dropSecond = gameReducer(selectedClick, dropAction)
+    expect(dropSecond).toEqual(dropFirst)
+    expect(dropFirst.moveHistory[0].timestamp).toEqual(dropAction.timestamp)
+
+    // 3. Human promotion (COMPLETE_PROMOTION)
+    const promoBoard = createEmptyBoard()
+    setPiece(promoBoard, 'e1', { type: 'king', color: 'white', hasMoved: true })
+    setPiece(promoBoard, 'h6', { type: 'king', color: 'black', hasMoved: true })
+    setPiece(promoBoard, 'a7', { type: 'pawn', color: 'white', hasMoved: true })
+    const promoPending: GameState = baseGameState({
+      board: promoBoard,
+      currentPlayer: 'white',
+      pendingPromotion: { from: 'a7', to: 'a8', color: 'white' },
+    })
+    const promoAction = {
+      type: 'COMPLETE_PROMOTION' as const,
+      piece: 'rook' as const,
+      timestamp: new Date('2026-12-13T12:00:03.000Z'),
+    }
+    const promoFirst = gameReducer(promoPending, promoAction)
+    vi.advanceTimersByTime(5000)
+    const promoSecond = gameReducer(promoPending, promoAction)
+    expect(promoSecond).toEqual(promoFirst)
+    expect(promoFirst.moveHistory[0].timestamp).toEqual(promoAction.timestamp)
+
+    // 4. AI move with automatic premove (both moves share the triggering AI action's timestamp)
+    const premoveBoard = createEmptyBoard()
+    setPiece(premoveBoard, 'e1', { type: 'king', color: 'white', hasMoved: false })
+    setPiece(premoveBoard, 'e8', { type: 'king', color: 'black', hasMoved: false })
+    setPiece(premoveBoard, 'e2', { type: 'pawn', color: 'white', hasMoved: false })
+    setPiece(premoveBoard, 'e7', { type: 'pawn', color: 'black', hasMoved: false })
+    const aiState: GameState = baseGameState({
+      board: premoveBoard,
+      currentPlayer: 'black',
+      mode: 'pvai',
+      aiSettings: { aiPlays: 'black', depth: 2, moveTimeMs: 500 },
+      premove: { from: 'e2', to: 'e4', pieceType: 'pawn', color: 'white' },
+    })
+    const aiAction = {
+      type: 'AI_MOVE' as const,
+      revision: aiState.aiRevision,
+      move: { from: 'e7' as const, to: 'e6' as const },
+      timestamp: new Date('2026-12-13T12:00:04.000Z'),
+    }
+    const aiFirst = gameReducer(aiState, aiAction)
+    vi.advanceTimersByTime(5000)
+    const aiSecond = gameReducer(aiState, aiAction)
+    expect(aiSecond).toEqual(aiFirst)
+    expect(aiFirst.moveHistory).toHaveLength(2)
+    expect(aiFirst.moveHistory[0].timestamp).toEqual(aiAction.timestamp)
+    expect(aiFirst.moveHistory[1].timestamp).toEqual(aiAction.timestamp)
+
+    // 5. Undo + Redo preserves original timestamps without sampling clock
+    const undone = gameReducer(clickFirst, { type: 'UNDO_MOVE' })
+    vi.advanceTimersByTime(10000)
+    const redone = gameReducer(undone, { type: 'REDO_MOVE' })
+    expect(redone.moveHistory[0].timestamp).toEqual(clickAction.timestamp)
   })
 })

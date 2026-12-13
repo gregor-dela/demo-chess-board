@@ -5,8 +5,9 @@ import type { GameState } from '../../types/chess'
 
 function afterE4(style: 'aggressive' | 'positional' | 'balanced'): GameState {
   let state: GameState = initialGameState
-  state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
-  state = gameReducer(state, { type: 'MAKE_MOVE', from: 'e2', to: 'e4' })
+  const timestamp = new Date('2026-12-13T12:00:00.000Z')
+  state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2', timestamp })
+  state = gameReducer(state, { type: 'MAKE_MOVE', from: 'e2', to: 'e4', timestamp })
   return {
     ...state,
     mode: 'pvai',

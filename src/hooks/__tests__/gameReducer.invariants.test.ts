@@ -93,7 +93,11 @@ describe('gameReducer invariants — seeded mixed-action regression', () => {
             expect(state.pendingPromotion).toBeNull()
           } else {
             const promo = promotions[pickIndex(promotions.length)]
-            state = gameReducer(state, { type: 'COMPLETE_PROMOTION', piece: promo })
+            state = gameReducer(state, {
+              type: 'COMPLETE_PROMOTION',
+              piece: promo,
+              timestamp: new Date(1700000000000 + step * 1000),
+            })
           }
         } else if (roll === 0) {
           state = gameReducer(state, { type: 'TOGGLE_MODE' })
@@ -108,8 +112,9 @@ describe('gameReducer invariants — seeded mixed-action regression', () => {
           expect(state.pendingPromotion).toBeNull()
         } else if (roll === 4) {
           // Intentionally mismatched drop / forged move
-          const sel = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
-          state = gameReducer(sel, { type: 'MAKE_MOVE', from: 'a1', to: 'e4' })
+          const ts = new Date(1700000000000 + step * 1000)
+          const sel = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2', timestamp: ts })
+          state = gameReducer(sel, { type: 'MAKE_MOVE', from: 'a1', to: 'e4', timestamp: ts })
         } else {
           const legal = enumerateLegalMoves(state)
           if (legal.length === 0) {
@@ -119,6 +124,7 @@ describe('gameReducer invariants — seeded mixed-action regression', () => {
             const chosen = legal[pickIndex(legal.length)]
             const isAiTurn =
               state.mode === 'pvai' && state.currentPlayer === (state.aiSettings?.aiPlays ?? 'black')
+            const ts = new Date(1700000000000 + step * 1000)
             if (isAiTurn) {
               state = gameReducer(state, {
                 type: 'AI_MOVE',
@@ -128,10 +134,11 @@ describe('gameReducer invariants — seeded mixed-action regression', () => {
                   to: chosen.to,
                   promotion: chosen.isPromo ? 'queen' : undefined,
                 },
+                timestamp: ts,
               })
             } else {
-              const sel = gameReducer(state, { type: 'SELECT_SQUARE', square: chosen.from })
-              state = gameReducer(sel, { type: 'MAKE_MOVE', from: chosen.from, to: chosen.to })
+              const sel = gameReducer(state, { type: 'SELECT_SQUARE', square: chosen.from, timestamp: ts })
+              state = gameReducer(sel, { type: 'MAKE_MOVE', from: chosen.from, to: chosen.to, timestamp: ts })
             }
           }
         }

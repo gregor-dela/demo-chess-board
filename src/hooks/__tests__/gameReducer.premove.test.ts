@@ -18,9 +18,11 @@ const premoveState = (overrides: Partial<GameState> = {}): GameState => {
   })
 }
 
+const TS = new Date('2026-12-13T12:00:00.000Z')
+
 const setPremove = (state: GameState): GameState => {
-  const selected = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
-  return gameReducer(selected, { type: 'MAKE_MOVE', from: 'e2', to: 'e4' })
+  const selected = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2', timestamp: TS })
+  return gameReducer(selected, { type: 'MAKE_MOVE', from: 'e2', to: 'e4', timestamp: TS })
 }
 
 const dummyMove = (from: Square, to: Square): Move => ({
@@ -38,7 +40,7 @@ const dummyMove = (from: Square, to: Square): Move => ({
 
 describe('gameReducer - premove', () => {
   it('SELECT_SQUARE med potezo AI izbere človekovo figuro s psevdo-zakonitimi cilji', () => {
-    const next = gameReducer(premoveState(), { type: 'SELECT_SQUARE', square: 'e2' })
+    const next = gameReducer(premoveState(), { type: 'SELECT_SQUARE', square: 'e2', timestamp: TS })
     expect(next.selectedSquare).toBe('e2')
     expect(next.validMoves).toEqual(expect.arrayContaining(['e3', 'e4', 'd3', 'f3']))
   })
@@ -56,7 +58,7 @@ describe('gameReducer - premove', () => {
 
   it('ponoven klik na izvorno polje premove ga prekliče in nastavi obvestilo cancelled', () => {
     const withPremove = setPremove(premoveState())
-    const next = gameReducer(withPremove, { type: 'SELECT_SQUARE', square: 'e2' })
+    const next = gameReducer(withPremove, { type: 'SELECT_SQUARE', square: 'e2', timestamp: TS })
     expect(next.premove).toBeNull()
     expect(next.premoveNotice).toBe('cancelled')
     expect(next.selectedSquare).toBeNull()
@@ -75,6 +77,7 @@ describe('gameReducer - premove', () => {
       type: 'AI_MOVE',
       revision: withPremove.aiRevision,
       move: { from: 'e7', to: 'e5' },
+      timestamp: TS,
     })
     // AI-jeva poteza se izvede ...
     expect(getPiece(next.board, 'e5')?.type).toBe('pawn')
@@ -108,15 +111,15 @@ describe('gameReducer - premove', () => {
 
   it('v načinu pvp premove ni mogoč (izbira tuje figure ne nastavi premove)', () => {
     const state = premoveState({ mode: 'pvp' })
-    const selected = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
-    const next = gameReducer(selected, { type: 'MAKE_MOVE', from: 'e2', to: 'e4' })
+    const selected = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2', timestamp: TS })
+    const next = gameReducer(selected, { type: 'MAKE_MOVE', from: 'e2', to: 'e4', timestamp: TS })
     expect(next.premove).toBeNull()
   })
 
   it('partial selection cannot capture the AI dispatch and stale revisions are ignored after reset', () => {
     const play = (s: GameState, from: Square, to: Square) => {
-      const sel = gameReducer(s, { type: 'SELECT_SQUARE', square: from })
-      return gameReducer(sel, { type: 'MAKE_MOVE', from, to })
+      const sel = gameReducer(s, { type: 'SELECT_SQUARE', square: from, timestamp: TS })
+      return gameReducer(sel, { type: 'MAKE_MOVE', from, to, timestamp: TS })
     }
     let state: GameState = { ...initialGameState, mode: 'pvp' }
     state = play(state, 'e2', 'e4')
@@ -127,7 +130,7 @@ describe('gameReducer - premove', () => {
     const revAtBlackTurn = state.aiRevision
 
     // Human partially selects e4 while Black is thinking
-    const withSelection = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e4' })
+    const withSelection = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e4', timestamp: TS })
     expect(withSelection.selectedSquare).toBe('e4')
 
     // Deliver AI move d5-d4 atomically
@@ -135,6 +138,7 @@ describe('gameReducer - premove', () => {
       type: 'AI_MOVE',
       revision: revAtBlackTurn,
       move: { from: 'd5', to: 'd4' },
+      timestamp: TS,
     })
 
     expect(next.moveHistory[next.moveHistory.length - 1]?.notation).toBe('d4')
@@ -149,6 +153,7 @@ describe('gameReducer - premove', () => {
       type: 'AI_MOVE',
       revision: revAtBlackTurn,
       move: { from: 'e2', to: 'e4' },
+      timestamp: TS,
     })
     expect(staleIgnored).toBe(resetState)
     expect(staleIgnored.moveHistory).toHaveLength(0)
@@ -174,6 +179,7 @@ describe('gameReducer - premove', () => {
       type: 'AI_MOVE',
       revision: state.aiRevision,
       move: { from: 'h2', to: 'h1' },
+      timestamp: TS,
     })
 
     expect(getPiece(next.board, 'h1')?.type).toBe('queen')
@@ -188,6 +194,7 @@ describe('gameReducer - premove', () => {
       type: 'AI_MOVE',
       revision: state.aiRevision,
       move: { from: 'e7', to: 'e1' },
+      timestamp: TS,
     })
     expect(illegal.aiError).toBe('AI could not finish this turn.')
     expect(illegal.aiThinking).toBe(false)
@@ -198,6 +205,7 @@ describe('gameReducer - premove', () => {
       type: 'AI_MOVE',
       revision: state.aiRevision + 99,
       move: { from: 'e7', to: 'e5' },
+      timestamp: TS,
     })
     expect(stale).toBe(state)
   })
@@ -209,15 +217,15 @@ describe('gameReducer - premove', () => {
       mode: 'pvai',
       aiSettings: { aiPlays: 'black', depth: 2, moveTimeMs: 1200, style: 'balanced' },
     }
-    state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
-    state = gameReducer(state, { type: 'MAKE_MOVE', from: 'e2', to: 'e4' })
+    state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2', timestamp: TS })
+    state = gameReducer(state, { type: 'MAKE_MOVE', from: 'e2', to: 'e4', timestamp: TS })
     expect(state.currentPlayer).toBe('black')
 
-    const selectedD2 = gameReducer(state, { type: 'SELECT_SQUARE', square: 'd2' })
+    const selectedD2 = gameReducer(state, { type: 'SELECT_SQUARE', square: 'd2', timestamp: TS })
     expect(selectedD2.validMoves).toContain('e3')
 
     const toggledPvp = gameReducer(selectedD2, { type: 'TOGGLE_MODE' })
-    const afterClickE3 = gameReducer(toggledPvp, { type: 'SELECT_SQUARE', square: 'e3' })
+    const afterClickE3 = gameReducer(toggledPvp, { type: 'SELECT_SQUARE', square: 'e3', timestamp: TS })
     expect(afterClickE3.moveHistory.map((m) => m.notation)).toEqual(['e4'])
     expect(getPiece(afterClickE3.board, 'd2')?.type).toBe('pawn')
     expect(getPiece(afterClickE3.board, 'e3')).toBeNull()
@@ -227,13 +235,13 @@ describe('gameReducer - premove', () => {
       type: 'SET_AI_SETTINGS',
       settings: { aiPlays: 'white' },
     })
-    const afterSideClick = gameReducer(changedSide, { type: 'SELECT_SQUARE', square: 'e3' })
+    const afterSideClick = gameReducer(changedSide, { type: 'SELECT_SQUARE', square: 'e3', timestamp: TS })
     expect(afterSideClick.moveHistory.map((m) => m.notation)).toEqual(['e4'])
     expect(getPiece(afterSideClick.board, 'd2')?.type).toBe('pawn')
 
     // Select e2 then supply a1->e4 as drop data
-    const selectedE2 = gameReducer(initialGameState, { type: 'SELECT_SQUARE', square: 'e2' })
-    const forgedDrop = gameReducer(selectedE2, { type: 'MAKE_MOVE', from: 'a1', to: 'e4' })
+    const selectedE2 = gameReducer(initialGameState, { type: 'SELECT_SQUARE', square: 'e2', timestamp: TS })
+    const forgedDrop = gameReducer(selectedE2, { type: 'MAKE_MOVE', from: 'a1', to: 'e4', timestamp: TS })
     expect(forgedDrop).toBe(selectedE2)
   })
 
@@ -243,14 +251,14 @@ describe('gameReducer - premove', () => {
       mode: 'pvai',
       aiSettings: { aiPlays: 'black', depth: 2, moveTimeMs: 1200, style: 'balanced' },
     }
-    state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
-    state = gameReducer(state, { type: 'MAKE_MOVE', from: 'e2', to: 'e4' })
+    state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2', timestamp: TS })
+    state = gameReducer(state, { type: 'MAKE_MOVE', from: 'e2', to: 'e4', timestamp: TS })
 
-    const triedSelectBlack = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e7' })
+    const triedSelectBlack = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e7', timestamp: TS })
     expect(triedSelectBlack.selectedSquare).toBeNull()
     expect(triedSelectBlack.validMoves).toEqual([])
 
-    const triedMoveBlack = gameReducer(triedSelectBlack, { type: 'MAKE_MOVE', from: 'e7', to: 'e5' })
+    const triedMoveBlack = gameReducer(triedSelectBlack, { type: 'MAKE_MOVE', from: 'e7', to: 'e5', timestamp: TS })
     expect(triedMoveBlack.moveHistory.map((m) => m.notation)).toEqual(['e4'])
     expect(getPiece(triedMoveBlack.board, 'e7')?.type).toBe('pawn')
 
@@ -278,9 +286,9 @@ describe('gameReducer - premove', () => {
       mode: 'pvai',
       aiSettings: { aiPlays: 'black', depth: 2, moveTimeMs: 1200, style: 'balanced' },
     }
-    const sel = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
+    const sel = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2', timestamp: TS })
     expect(sel.validMoves).toContain('d3')
-    const queued = gameReducer(sel, { type: 'SELECT_SQUARE', square: 'd3' })
+    const queued = gameReducer(sel, { type: 'SELECT_SQUARE', square: 'd3', timestamp: TS })
     expect(queued.premove).toEqual({ from: 'e2', to: 'd3', pieceType: 'pawn', color: 'white' })
 
     // Capture reply: Black plays Qxd3 -> White premove exd3 executes automatically
@@ -288,6 +296,7 @@ describe('gameReducer - premove', () => {
       type: 'AI_MOVE',
       revision: queued.aiRevision,
       move: { from: 'd5', to: 'd3' },
+      timestamp: TS,
     })
     expect(getPiece(afterCapture.board, 'd3')).toMatchObject({ type: 'pawn', color: 'white' })
     expect(afterCapture.premove).toBeNull()
@@ -298,6 +307,7 @@ describe('gameReducer - premove', () => {
       type: 'AI_MOVE',
       revision: queued.aiRevision,
       move: { from: 'd5', to: 'e5' },
+      timestamp: TS,
     })
     expect(getPiece(afterQuiet.board, 'd3')).toMatchObject({ type: 'knight', color: 'white' })
     expect(getPiece(afterQuiet.board, 'e2')).toMatchObject({ type: 'pawn', color: 'white' })
@@ -307,8 +317,8 @@ describe('gameReducer - premove', () => {
 
   it('redo ignores queued input', () => {
     const play = (s: GameState, from: Square, to: Square) => {
-      const sel = gameReducer(s, { type: 'SELECT_SQUARE', square: from })
-      return gameReducer(sel, { type: 'MAKE_MOVE', from, to })
+      const sel = gameReducer(s, { type: 'SELECT_SQUARE', square: from, timestamp: TS })
+      return gameReducer(sel, { type: 'MAKE_MOVE', from, to, timestamp: TS })
     }
     let state: GameState = { ...initialGameState, mode: 'pvp' }
     state = play(state, 'e2', 'e4')
@@ -324,8 +334,8 @@ describe('gameReducer - premove', () => {
 
     // Switch to Black AI, queue premove d2->d4, then redo twice before AI replies
     state = gameReducer(state, { type: 'TOGGLE_MODE' })
-    state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'd2' })
-    state = gameReducer(state, { type: 'MAKE_MOVE', from: 'd2', to: 'd4' })
+    state = gameReducer(state, { type: 'SELECT_SQUARE', square: 'd2', timestamp: TS })
+    state = gameReducer(state, { type: 'MAKE_MOVE', from: 'd2', to: 'd4', timestamp: TS })
     expect(state.premove).toMatchObject({ from: 'd2', to: 'd4' })
 
     state = gameReducer(state, { type: 'REDO_MOVE' })

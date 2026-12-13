@@ -38,7 +38,7 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
 
   const completePromotion = useCallback((piece: 'queen' | 'rook' | 'bishop' | 'knight') => {
     bumpAiVersion()
-    dispatch({ type: 'COMPLETE_PROMOTION', piece })
+    dispatch({ type: 'COMPLETE_PROMOTION', piece, timestamp: new Date() })
   }, [bumpAiVersion, dispatch])
 
   const cancelPromotion = useCallback(() => {

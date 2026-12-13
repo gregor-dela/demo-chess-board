@@ -71,7 +71,7 @@ export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction
         // preden AI odigra, da ga `applyMoveCore` lahko takoj izvede.
         await yieldToEventLoop()
         if (isObsolete()) return
-        dispatch({ type: 'AI_MOVE', revision: revisionAtRequest, move: best })
+        dispatch({ type: 'AI_MOVE', revision: revisionAtRequest, move: best, timestamp: new Date() })
       } else {
         failed = true
         dispatch({ type: 'AI_FAILED', revision: revisionAtRequest, message: AI_FAILURE_MESSAGE })

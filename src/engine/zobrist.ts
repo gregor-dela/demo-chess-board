@@ -67,4 +67,21 @@ export function zobristHash(board: Board, player: PieceColor, rights: CastlingRi
   return h
 }
 
-export type TTEntry = { depth: number, score: number, move?: EngineMove, terminal?: boolean }
+export type TTBound = 'exact' | 'lower' | 'upper'
+
+export type TTEntry =
+  | {
+      terminal: true
+      depth: number
+      score: number
+      move?: EngineMove
+    }
+  | {
+      terminal?: false
+      depth: number
+      score: number
+      bound: TTBound
+      move?: EngineMove
+      halfMoveClock: number
+      drawContext: string
+    }

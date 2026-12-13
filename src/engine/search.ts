@@ -3,7 +3,7 @@ import { getValidMoves, hasAnyLegalMoves, isKingInCheck, isEnPassantMove, isInsu
 import { evaluate, detectSimpleEndgame, pieceValues } from './evaluation'
 import { applyEngineMove, generatePositionKey } from '../utils/chessUtils'
 import { cloneBoard, getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
-import { zobristHash, TTEntry } from './zobrist'
+import { zobristHash, TTBound, TTEntry } from './zobrist'
 
 
 function isViennaGambitPattern(board: Board): boolean {
@@ -100,9 +100,24 @@ function seeGain(board: Board, from: Square, to: Square, turn: PieceColor, right
 }
 
 const MATE = 100000
+const MATE_THRESHOLD = 90000
 const INF = 1000000000
 let killers: Record<number, EngineMove[]> = {}
 let history: Map<string, number> = new Map()
+
+/** Pretvori oceno v obliko, relativno na trenutno vozlišče (za shranjevanje v TT). */
+export function scoreToTable(score: number, ply: number): number {
+  if (score > MATE_THRESHOLD) return score + ply
+  if (score < -MATE_THRESHOLD) return score - ply
+  return score
+}
+
+/** Pretvori oceno iz TT nazaj na trenutno globino `ply` (inverz `scoreToTable`). */
+export function scoreFromTable(score: number, ply: number): number {
+  if (score > MATE_THRESHOLD) return score - ply
+  if (score < -MATE_THRESHOLD) return score + ply
+  return score
+}
 
 export function resetSearchGlobals(): void {
   killers = {}
@@ -116,6 +131,29 @@ function historyKey(m: EngineMove, color: PieceColor) {
 export interface RepetitionContext {
   history: Record<string, number>
   path: Map<string, number>
+  rootToken?: number
+}
+
+function formatMapEntries(map: Map<string, number>): string {
+  if (map.size === 0) return ''
+  return Array.from(map.entries())
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${k}=${v}`)
+    .join(',')
+}
+
+function drawContextKey(repCtx?: RepetitionContext): string {
+  if (!repCtx) return ''
+  const pathSig = formatMapEntries(repCtx.path)
+  if (repCtx.rootToken !== undefined) {
+    return pathSig ? `r:${repCtx.rootToken}|${pathSig}` : `r:${repCtx.rootToken}`
+  }
+  const histEntries = Object.entries(repCtx.history)
+    .filter(([, count]) => count > 0)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${k}=${v}`)
+    .join(',')
+  return `h:${histEntries}|${pathSig}`
 }
 
 export function isRepetitionDraw(key: string, context: RepetitionContext): boolean {
@@ -166,11 +204,31 @@ export function search(board: Board, turn: PieceColor, rights: CastlingRights, e
 function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext): { score: number, move?: EngineMove } {
   alpha = Math.max(alpha, -INF)
   beta = Math.min(beta, INF)
+  const origAlpha = alpha
+  const origBeta = beta
   if (isInsufficientMaterial(board)) return { score: 0 }
   const inCheck = isKingInCheck(board, turn)
   if (inCheck) depth = Math.max(0, depth + 1)
   if (depth === 0) {
     return quiescence(board, turn, rights, enPassant, alpha, beta, halfMoveClock)
+  }
+  const key = zobristHash(board, turn, rights, enPassant)
+  const ctxKey = drawContextKey(repCtx)
+  const ttEntry = tt?.get(key)
+  if (ttEntry) {
+    // CS-015 Optimization #3: terminalnost (mat/pat) je odvisna le od pozicije,
+    // zato jo vrnemo takoj ne glede na depth; score se izračuna iz trenutnega ply.
+    if (ttEntry.terminal) return { score: inCheck ? -(MATE - ply) : 0 }
+    if (
+      ttEntry.depth >= depth &&
+      ttEntry.halfMoveClock === halfMoveClock &&
+      ttEntry.drawContext === ctxKey
+    ) {
+      const ttScore = scoreFromTable(ttEntry.score, ply)
+      if (ttEntry.bound === 'exact') return { score: ttScore, move: ttEntry.move }
+      if (ttEntry.bound === 'lower' && ttScore >= beta) return { score: ttScore, move: ttEntry.move }
+      if (ttEntry.bound === 'upper' && ttScore <= alpha) return { score: ttScore, move: ttEntry.move }
+    }
   }
   if (!inCheck && depth >= 3 && detectSimpleEndgame(board).kind === 'none') {
     const R = depth >= 5 ? 2 : 1
@@ -180,14 +238,6 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     if (nullScore >= beta) {
       return { score: beta }
     }
-  }
-  const key = zobristHash(board, turn, rights, enPassant)
-  const ttEntry = tt?.get(key)
-  if (ttEntry) {
-    // CS-015 Optimization #3: terminalnost (mat/pat) je odvisna le od pozicije,
-    // zato jo vrnemo takoj ne glede na depth; score se izračuna iz trenutnega ply.
-    if (ttEntry.terminal) return { score: inCheck ? -(MATE - ply) : 0 }
-    if (ttEntry.depth >= depth) return { score: ttEntry.score, move: ttEntry.move }
   }
   const moves = genMoves(board, turn, rights, enPassant)
   if (moves.length === 0) {
@@ -266,7 +316,18 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     if (alpha >= beta) break
     first = false
   }
-  if (tt) tt.set(key, { depth, score: best.score, move: best.move })
+  if (tt) {
+    const bound: TTBound =
+      best.score <= origAlpha ? 'upper' : best.score >= origBeta ? 'lower' : 'exact'
+    tt.set(key, {
+      depth,
+      score: scoreToTable(best.score, ply),
+      bound,
+      move: best.move,
+      halfMoveClock,
+      drawContext: ctxKey,
+    })
+  }
   return best
 }
 

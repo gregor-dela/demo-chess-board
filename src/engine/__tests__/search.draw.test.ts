@@ -162,4 +162,37 @@ describe('[CS-010] trikratno ponavljanje v search()', () => {
     expect(isRepetitionDraw(rootKey, { history: { [rootKey]: 2 }, path: new Map() })).toBe(true)
     expect(isRepetitionDraw(rootKey, { history: { [rootKey]: 1 }, path: new Map([[rootKey, 1]]) })).toBe(true)
   })
+
+  test('TT score warmed at clock 0 is not reused at clock 99 and respects repetition history', () => {
+    const board = KQK('e1', 'd1', 'e5')
+    const sharedTt = new Map()
+    const warm0 = search(board, 'white', NO_RIGHTS, null, 1, -Infinity, Infinity, sharedTt, 0, 0)
+    expect(warm0.score).toBeGreaterThan(0)
+
+    const warm99 = search(board, 'white', NO_RIGHTS, null, 1, -Infinity, Infinity, sharedTt, 0, 99)
+    expect(warm99.score).toBe(0)
+
+    // Repeat with two prior occurrences of the winning move's child position
+    const krBoard = KRK('e1', 'a1', 'e8')
+    const ttRep = new Map()
+    const clean = search(krBoard, 'white', NO_RIGHTS, null, 1, -Infinity, Infinity, ttRep, 0, 0, {
+      history: {},
+      path: new Map(),
+    })
+    expect(clean.move).toBeDefined()
+    const bestChild = applyEngineMove(krBoard, clean.move!.from, clean.move!.to, NO_RIGHTS, null)!
+    const bestChildKey = generatePositionKey(bestChild.board, 'black', NO_RIGHTS, null)
+
+    const repHistory = { [bestChildKey]: 2 }
+    const coldWithRep = search(krBoard, 'white', NO_RIGHTS, null, 1, -Infinity, Infinity, new Map(), 0, 0, {
+      history: repHistory,
+      path: new Map(),
+    })
+    const warmWithRep = search(krBoard, 'white', NO_RIGHTS, null, 1, -Infinity, Infinity, ttRep, 0, 0, {
+      history: repHistory,
+      path: new Map(),
+    })
+    expect(warmWithRep).toEqual(coldWithRep)
+    expect(warmWithRep.move).not.toEqual(clean.move)
+  })
 })

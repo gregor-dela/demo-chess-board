@@ -105,16 +105,30 @@ describe('[mating] KR vs K: konverzija iz stisnjene pozicije', () => {
 })
 
 describe('[mating] mop-up: ni več »treadmill« driblinga', () => {
-  // beli Kh1 + Rg6, črni Ka8: pred popravkom je engine kralja odpeljal stran (h1-h2),
-  // zdaj se približa šibkemu kralju, da lahko dostavi mat.
-  const board = place([
-    ['h1', K('white')],
-    ['g6', R()],
-    ['a8', K('black')],
-  ])
+  // beli Kh1 + Rg6, črni Ka8: 1. Rg7 Kb8 2. Kg2 in 1. Kg2 Kb8 2. Rg7 transponirata
+  // v isto pozicijo (enaka točna minimax ocena). Ko trdnjava že odreže 7. vrsto (Rg7),
+  // se močni kralj približa šibkemu (h1->g2) namesto »treadmill« driblinga (h1->h2).
+  test('strong kralj se približa weak kralju in se izogne driblingu', () => {
+    const preCutoff = place([
+      ['h1', K('white')],
+      ['g6', R()],
+      ['a8', K('black')],
+    ])
+    const resPre = run(preCutoff, 'white', 3)
+    const coldPre = search(preCutoff, 'white', NO_RIGHTS, null, 3, -Infinity, Infinity, undefined, 0, 0)
+    expect(resPre.move).toBeDefined()
+    expect(resPre).toEqual(coldPre)
+    // Nikoli ne dribla kralja stran (h1->h2 / h1->g1)
+    expect(resPre.move).not.toEqual({ from: 'h1', to: 'h2' })
+    expect(resPre.move).not.toEqual({ from: 'h1', to: 'g1' })
 
-  test('strong kralj se približa weak kralju (chebyshev se zmanjša)', () => {
-    const res = run(board, 'white', 3)
+    // Z odrezano 7. vrsto (Rg7) se kralj neposredno približa (chebyshev se zmanjša)
+    const cutOff = place([
+      ['h1', K('white')],
+      ['g7', R()],
+      ['a8', K('black')],
+    ])
+    const res = run(cutOff, 'white', 3)
     expect(res.move).toBeDefined()
     expect(res.move!.from).toBe('h1')
     expect(chebyshev(res.move!.to, 'a8')).toBeLessThan(chebyshev('h1', 'a8'))

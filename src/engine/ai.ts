@@ -7,6 +7,7 @@ import { generatePositionKey } from '../utils/chessUtils'
 
 const GLOBAL_TT: Map<bigint, TTEntry> = new Map()
 const TT_MAX_SIZE = 100000
+let nextRootToken = 1
 
 /**
  * Odda kontrolo dogodkovni zanki na naslednje makroopravilo. Iskalnik je sicer
@@ -81,7 +82,11 @@ export async function* computeBestMoveProgress(
   if (!historyCounts[rootKey]) {
     historyCounts[rootKey] = 1
   }
-  const repCtx: RepetitionContext = { history: historyCounts, path: new Map() }
+  const repCtx: RepetitionContext = {
+    history: historyCounts,
+    path: new Map(),
+    rootToken: nextRootToken++,
+  }
   // Ocena iz iskanja je z vidika strani na potezi (AI); za UI jo pretvorimo na vidik belih.
   const toWhiteScore = (score: number): number => (state.currentPlayer === 'white' ? score : -score)
 

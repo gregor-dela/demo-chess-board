@@ -24,7 +24,8 @@ Verified in `src/utils/__tests__/perft.test.ts` using `getValidMoves` + `applyEn
 - Every search call uses a real monotonic clock (`performance.now()`) with a 5,000 ms per-run wall-clock deadline (`PER_RUN_DEADLINE_MS`). Unbounded deadlines (`Infinity` / `now: () => 0`) are never used because Vitest cannot preempt a synchronous JS loop.
 - **Kiwipete censoring limitation**: In `quiescenceNode`, captures are currently searched in board order without MVV-LVA ordering. On Kiwipete, even depth 1 enters an exponential quiescence explosion (~99.6% `qNodes`, visiting >64k `qNodes` in 2 s during the first root move). Rather than letting depth 4 run unbounded or pretending it completed, Kiwipete is benchmarked at depth 4 under a deterministic fixed node budget (`maxNodes = 15000`, `deadline = 5000 ms`) and recorded explicitly as `censored (node_limit)`.
 - To keep full depth-4 tactical coverage tractable, an additional simplified middlegame fixture (`rook-knight-middlegame`: `4r1k1/pp3ppp/2n2n2/3p4/3P4/2N2N2/PP3PPP/4R1K1 w - - 0 15`) is included alongside `initial`, `bb5`, and `rook-endgame`.
-- For single-suite runs, 1 warm-up run is discarded and 7 measured runs are recorded. For head-to-head optimization comparisons (Tasks 17–19), 1 warm-up pair is discarded and execution order is alternated across 7 measured pairs where applicable, alongside full suite reruns.
+- The checked-in harness discards one warm-up per fixture and measures seven runs. The tables compare local medians from separate revisions. The raw samples do not establish interleaved pairs or a confidence interval. Variation in timing is expected.
+- Fixed-depth scores are relative to the side to move. The timed progress stream reports White's perspective. The `bb5` position follows 1.e4 e5 2.Nf3 Nc6 3.Bb5. Three half-moves have elapsed since the last pawn move.
 
 ---
 
@@ -35,7 +36,7 @@ Verified in `src/utils/__tests__/perft.test.ts` using `getValidMoves` + `applyEn
 | Position | Clock | Status | Move | Score | Nodes | qNodes | Evals | Ord. Apps | Search Apps | Def. Maps | Median (ms) | Raw Samples (ms) |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | `initial` | 0 | complete | `b1-c3` | `0` | 3,296 | 2,914 | 2,902 | 11,255 | 3,406 | 70 | **170.91** | `174.31, 231.28, 202.01, 163.83, 170.91, 154.18, 155.54` |
-| `bb5` | 1 | complete | `g8-e7` | `-25` | 11,561 | 29,026 | 26,658 | 33,778 | 30,241 | 1,071 | **1607.94** | `1824.79, 2145.92, 1863.97, 1580.96, 1607.94, 1557.05, 1571.14` |
+| `bb5` | 3 | complete | `g8-e7` | `-25` | 11,561 | 29,026 | 26,658 | 33,778 | 30,241 | 1,071 | **1607.94** | `1824.79, 2145.92, 1863.97, 1580.96, 1607.94, 1557.05, 1571.14` |
 | `rook-knight-middlegame` | 0 | complete | `e1-e8` | `119` | 933 | 938 | 918 | 3,828 | 1,107 | 153 | **54.84** | `61.17, 54.43, 52.33, 54.84, 53.09, 64.21, 55.14` |
 | `rook-endgame` | 0 | complete | `a1-a3` | `10646` | 3,094 | 2,110 | 2,024 | 9,149 | 3,143 | 99 | **153.60** | `189.81, 145.75, 149.64, 153.60, 164.80, 156.67, 151.01` |
 | `kiwipete-censored` | 0 | **censored** (`node_limit=15000`) | `incomplete` | `n/a` | 63 | 14,937 | 12,912 | 338 | 14,943 | 9 | **1027.39** | `1000.57, 1027.39, 1061.35, 1020.98, 1032.64, 1031.33, 1008.74` |
@@ -93,7 +94,7 @@ Timed Bb5 (5 runs, 840 ms effective): `840.48, 840.16, 840.16, 840.15, 840.21 ms
 
 ### Experiment 19A — Reuse Simulated Children in `searchNode` (NOT retained)
 
-Stored `applied: EngineMoveResult | null` on each entry in `ordered` so the search loop reused the ordering board simulation instead of calling `applyEngineMove` a second time. Verified identical moves, scores, and node counts (`searchedApplications` dropped from 30,241 → 18,719 on `bb5` and 3,406 → 134 on `initial`), but retaining ~30 cloned boards per ply across the entire recursive subtree increased V8 GC pressure and regressed wall-clock medians:
+The experiment retained each simulated child board for the search loop. It preserved moves, scores and node counts. Applications during search fell from 30,241 to 18,719 on `bb5` and from 3,406 to 134 on `initial`. Three completed fixtures ran more slowly. Extra garbage collection is a possible cause that these measurements did not isolate.
 
 | Position | Task 18 Median (ms) | Exp. 19A Median (ms) | Delta vs T18 | Raw Samples (ms) |
 | --- | ---: | ---: | ---: | --- |
@@ -127,4 +128,18 @@ Added `getTacticalTargets` in `src/utils/moveValidation.ts` and wired `genCaptur
 | 4 | 1200 | 840 | 840.12 | **4** (was 3) | `g8-e7` | `25` | `search` |
 | 5 | 1200 | 840 | 840.13 | **4** (was 3) | `g8-e7` | `25` | `search` |
 
-**Decision**: Retain (`perf(search): filter tactical targets before legality checks`). All 5 timed Bb5 runs now finish an extra ply (depth 4 instead of depth 3) within the 840 ms budget.
+**Decision** — Retain `perf(search): filter tactical targets before legality checks`. All five timed Bb5 runs in this sample reached depth 4.
+
+## Independent rerun after implementation
+
+At `ec21b6a`, the four completed fixtures matched the Task 16 moves, scores and node counts. Kiwipete again stopped at 63 regular and 14,937 quiescence nodes. The elapsed time for that row covers only the first 15,000 nodes.
+
+| Fixture | Median (ms) | Seven measured runs (ms) |
+| --- | ---: | --- |
+| Initial | 107.71 | 125.28, 110.28, 107.71, 110.28, 106.68, 107.38, 105.69 |
+| Bb5 | 871.22 | 890.95, 864.75, 864.47, 863.15, 903.09, 873.87, 871.22 |
+| Rook and knight middlegame | 31.88 | 32.87, 32.43, 31.75, 33.05, 31.86, 31.88, 31.85 |
+| Rook endgame | 106.14 | 106.14, 106.33, 106.95, 105.89, 106.36, 105.30, 105.91 |
+| Kiwipete, incomplete | 553.07 | 551.71, 556.34, 553.03, 598.29, 553.04, 553.61, 553.07 |
+
+With an effective budget of 840 ms, timed Bb5 searches took 840.54, 840.19, 840.11, 840.13 and 840.12 ms. The first finished depth 3 (`g8-f6`, +6 cp for White), and the other four finished depth 4 (`g8-e7`, +25 cp). The extra ply depends on machine load. The engine returns the last completed result when interrupted.

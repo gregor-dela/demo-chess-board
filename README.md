@@ -28,8 +28,7 @@ A fully functional chess game built with React, TypeScript, and Tailwind CSS. Fe
   - Chess board with alternating square colors, with five selectable color themes (Classic, Emerald, Ocean, Amethyst, Slate)
 - **Game Controls**:
   - Prominent Reset button with confirmation dialog
-  - Undo move support (even after game end)
-  - Redo move support to restore previously undone moves
+  - Undo and redo, including after game end. When the AI has replied, undo removes both your move and its reply. Redo restores the recorded moves together.
   - Mode toggle (Human vs Human or Human vs AI) with AI thinking indicator and live search progress (depth, eval, PV line, elapsed time)
   - Move history rows are focusable buttons; hover or keyboard focus previews the move on the board
   - Board orientation toggle (flip board)
@@ -80,6 +79,7 @@ npm run dev
 - `npm run typecheck:tests` - Type-check the test suite (`tsconfig.tests.json`)
 - `npm test` - Run tests
 - `npm run test:coverage` - Run tests with coverage (text, lcov, html reports in coverage/)
+- `npm run bench:chess` - Run the opt-in [search benchmarks](docs/benchmarks/chess-search.md) with one worker
 
 ## Testing and Coverage
 
@@ -137,8 +137,9 @@ src/
    - **Queen-side Castling**: Move the king two squares toward the rook on the queen's side
    - **Requirements**: King and rook must not have moved, no pieces between them, king not in check, and king doesn't move through or into check
 5. **Turn System**: Players alternate turns (white moves first)
-6. **Game Controls**: Use the "Reset Game" button to restart (you'll be asked to confirm); use "Undo Move" to revert the last move; use "Redo Move" to restore a previously undone move; use the mode toggle to switch between Human vs Human and Human vs AI; use the board orientation toggle to flip the board.
-7. **Promotion**: When a pawn reaches the back rank (8 for white, 1 for black), a promotion dialog opens. Choose Queen, Rook, Bishop, or Knight; press Enter/Space to confirm or Escape to cancel.
+6. **Game controls** let you reset the game, undo or redo a turn, switch modes and flip the board. If the engine cannot finish a turn, choose **Retry AI move** to try again.
+7. **Promotion** lets you choose a queen, rook, bishop or knight when your pawn reaches the back rank. Press Enter or Space to activate the focused button, or Escape to cancel. AI moves and premoves promote to queens automatically.
+8. **Premoves** let you queue one move while the AI thinks. Press Escape on the board to cancel. The move plays only if it is legal after the AI reply.
 
 ## Game Rules Implemented
 
@@ -146,7 +147,7 @@ src/
 - Turn-based gameplay
 - Move validation that prevents leaving your king in check
 - Check alert while active and automatic endgame detection (checkmate, stalemate, draw)
-- Draw detection via threefold repetition and 50-move rule
+- Automatic draws at three occurrences of the same position or 100 half-moves without a pawn move or capture. Checkmate takes precedence.
 - Piece capture mechanics
 - Castling moves (king-side and queen-side)
 - En passant capture (with SAN "e.p." notation)

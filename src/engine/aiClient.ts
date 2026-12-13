@@ -1,4 +1,4 @@
-import { computeBestMoveProgress } from './ai'
+import { computeBestMoveProgress, resetTranspositionTable } from './ai'
 import { runAiRequest, type AiWorkerRequest, type AiWorkerResponse } from './aiProtocol'
 import type { AiProgress, GameState } from '../types/chess'
 
@@ -13,14 +13,28 @@ import type { AiProgress, GameState } from '../types/chess'
  */
 
 // Worker je dragocen: med potezami hrani transpozicijsko tabelo, zato ga ustvarimo
-// enkrat in ga ponovno uporabimo. Uničimo ga le ob prekinitvi zahteve, da iskanje,
-// ki bi se še izvajalo, ne blokira naslednje poteze.
+// enkrat in ga ponovno uporabimo. Uničimo ga le ob prekinitvi zahteve ali eksplicitnem
+// ponastavljanju predpomnilnika, da iskanje ne blokira naslednje poteze.
 let sharedWorker: Worker | null = null
+let activeRequestId: number | null = null
 let nextRequestId = 1
 
-const destroyWorker = (): void => {
-  sharedWorker?.terminate()
-  sharedWorker = null
+const destroyWorker = (target?: Worker | null): void => {
+  const worker = target ?? sharedWorker
+  if (!worker) return
+  worker.onmessage = null
+  worker.onerror = null
+  worker.terminate()
+  if (sharedWorker === worker) {
+    sharedWorker = null
+    activeRequestId = null
+  }
+}
+
+/** Uniči deljeni worker (tudi v mirovanju) in počisti nadomestno tabelo na glavni niti. */
+export function resetAIClient(): void {
+  destroyWorker()
+  resetTranspositionTable()
 }
 
 const getWorker = (): Worker | null => {
@@ -34,51 +48,88 @@ const getWorker = (): Worker | null => {
 export async function* computeBestMoveProgressAsync(
   state: GameState,
   depth: number,
-  moveTimeMs: number
+  moveTimeMs: number,
+  signal?: AbortSignal
 ): AsyncGenerator<AiProgress, void, void> {
+  if (signal?.aborted) return
+
   const worker = getWorker()
   if (!worker) {
     // Rezervna pot: iskanje opravimo sinhrono na glavni niti (npr. jsdom/SSR).
-    yield* computeBestMoveProgress(state, depth, moveTimeMs)
+    for await (const progress of computeBestMoveProgress(state, depth, moveTimeMs)) {
+      if (signal?.aborted) return
+      yield progress
+    }
     return
   }
 
   const id = nextRequestId++
+  activeRequestId = id
   const queue: AiProgress[] = []
-  let status: 'pending' | 'done' | 'error' = 'pending'
-  let errorMessage = ''
+  const runState: { status: 'pending' | 'done' | 'error' | 'aborted'; errorMessage: string } = {
+    status: 'pending',
+    errorMessage: '',
+  }
   let wake: (() => void) | null = null
+  let cleanedUp = false
+
   const settle = (): void => {
     wake?.()
     wake = null
   }
 
+  const cleanup = (terminateWorker: boolean): void => {
+    if (cleanedUp) return
+    cleanedUp = true
+    signal?.removeEventListener('abort', onAbort)
+    if (activeRequestId === id) {
+      worker.onmessage = null
+      worker.onerror = null
+      activeRequestId = null
+    }
+    if (terminateWorker) {
+      destroyWorker(worker)
+    }
+  }
+
+  const onAbort = (): void => {
+    runState.status = 'aborted'
+    queue.length = 0
+    cleanup(true)
+    settle()
+  }
+
+  signal?.addEventListener('abort', onAbort, { once: true })
+
   worker.onmessage = (event: MessageEvent<AiWorkerResponse>) => {
+    if (runState.status === 'aborted' || activeRequestId !== id) return
     const message = event.data
     if (message.id !== id) return
     if (message.type === 'progress') {
       queue.push(message.progress)
       settle()
     } else if (message.type === 'done') {
-      status = 'done'
+      runState.status = 'done'
       settle()
     } else {
-      status = 'error'
-      errorMessage = message.message
+      runState.status = 'error'
+      runState.errorMessage = message.message
       settle()
     }
   }
   worker.onerror = (event: ErrorEvent) => {
-    status = 'error'
-    errorMessage = event.message || 'Napaka v AI workerju'
+    if (runState.status === 'aborted' || activeRequestId !== id) return
+    runState.status = 'error'
+    runState.errorMessage = event.message || 'Napaka v AI workerju'
     settle()
   }
 
-  worker.postMessage({ id, state, depth, moveTimeMs } satisfies AiWorkerRequest)
-
   let completed = false
   try {
-    while (status === 'pending' || queue.length > 0) {
+    worker.postMessage({ id, state, depth, moveTimeMs } satisfies AiWorkerRequest)
+
+    while (runState.status === 'pending' || queue.length > 0) {
+      if (runState.status === 'aborted' || signal?.aborted) return
       const item = queue.shift()
       if (item) {
         yield item
@@ -88,13 +139,12 @@ export async function* computeBestMoveProgressAsync(
         wake = resolve
       })
     }
-    if (status === 'error') throw new Error(errorMessage)
-    completed = status === 'done'
+    if (runState.status === 'aborted' || signal?.aborted) return
+    if (runState.status === 'error') throw new Error(runState.errorMessage)
+    completed = runState.status === 'done'
   } finally {
-    worker.onmessage = null
-    worker.onerror = null
-    // Prekinjena zahteva: worker še vedno računa in bi blokiral naslednjo potezo.
-    if (!completed) destroyWorker()
+    // Prekinjena ali spodletela zahteva: uničimo samo svoj worker, toplega ob uspehu ohranimo.
+    cleanup(!completed)
   }
 }
 

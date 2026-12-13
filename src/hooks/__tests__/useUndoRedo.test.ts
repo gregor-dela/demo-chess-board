@@ -1,5 +1,5 @@
 import { renderHook, act, fireEvent } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { useGameState } from '../useGameState'
 import { usePieceHandlers } from '../usePieceHandlers'
 import { useUndoRedo } from '../useUndoRedo'
@@ -95,5 +95,26 @@ describe('useUndoRedo', () => {
 
     expect(result.current.gameState.moveHistory).toHaveLength(0)
     expect(result.current.gameState.currentPlayer).toBe('white')
+  })
+
+  it('ne prekliče aktivne AI poteze ob onemogočeni bližnjici za undo/redo', () => {
+    const bumpAiVersion = vi.fn()
+    const { unmount } = renderHook(() => {
+      const { gameState, dispatch } = useGameState({
+        ...initialGameState,
+        mode: 'pvai',
+        currentPlayer: 'black',
+        aiSettings: { aiPlays: 'black', depth: 2, moveTimeMs: 100 },
+      })
+      return useUndoRedo(gameState, dispatch, bumpAiVersion)
+    })
+
+    act(() => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+      fireEvent.keyDown(window, { key: 'y', ctrlKey: true })
+    })
+
+    expect(bumpAiVersion).not.toHaveBeenCalled()
+    unmount()
   })
 })

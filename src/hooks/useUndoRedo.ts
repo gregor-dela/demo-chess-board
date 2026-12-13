@@ -13,6 +13,7 @@ export const useUndoRedo = (
   bumpAiVersion: () => void
 ) => {
   const undoMove = useCallback(() => {
+    if (gameState.moveHistory.length === 0) return
     bumpAiVersion()
     dispatch({ type: 'UNDO_MOVE' })
     // V pvai načinu: če je zadnjo potezo odigral AI, bi po enem Undo spet prišel na vrsto
@@ -26,9 +27,10 @@ export const useUndoRedo = (
   }, [dispatch, bumpAiVersion, gameState])
 
   const redoMove = useCallback(() => {
+    if (gameState.redoHistory.length === 0) return
     bumpAiVersion()
     dispatch({ type: 'REDO_MOVE' })
-  }, [dispatch, bumpAiVersion])
+  }, [dispatch, bumpAiVersion, gameState.redoHistory.length])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

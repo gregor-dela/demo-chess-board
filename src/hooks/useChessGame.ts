@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BoardTheme, GameState, MovePreview } from '../types/chess'
-import { resetTranspositionTable } from '../engine/ai'
+import { resetAIClient } from '../engine/aiClient'
 import { initialGameState } from './gameReducer'
 import { useGameState } from './useGameState'
 import { usePieceHandlers } from './usePieceHandlers'
@@ -32,7 +32,7 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
 
   const resetGame = useCallback(() => {
     bumpAiVersion()
-    resetTranspositionTable()
+    resetAIClient()
     dispatch({ type: 'RESET_GAME' })
   }, [bumpAiVersion, dispatch])
 
@@ -56,13 +56,13 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
 
   const toggleMode = useCallback(() => {
     bumpAiVersion()
-    resetTranspositionTable()
+    resetAIClient()
     dispatch({ type: 'TOGGLE_MODE' })
   }, [bumpAiVersion, dispatch])
 
   const setAiSettings = useCallback((settings: Partial<NonNullable<GameState['aiSettings']>>) => {
     bumpAiVersion()
-    resetTranspositionTable()
+    resetAIClient()
     dispatch({ type: 'SET_AI_SETTINGS', settings })
   }, [bumpAiVersion, dispatch])
 

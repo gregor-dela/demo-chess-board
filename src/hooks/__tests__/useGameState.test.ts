@@ -30,6 +30,9 @@ describe('useGameState', () => {
 
     act(() => result.current.dispatch({ type: 'RESET_GAME' }))
 
-    expect(result.current.gameState).toEqual(initialGameState)
+    expect(result.current.gameState).toEqual({
+      ...initialGameState,
+      aiRevision: custom.aiRevision + 1,
+    })
   })
 })

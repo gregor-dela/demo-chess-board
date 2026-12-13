@@ -199,4 +199,135 @@ describe('useAIManager failure handling and retry', () => {
 
     expect(clientMocks.computeBestMoveProgressAsync).not.toHaveBeenCalled()
   })
+
+  it('cancels a silent request immediately via AbortSignal on settings change, reset, mode toggle, and unmount', async () => {
+    const signals: Array<AbortSignal | undefined> = []
+    clientMocks.computeBestMoveProgressAsync.mockImplementation(async function* (
+      _state: GameState,
+      _depth: number,
+      _time: number,
+      signal?: AbortSignal
+    ) {
+      signals.push(signal)
+      await new Promise<void>((resolve) => {
+        if (signal?.aborted) {
+          resolve()
+          return
+        }
+        signal?.addEventListener('abort', () => resolve(), { once: true })
+      })
+      if (signal?.aborted) return
+      yield progressAt(1, { from: 'e7', to: 'e5' })
+    })
+
+    const { result, unmount } = renderHook(() => useHarness(pvAiBlackState()))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    expect(signals).toHaveLength(1)
+    expect(signals[0]?.aborted).toBe(false)
+
+    // Settings change aborts silent request and starts a new one
+    act(() => {
+      result.current.dispatch({ type: 'SET_AI_SETTINGS', settings: { depth: 4 } })
+    })
+    expect(signals[0]?.aborted).toBe(true)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    expect(signals).toHaveLength(2)
+    expect(signals[1]?.aborted).toBe(false)
+
+    // Cosmetic orientation change does NOT abort or restart
+    act(() => {
+      result.current.dispatch({ type: 'TOGGLE_ORIENTATION' })
+    })
+    expect(signals[1]?.aborted).toBe(false)
+    expect(signals).toHaveLength(2)
+
+    // Mode toggle aborts without starting a new request in PvP
+    act(() => {
+      result.current.dispatch({ type: 'TOGGLE_MODE' })
+    })
+    expect(signals[1]?.aborted).toBe(true)
+
+    // Switch back to PvAI and verify unmount aborts
+    act(() => {
+      result.current.dispatch({ type: 'TOGGLE_MODE' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    expect(signals).toHaveLength(3)
+    expect(signals[2]?.aborted).toBe(false)
+
+    unmount()
+    expect(signals[2]?.aborted).toBe(true)
+  })
+
+  it('Strict Mode double-mount leaves one live request and commits one move', async () => {
+    const signals: Array<AbortSignal | undefined> = []
+    clientMocks.computeBestMoveProgressAsync.mockImplementation(async function* (
+      _state: GameState,
+      _depth: number,
+      _time: number,
+      signal?: AbortSignal
+    ) {
+      signals.push(signal)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      if (signal?.aborted) return
+      yield progressAt(1, { from: 'e7', to: 'e5' })
+    })
+
+    render(
+      React.createElement(
+        React.StrictMode,
+        null,
+        React.createElement(ChessGame, { initialState: pvAiBlackState() })
+      )
+    )
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5)
+    })
+    // Strict Mode setup/cleanup/setup leaves exactly one live in-flight request
+    expect(signals).toHaveLength(1)
+    expect(signals[0]?.aborted).toBe(false)
+
+    await drainTimersTwice()
+
+    expect(signals).toHaveLength(1)
+    expect(screen.getByText('e5')).toBeInTheDocument()
+  })
+
+  it('successful AI move followed by a legal premove starts one fresh search on the new board', async () => {
+    const startedBoards: GameState[] = []
+    clientMocks.computeBestMoveProgressAsync.mockImplementation(async function* (
+      state: GameState,
+      _depth: number,
+      _time: number,
+      signal?: AbortSignal
+    ) {
+      startedBoards.push(state)
+      if (signal?.aborted) return
+      if (startedBoards.length === 1) {
+        yield progressAt(1, { from: 'e7', to: 'e5' })
+      } else {
+        yield progressAt(1, { from: 'd7', to: 'd6' })
+      }
+    })
+
+    const initialWithPremove: GameState = {
+      ...pvAiBlackState(),
+      premove: { from: 'e2', to: 'e4', pieceType: 'pawn', color: 'white' },
+      premoveNotice: 'set',
+    }
+    const { result } = renderHook(() => useHarness(initialWithPremove))
+    await drainTimersTwice()
+
+    // 1st AI move (e5) + auto premove (e4) -> AI's turn again -> 2nd AI move (d6)
+    expect(startedBoards).toHaveLength(2)
+    expect(result.current.gameState.moveHistory.map((m) => m.notation)).toEqual(['e5', 'e4', 'd6'])
+  })
 })

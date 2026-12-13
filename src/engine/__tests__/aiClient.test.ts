@@ -2,10 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initialGameState } from '../../hooks/gameReducer'
 import type { AiProgress, GameState } from '../../types/chess'
 
-const mocks = vi.hoisted(() => ({ computeBestMoveProgress: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  computeBestMoveProgress: vi.fn(),
+  resetTranspositionTable: vi.fn(),
+}))
 
 vi.mock('../ai', () => ({
   computeBestMoveProgress: mocks.computeBestMoveProgress,
+  resetTranspositionTable: mocks.resetTranspositionTable,
 }))
 
 /** Lažen Worker, ki omogoča ročno proženje sporočil in opazovanje uničenja. */
@@ -64,6 +68,7 @@ const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0
 beforeEach(() => {
   vi.resetModules()
   mocks.computeBestMoveProgress.mockReset()
+  mocks.resetTranspositionTable.mockReset()
   FakeWorker.instances = []
 })
 
@@ -181,6 +186,150 @@ describe('computeBestMoveProgressAsync (iskanje zunaj glavne niti)', () => {
 
     await gen.return(undefined)
     expect(worker.terminated).toBe(true)
+  })
+
+  it('abort wakes a silent request before the first response and isolates a replacement worker', async () => {
+    useFakeWorker()
+    const { computeBestMoveProgressAsync } = await import('../aiClient')
+
+    const controller = new AbortController()
+    const out1: AiProgress[] = []
+    const consumer1 = (async () => {
+      for await (const p of computeBestMoveProgressAsync(state(), 6, 5000, controller.signal)) {
+        out1.push(p)
+      }
+    })()
+
+    await tick()
+    const worker1 = FakeWorker.instances[0]
+    expect(worker1.posted).toHaveLength(1)
+    expect(worker1.terminated).toBe(false)
+
+    // Abort while worker1 is completely silent
+    controller.abort()
+    await consumer1
+
+    expect(worker1.terminated).toBe(true)
+    expect(worker1.onmessage).toBeNull()
+    expect(out1).toEqual([])
+
+    // Replacement request gets a fresh worker and receives only its own messages
+    const p2 = progress(1, { from: 'c7', to: 'c5' })
+    const out2: AiProgress[] = []
+    const consumer2 = (async () => {
+      for await (const p of computeBestMoveProgressAsync(state(), 6, 5000)) {
+        out2.push(p)
+      }
+    })()
+
+    await tick()
+    expect(FakeWorker.instances).toHaveLength(2)
+    const worker2 = FakeWorker.instances[1]
+    const { id: id2 } = worker2.posted[0]
+    // Stale message from old worker does nothing
+    worker1.onmessage?.({ data: { id: worker1.posted[0].id, type: 'progress', progress: progress(1, { from: 'e7', to: 'e5' }) } })
+    worker2.onmessage?.({ data: { id: id2, type: 'progress', progress: p2 } })
+    worker2.onmessage?.({ data: { id: id2, type: 'done' } })
+    await consumer2
+
+    expect(out2).toEqual([p2])
+    expect(worker2.terminated).toBe(false)
+  })
+
+  it('abort wakes a request between depths and drops queued messages', async () => {
+    useFakeWorker()
+    const { computeBestMoveProgressAsync } = await import('../aiClient')
+
+    const controller = new AbortController()
+    const p1 = progress(1, { from: 'e7', to: 'e5' })
+    const gen = computeBestMoveProgressAsync(state(), 6, 5000, controller.signal)
+    const firstPromise = gen.next()
+    await tick()
+    const worker = FakeWorker.instances[0]
+    const { id } = worker.posted[0]
+    worker.onmessage?.({ data: { id, type: 'progress', progress: p1 } })
+
+    const first = await firstPromise
+    expect(first).toEqual({ done: false, value: p1 })
+
+    const secondPromise = gen.next()
+    controller.abort()
+    const second = await secondPromise
+    expect(second.done).toBe(true)
+    expect(worker.terminated).toBe(true)
+  })
+
+  it('resetAIClient disposes an idle warm worker and clears the fallback table', async () => {
+    useFakeWorker()
+    const { computeBestMoveProgressAsync, resetAIClient } = await import('../aiClient')
+
+    const p1 = progress(1, { from: 'e7', to: 'e5' })
+    const out: AiProgress[] = []
+    const consumer = (async () => {
+      for await (const p of computeBestMoveProgressAsync(state(), 6, 5000)) {
+        out.push(p)
+      }
+    })()
+    await tick()
+    const worker = FakeWorker.instances[0]
+    const { id } = worker.posted[0]
+    worker.onmessage?.({ data: { id, type: 'progress', progress: p1 } })
+    worker.onmessage?.({ data: { id, type: 'done' } })
+    await consumer
+
+    expect(worker.terminated).toBe(false)
+    resetAIClient()
+    expect(worker.terminated).toBe(true)
+    expect(mocks.resetTranspositionTable).toHaveBeenCalledTimes(1)
+  })
+
+  it('postMessage failure cleans up and terminates the worker', async () => {
+    useFakeWorker()
+    const { computeBestMoveProgressAsync } = await import('../aiClient')
+
+    const originalPost = FakeWorker.prototype.postMessage
+    FakeWorker.prototype.postMessage = () => {
+      throw new Error('clone failed')
+    }
+    try {
+      const out: AiProgress[] = []
+      const consumer = (async () => {
+        for await (const p of computeBestMoveProgressAsync(state(), 6, 5000)) {
+          out.push(p)
+        }
+      })()
+      await expect(consumer).rejects.toThrow('clone failed')
+      expect(FakeWorker.instances[0].terminated).toBe(true)
+    } finally {
+      FakeWorker.prototype.postMessage = originalPost
+    }
+  })
+
+  it('no-Worker fallback stops when AbortSignal aborts and skips when already aborted', async () => {
+    const p1 = progress(1, { from: 'e7', to: 'e5' })
+    const p2 = progress(2, { from: 'e7', to: 'e5' })
+    mocks.computeBestMoveProgress.mockImplementation(async function* () {
+      yield p1
+      yield p2
+    })
+    const { computeBestMoveProgressAsync } = await import('../aiClient')
+
+    const preAborted = new AbortController()
+    preAborted.abort()
+    const skipped: AiProgress[] = []
+    for await (const p of computeBestMoveProgressAsync(state(), 6, 5000, preAborted.signal)) {
+      skipped.push(p)
+    }
+    expect(skipped).toEqual([])
+    expect(mocks.computeBestMoveProgress).not.toHaveBeenCalled()
+
+    const midAbort = new AbortController()
+    const partial: AiProgress[] = []
+    for await (const p of computeBestMoveProgressAsync(state(), 6, 5000, midAbort.signal)) {
+      partial.push(p)
+      midAbort.abort()
+    }
+    expect(partial).toEqual([p1])
   })
 })
 

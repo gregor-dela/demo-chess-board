@@ -350,9 +350,11 @@ function chebyshev(a: [number, number], b: [number, number]): number {
   return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]))
 }
 
+type MajorPiece = { r: number; c: number; type: 'queen' | 'rook' }
+
 function isMajorAttackingSquare(
-  board: Board,
-  major: { r: number; c: number; type: 'queen' | 'rook' },
+  strongK: [number, number],
+  major: MajorPiece,
   nr: number,
   nc: number
 ): boolean {
@@ -367,11 +369,29 @@ function isMajorAttackingSquare(
   let rr = major.r + rstep
   let cc = major.c + cstep
   while (inBounds(rr, cc) && (rr !== nr || cc !== nc)) {
-    if (board[rr][cc]) return false
+    // The lone king has left its square. Only the attacking king can block the ray.
+    if (rr === strongK[0] && cc === strongK[1]) return false
     rr += rstep
     cc += cstep
   }
   return inBounds(rr, cc)
+}
+
+export function countLoneKingEscapes(
+  weakK: [number, number],
+  strongK: [number, number],
+  major: MajorPiece
+): number {
+  const [wr, wc] = weakK
+  let weakLegal = 0
+  for (let nr = wr - 1; nr <= wr + 1; nr++) {
+    for (let nc = wc - 1; nc <= wc + 1; nc++) {
+      if ((nr === wr && nc === wc) || !inBounds(nr, nc)) continue
+      if (chebyshev([nr, nc], strongK) <= 1) continue
+      if (!isMajorAttackingSquare(strongK, major, nr, nc)) weakLegal++
+    }
+  }
+  return weakLegal
 }
 
 function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveClock: number): number {
@@ -379,7 +399,7 @@ function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveCloc
   if (result.kind === 'none') return 0
   let wk: [number, number] | null = null
   let bk: [number, number] | null = null
-  let major: { r: number, c: number, type: 'queen' | 'rook', color: PieceColor } | null = null
+  let major: MajorPiece | null = null
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const p = board[r][c]
     if (!p) continue
@@ -387,7 +407,7 @@ function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveCloc
       if (p.color === 'white') wk = [r, c]
       else bk = [r, c]
     } else if ((p.type === 'queen' || p.type === 'rook') && (result.kind === 'KQvsK' || result.kind === 'KRvsK')) {
-      major = { r, c, type: p.type as 'queen' | 'rook', color: p.color }
+      major = { r, c, type: p.type }
     }
   }
   if (!wk || !bk) return 0
@@ -402,33 +422,12 @@ function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveCloc
     s += (14 - manhattan(strongK, weakK)) * 12
     if (major) {
       const [wr, wc] = weakK
-      const drs = [-1, -1, -1, 0, 0, 1, 1, 1]
-      const dcs = [-1, 0, 1, -1, 1, -1, 0, 1]
-      let weakLegal = 0
-      for (let i = 0; i < 8; i++) {
-        const nr = wr + drs[i]
-        const nc = wc + dcs[i]
-        if (!inBounds(nr, nc)) continue
-        // Defending (strong) king controls its own square and all adjacent squares
-        if (chebyshev([nr, nc], strongK) <= 1) continue
-        // Candidate occupied by the major piece: capturable since not defended by strongK
-        if (nr === major.r && nc === major.c) {
-          weakLegal++
-          continue
-        }
-        if (!isMajorAttackingSquare(board, major, nr, nc)) weakLegal++
-      }
+      const weakLegal = countLoneKingEscapes(weakK, strongK, major)
       s += (8 - weakLegal) * 150
-      let minR = Math.min(wr, strongK[0])
-      let maxR = Math.max(wr, strongK[0])
-      let minC = Math.min(wc, strongK[1])
-      let maxC = Math.max(wc, strongK[1])
-      if (major) {
-        minR = Math.min(minR, major.r)
-        maxR = Math.max(maxR, major.r)
-        minC = Math.min(minC, major.c)
-        maxC = Math.max(maxC, major.c)
-      }
+      const minR = Math.min(wr, strongK[0], major.r)
+      const maxR = Math.max(wr, strongK[0], major.r)
+      const minC = Math.min(wc, strongK[1], major.c)
+      const maxC = Math.max(wc, strongK[1], major.c)
       const boxArea = (maxR - minR + 1) * (maxC - minC + 1)
       s += (64 - boxArea) * 40
     }

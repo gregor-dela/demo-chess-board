@@ -1,5 +1,6 @@
 import { describe, test, expect, beforeEach } from 'vitest'
 import { search, resetSearchGlobals } from '../search'
+import { createSearchStats, SearchInterruptedError } from '../searchLimits'
 import { BOARD_SIZE } from '../../utils/board'
 import { initialGameState } from '../../hooks/useChessGame'
 import { isStalemate, isInsufficientMaterial } from '../../utils/moveValidation'
@@ -147,6 +148,85 @@ describe('[CS-015] Performance: search optimizacija - Issue #8', () => {
       const res = search(board, 'white', rights, null, 4, -Infinity, Infinity, new Map())
       expect(res.move).toEqual({ from: 'h5', to: 'f7' })
       expect(res.score).toBeGreaterThan(99000) // MATE - ply
+    })
+  })
+
+  describe('Task 16: SearchStats determinism and zero-overhead opt-in', () => {
+    test('counts match repeated fixed-depth runs', () => {
+      const runWithStats = () => {
+        resetSearchGlobals()
+        const stats = createSearchStats()
+        const res = search(
+          initialBoard,
+          turn,
+          initialRights,
+          state.enPassantTarget,
+          3,
+          -Infinity,
+          Infinity,
+          new Map(),
+          0,
+          0,
+          { history: {}, path: new Map() },
+          { deadline: Number.POSITIVE_INFINITY, now: () => 0, stats }
+        )
+        return { res, stats }
+      }
+
+      const first = runWithStats()
+      const second = runWithStats()
+
+      expect(first.stats.nodes).toBeGreaterThan(0)
+      expect(first.stats.qNodes).toBeGreaterThan(0)
+      expect(first.stats.evaluations).toBeGreaterThan(0)
+      expect(first.stats.orderingApplications).toBeGreaterThan(0)
+      expect(first.stats.searchedApplications).toBeGreaterThan(0)
+      expect(second.res).toEqual(first.res)
+      expect(second.stats).toEqual(first.stats)
+
+      // Unchanged result when counters are disabled
+      resetSearchGlobals()
+      const plain = search(
+        initialBoard,
+        turn,
+        initialRights,
+        state.enPassantTarget,
+        3,
+        -Infinity,
+        Infinity,
+        new Map(),
+        0,
+        0,
+        { history: {}, path: new Map() }
+      )
+      expect(plain).toEqual(first.res)
+    })
+
+    test('maxNodes stops search deterministically with node_limit reason', () => {
+      resetSearchGlobals()
+      const stats = createSearchStats()
+      let caught: unknown
+      try {
+        search(
+          initialBoard,
+          turn,
+          initialRights,
+          state.enPassantTarget,
+          4,
+          -Infinity,
+          Infinity,
+          new Map(),
+          0,
+          0,
+          { history: {}, path: new Map() },
+          { deadline: Number.POSITIVE_INFINITY, now: () => 0, stats, maxNodes: 50 }
+        )
+      } catch (err) {
+        caught = err
+      }
+      expect(caught).toBeInstanceOf(SearchInterruptedError)
+      expect((caught as SearchInterruptedError).reason).toBe('node_limit')
+      expect(stats.nodes + stats.qNodes).toBe(50)
     })
   })
 })

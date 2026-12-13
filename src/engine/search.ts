@@ -224,6 +224,7 @@ export function search(board: Board, turn: PieceColor, rights: CastlingRights, e
 
 function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext, limits?: SearchLimits, moveIndex?: number): { score: number, move?: EngineMove } {
   checkLimits(limits)
+  if (limits?.stats) limits.stats.nodes++
   alpha = Math.max(alpha, -INF)
   beta = Math.min(beta, INF)
   const origAlpha = alpha
@@ -300,12 +301,16 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     const target = board[tr][tc]
     let base = 0
     if (target) {
-      if (!oppAttackerMap) oppAttackerMap = buildAttackerMap(board, oppColor, rights, enPassant)
+      if (!oppAttackerMap) {
+        if (limits?.stats) limits.stats.defenderMaps++
+        oppAttackerMap = buildAttackerMap(board, oppColor, rights, enPassant)
+      }
       base = 1000 + seeGain(board, m.from, m.to, turn, rights, enPassant, oppAttackerMap)
     }
     const hist = history.get(historyKey(m, turn)) || 0
     const kill = (killers[depth] || []).some(k => k.from === m.from && k.to === m.to && k.promotion === m.promotion) ? 500 : 0
     const promoBonus = m.promotion ? pieceValues[m.promotion] - pieceValues.pawn : 0
+    if (limits?.stats) limits.stats.orderingApplications++
     const appliedBoard = applyEngineMove(board, m.from, m.to, rights, enPassant, {
       applyPromotion: true,
       promotionPiece: m.promotion ?? 'queen',
@@ -325,6 +330,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
   for (let i = 0; i < ordered.length; i++) {
     checkLimits(limits)
     const { m, givesCheck } = ordered[i]
+    if (limits?.stats) limits.stats.searchedApplications++
     const applied = applyEngineMove(board, m.from, m.to, rights, enPassant, {
       applyPromotion: true,
       promotionPiece: m.promotion ?? 'queen',
@@ -438,6 +444,7 @@ function quiescenceNode(
   limits?: SearchLimits
 ): { score: number } {
   checkLimits(limits)
+  if (limits?.stats) limits.stats.qNodes++
   alpha = Math.max(alpha, -INF)
   beta = Math.min(beta, INF)
   if (isInsufficientMaterial(board)) return { score: 0 }
@@ -450,6 +457,7 @@ function quiescenceNode(
     }
     for (const m of evasions) {
       checkLimits(limits)
+      if (limits?.stats) limits.stats.searchedApplications++
       const applied = applyEngineMove(board, m.from, m.to, rights, enPassant, {
         applyPromotion: true,
         promotionPiece: m.promotion ?? 'queen',
@@ -479,12 +487,14 @@ function quiescenceNode(
     return { score: 0 }
   }
 
+  if (limits?.stats) limits.stats.evaluations++
   const standPat = evaluate(board, turn, halfMoveClock)
   if (standPat >= beta) return { score: beta }
   if (alpha < standPat) alpha = standPat
   const caps = genCaptureMoves(board, turn, rights, enPassant)
   for (const m of caps) {
     checkLimits(limits)
+    if (limits?.stats) limits.stats.searchedApplications++
     const applied = applyEngineMove(board, m.from, m.to, rights, enPassant, {
       applyPromotion: true,
       promotionPiece: m.promotion ?? 'queen',

@@ -10,19 +10,47 @@ export interface SearchTraceEvent {
   moveIndex?: number
 }
 
+export interface SearchStats {
+  nodes: number
+  qNodes: number
+  evaluations: number
+  orderingApplications: number
+  searchedApplications: number
+  defenderMaps: number
+}
+
+export function createSearchStats(): SearchStats {
+  return {
+    nodes: 0,
+    qNodes: 0,
+    evaluations: 0,
+    orderingApplications: 0,
+    searchedApplications: 0,
+    defenderMaps: 0,
+  }
+}
+
 export interface SearchLimits {
   deadline: number
   now: () => number
   signal?: AbortSignal
   onNode?: (event: SearchTraceEvent) => void
   disableLmr?: boolean
+  stats?: SearchStats
+  maxNodes?: number
 }
 
 export class SearchInterruptedError extends Error {
-  readonly reason: 'timeout' | 'abort'
+  readonly reason: 'timeout' | 'abort' | 'node_limit'
 
-  constructor(reason: 'timeout' | 'abort') {
-    super(reason === 'abort' ? 'Search aborted' : 'Search time limit reached')
+  constructor(reason: 'timeout' | 'abort' | 'node_limit') {
+    super(
+      reason === 'abort'
+        ? 'Search aborted'
+        : reason === 'node_limit'
+          ? 'Search node limit reached'
+          : 'Search time limit reached'
+    )
     this.name = 'SearchInterruptedError'
     this.reason = reason
   }
@@ -42,6 +70,13 @@ export function checkLimits(limits?: SearchLimits): void {
   if (!limits) return
   if (limits.signal?.aborted) {
     throw new SearchInterruptedError('abort')
+  }
+  if (
+    limits.maxNodes !== undefined &&
+    limits.stats &&
+    limits.stats.nodes + limits.stats.qNodes >= limits.maxNodes
+  ) {
+    throw new SearchInterruptedError('node_limit')
   }
   if (limits.now() >= limits.deadline) {
     throw new SearchInterruptedError('timeout')

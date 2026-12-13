@@ -12,6 +12,7 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "test:quick": "vitest run src/utils/__tests__ src/hooks/__tests__/useChessGame*.test.ts",
+    "bench:chess": "vitest run --mode benchmark --environment node --minWorkers=1 --maxWorkers=1 --testTimeout=180000 search.benchmark.test.ts",
     "prepare": "husky install",
     "changelog:update": "node scripts/changelog.mjs update",
     "changelog:check": "node scripts/changelog.mjs check"

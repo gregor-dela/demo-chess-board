@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { gameReducer } from '../gameReducer'
+import { gameReducer, initialGameState } from '../gameReducer'
 import type { GameState, Move, Square } from '../../types/chess'
-import { baseGameState, createEmptyBoard, setPiece, getPiece } from '../../test/chessTestUtils'
+import { baseGameState, createEmptyBoard, setPiece, getPiece, position } from '../../test/chessTestUtils'
 
 const premoveState = (overrides: Partial<GameState> = {}): GameState => {
   const board = createEmptyBoard()
@@ -70,8 +70,11 @@ describe('gameReducer - premove', () => {
 
   it('AI lahko med premove načinom normalno odigra svojo potezo', () => {
     const withPremove = setPremove(premoveState())
-    const selected = gameReducer(withPremove, { type: 'SELECT_SQUARE', square: 'e7' })
-    const next = gameReducer(selected, { type: 'MAKE_MOVE', from: 'e7', to: 'e5' })
+    const next = gameReducer(withPremove, {
+      type: 'AI_MOVE',
+      revision: withPremove.aiRevision,
+      move: { from: 'e7', to: 'e5' },
+    })
     // AI-jeva poteza se izvede ...
     expect(getPiece(next.board, 'e5')?.type).toBe('pawn')
     expect(getPiece(next.board, 'e7')).toBeNull()
@@ -107,5 +110,94 @@ describe('gameReducer - premove', () => {
     const selected = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e2' })
     const next = gameReducer(selected, { type: 'MAKE_MOVE', from: 'e2', to: 'e4' })
     expect(next.premove).toBeNull()
+  })
+
+  it('partial selection cannot capture the AI dispatch and stale revisions are ignored after reset', () => {
+    const play = (s: GameState, from: Square, to: Square) => {
+      const sel = gameReducer(s, { type: 'SELECT_SQUARE', square: from })
+      return gameReducer(sel, { type: 'MAKE_MOVE', from, to })
+    }
+    let state: GameState = { ...initialGameState, mode: 'pvp' }
+    state = play(state, 'e2', 'e4')
+    state = play(state, 'd7', 'd5')
+    state = play(state, 'g1', 'f3')
+    // Switch to Black AI mode; Black to move
+    state = gameReducer(state, { type: 'TOGGLE_MODE' })
+    const revAtBlackTurn = state.aiRevision
+
+    // Human partially selects e4 while Black is thinking
+    const withSelection = gameReducer(state, { type: 'SELECT_SQUARE', square: 'e4' })
+    expect(withSelection.selectedSquare).toBe('e4')
+
+    // Deliver AI move d5-d4 atomically
+    const next = gameReducer(withSelection, {
+      type: 'AI_MOVE',
+      revision: revAtBlackTurn,
+      move: { from: 'd5', to: 'd4' },
+    })
+
+    expect(next.moveHistory[next.moveHistory.length - 1]?.notation).toBe('d4')
+    expect(next.premove).toBeNull()
+    expect(next.currentPlayer).toBe('white')
+
+    // Reset, re-enter AI mode as White AI, and deliver the old revision again
+    let resetState = gameReducer(next, { type: 'RESET_GAME' })
+    resetState = gameReducer(resetState, { type: 'TOGGLE_MODE' })
+    resetState = gameReducer(resetState, { type: 'SET_AI_SETTINGS', settings: { aiPlays: 'white' } })
+    const staleIgnored = gameReducer(resetState, {
+      type: 'AI_MOVE',
+      revision: revAtBlackTurn,
+      move: { from: 'e2', to: 'e4' },
+    })
+    expect(staleIgnored).toBe(resetState)
+    expect(staleIgnored.moveHistory).toHaveLength(0)
+  })
+
+  it('AI promotion commits directly to queen without opening promotion dialog', () => {
+    const pos = position(
+      {
+        c6: { type: 'king', color: 'white', hasMoved: true },
+        b6: { type: 'queen', color: 'white', hasMoved: true },
+        a8: { type: 'king', color: 'black', hasMoved: true },
+        h2: { type: 'pawn', color: 'black', hasMoved: true },
+      },
+      'black'
+    )
+    const state: GameState = {
+      ...pos,
+      mode: 'pvai',
+      aiSettings: { aiPlays: 'black', depth: 2, moveTimeMs: 1200, style: 'balanced' },
+    }
+
+    const next = gameReducer(state, {
+      type: 'AI_MOVE',
+      revision: state.aiRevision,
+      move: { from: 'h2', to: 'h1' },
+    })
+
+    expect(getPiece(next.board, 'h1')?.type).toBe('queen')
+    expect(getPiece(next.board, 'h1')?.color).toBe('black')
+    expect(next.pendingPromotion).toBeNull()
+    expect(next.moveHistory).toHaveLength(1)
+  })
+
+  it('rejects an illegal current AI_MOVE with error state and ignores stale responses', () => {
+    const state = premoveState({ aiThinking: true })
+    const illegal = gameReducer(state, {
+      type: 'AI_MOVE',
+      revision: state.aiRevision,
+      move: { from: 'e7', to: 'e1' },
+    })
+    expect(illegal.aiError).toBe('AI could not finish this turn.')
+    expect(illegal.aiThinking).toBe(false)
+    expect(illegal.aiProgress).toBeNull()
+    expect(illegal.moveHistory).toHaveLength(0)
+
+    const stale = gameReducer(state, {
+      type: 'AI_MOVE',
+      revision: state.aiRevision + 99,
+      move: { from: 'e7', to: 'e5' },
+    })
+    expect(stale).toBe(state)
   })
 })

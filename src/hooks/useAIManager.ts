@@ -1,6 +1,7 @@
 import { Dispatch, useCallback, useEffect, useRef } from 'react'
-import { GameAction, GameState, Square } from '../types/chess'
+import { EngineMove, GameAction, GameState } from '../types/chess'
 import { computeBestMoveProgressAsync } from '../engine/aiClient'
+import { AI_FAILURE_MESSAGE } from './gameReducer'
 
 /**
  * Odda kontrolo dogodkovni zanki na naslednje makroopravilo. Iskanje AI pri večjih
@@ -18,7 +19,7 @@ const yieldToEventLoop = (): Promise<void> =>
  * - `aiVersionRef` (prek `bumpAiVersion`) prepreči izvajanje zastarelih potez
  *   po Undo/Redo/Reset/spremembi nastavitev
  */
-export const AI_FAILURE_MESSAGE = 'AI could not finish this turn.'
+export { AI_FAILURE_MESSAGE }
 
 export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction>) => {
   const aiVersionRef = useRef(0)
@@ -52,7 +53,7 @@ export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction
       // poteza človeka, indikator "AI is thinking" in morebitni predhodni premove.
       await yieldToEventLoop()
       if (isObsolete()) return
-      let best: { from: Square; to: Square } | null = null
+      let best: EngineMove | null = null
       const progressStream = computeBestMoveProgressAsync(
         snapshot,
         snapshot.aiSettings?.depth ?? 3,
@@ -70,8 +71,7 @@ export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction
         // preden AI odigra, da ga `applyMoveCore` lahko takoj izvede.
         await yieldToEventLoop()
         if (isObsolete()) return
-        dispatch({ type: 'SELECT_SQUARE', square: best.from })
-        dispatch({ type: 'MAKE_MOVE', from: best.from, to: best.to })
+        dispatch({ type: 'AI_MOVE', revision: revisionAtRequest, move: best })
       } else {
         failed = true
         dispatch({ type: 'AI_FAILED', revision: revisionAtRequest, message: AI_FAILURE_MESSAGE })

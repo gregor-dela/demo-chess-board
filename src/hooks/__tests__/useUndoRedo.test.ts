@@ -21,7 +21,7 @@ const usePvAiHarness = () => {
   const { gameState, dispatch } = useGameState(init)
   const { undoMove, redoMove, canUndo, canRedo } = useUndoRedo(gameState, dispatch, () => {})
   const { handleSquareClick, handlePieceDrop } = usePieceHandlers(dispatch)
-  return { gameState, undoMove, redoMove, canUndo, canRedo, handleSquareClick, handlePieceDrop }
+  return { gameState, dispatch, undoMove, redoMove, canUndo, canRedo, handleSquareClick, handlePieceDrop }
 }
 
 type Harness = ReturnType<typeof useHarness>
@@ -87,7 +87,13 @@ describe('useUndoRedo', () => {
     const { result } = renderHook(() => usePvAiHarness())
 
     playMove(result, 'e2', 'e4') // človek (beli)
-    playMove(result, 'e7', 'e5') // AI (črni)
+    act(() => {
+      result.current.dispatch({
+        type: 'AI_MOVE',
+        revision: result.current.gameState.aiRevision,
+        move: { from: 'e7', to: 'e5' },
+      })
+    }) // AI (črni)
     expect(result.current.gameState.moveHistory).toHaveLength(2)
     expect(result.current.gameState.currentPlayer).toBe('white')
 

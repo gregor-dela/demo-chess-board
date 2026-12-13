@@ -3,7 +3,9 @@ import { createInitialBoard, createInitialCastlingRights, generatePositionKey } 
 import { getPieceAtSquare } from '../utils/board'
 import { getValidMoves, getPremoveMoves } from '../utils/moveValidation'
 import { DEFAULT_BOARD_THEME } from '../utils/boardThemes'
-import { applyMoveToState, undoMoveInState, redoMoveInState, createMoveFromState } from './moveStateHelpers'
+import { applyMoveToState, undoMoveInState, redoMoveInState, createMoveFromState, isLegalMoveForTurn, isPromotionRank } from './moveStateHelpers'
+
+export const AI_FAILURE_MESSAGE = 'AI could not finish this turn.'
 
 /** Zaseje začetno pozicijo v `positionCounts`, da trikratno ponavljanje šteje tudi prvo pozicijo. */
 export const seedPositionCounts = (state: GameState): GameState => {
@@ -171,6 +173,33 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       }
 
       const move = createMoveFromState(state, from, to)
+      if (!move) return state
+      return advanceAiRevision(state, applyMoveToState(state, move))
+    }
+
+    case 'AI_MOVE': {
+      if (action.revision !== state.aiRevision) return state
+      if (state.mode !== 'pvai') return state
+      if (state.gameStatus !== 'active' && state.gameStatus !== 'check') return state
+      if (state.currentPlayer !== (state.aiSettings?.aiPlays ?? 'black')) return state
+      if (state.pendingPromotion) return state
+
+      if (!isLegalMoveForTurn(state, action.move)) {
+        return {
+          ...state,
+          aiThinking: false,
+          aiProgress: null,
+          aiError: AI_FAILURE_MESSAGE,
+        }
+      }
+
+      const piece = getPieceAtSquare(state.board, action.move.from)
+      if (!piece) return state
+      const promotion =
+        piece.type === 'pawn' && isPromotionRank(action.move.to, piece.color)
+          ? (action.move.promotion ?? 'queen')
+          : undefined
+      const move = createMoveFromState(state, action.move.from, action.move.to, promotion)
       if (!move) return state
       return advanceAiRevision(state, applyMoveToState(state, move))
     }

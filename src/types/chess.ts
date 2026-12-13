@@ -1,9 +1,15 @@
 // Core game types
 export type PieceType = 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king';
+export type PromotionPiece = Exclude<PieceType, 'king' | 'pawn'>;
 export type PieceColor = 'white' | 'black';
 export type File = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h';
 export type Rank = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8';
 export type Square = `${File}${Rank}`; // e.g., 'e4', 'a1'
+export interface EngineMove {
+  from: Square;
+  to: Square;
+  promotion?: PromotionPiece;
+}
 export type GameStatus = 'active' | 'check' | 'checkmate' | 'stalemate' | 'draw';
 export type BoardOrientation = 'whiteBottom' | 'blackBottom';
 export type GameMode = 'pvp' | 'pvai';
@@ -84,11 +90,11 @@ export interface AiProgress {
   // Ocena pozicije v centipawnih z vidika BELIH (pozitivno = bolje za belega).
   scoreCp: number;
   // Principal variation kot zaporedje koordinatnih potez (npr. e2e4, e7e5 …).
-  pv: Array<{ from: Square; to: Square }>;
+  pv: EngineMove[];
   elapsedMs: number;
   timeBudgetMs: number;
   // Najboljša poteza, znana po tej globini.
-  bestMove: { from: Square; to: Square } | null;
+  bestMove: EngineMove | null;
 }
 
 export interface GameState {
@@ -182,8 +188,9 @@ export type GameAction =
   | { type: 'SELECT_SQUARE'; square: Square }
   | { type: 'DESELECT_SQUARE' }
   | { type: 'MAKE_MOVE'; from: Square; to: Square }
+  | { type: 'AI_MOVE'; revision: number; move: EngineMove }
   | { type: 'REQUEST_PROMOTION'; from: Square; to: Square; color: PieceColor }
-  | { type: 'COMPLETE_PROMOTION'; piece: Exclude<PieceType, 'king' | 'pawn'> }
+  | { type: 'COMPLETE_PROMOTION'; piece: PromotionPiece }
   | { type: 'CANCEL_PROMOTION' }
   | { type: 'CLEAR_PREMOVE' }
   | { type: 'RESET_GAME' }

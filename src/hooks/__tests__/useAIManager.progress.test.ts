@@ -61,9 +61,10 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
       .filter((a): a is Extract<GameAction, { type: 'SET_AI_THINKING' }> => a.type === 'SET_AI_THINKING')
     expect(thinking.map((a) => a.value)).toEqual([true, false])
 
-    const moves = actions(dispatch).filter((a) => a.type === 'MAKE_MOVE')
+    const moves = actions(dispatch).filter((a) => a.type === 'AI_MOVE')
     expect(moves).toHaveLength(1)
-    expect(moves[0]).toMatchObject({ from: 'e7', to: 'e5' })
+    expect(moves[0]).toMatchObject({ type: 'AI_MOVE', move: { from: 'e7', to: 'e5' } })
+    expect(actions(dispatch).filter((a) => a.type === 'SELECT_SQUARE')).toHaveLength(0)
   })
 
   it('zadnji dispatch je SET_AI_THINKING(false), ki počisti napredek', async () => {
@@ -95,7 +96,7 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
       await new Promise((resolve) => setTimeout(resolve, 40))
     })
 
-    expect(actions(dispatch).filter((a) => a.type === 'MAKE_MOVE')).toHaveLength(0)
+    expect(actions(dispatch).filter((a) => a.type === 'AI_MOVE')).toHaveLength(0)
   })
 
   it('ob preklicu med iskanjem (npr. Undo) pošlje SET_AI_THINKING(false), da indikator ne obvisi', async () => {
@@ -121,7 +122,7 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
 
     const thinking = actions(dispatch).filter((a) => a.type === 'SET_AI_THINKING')
     expect(thinking[thinking.length - 1]).toMatchObject({ value: false })
-    expect(actions(dispatch).filter((a) => a.type === 'MAKE_MOVE')).toHaveLength(0)
+    expect(actions(dispatch).filter((a) => a.type === 'AI_MOVE')).toHaveLength(0)
   })
 
   it('v pvp načinu ne zažene iskanja', async () => {
@@ -141,7 +142,7 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
     })
 
     const dispatch = vi.fn((action: GameAction) => {
-      if (action.type === 'MAKE_MOVE') order.push('make-move')
+      if (action.type === 'AI_MOVE') order.push('make-move')
     })
     renderHook(() => useAIManager(pvAiBlackToMove(), dispatch))
     // Makroopravilo, ki ponazarja klik premove med razmišljanjem AI.
@@ -164,7 +165,7 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
     await flush()
 
     expect(mocks.computeBestMoveProgress).not.toHaveBeenCalled()
-    expect(actions(dispatch).filter((a) => a.type === 'MAKE_MOVE')).toHaveLength(0)
+    expect(actions(dispatch).filter((a) => a.type === 'AI_MOVE')).toHaveLength(0)
   })
 
   it('preklic v oknu po iskanju (pred odigrano potezo) prepreči izvedbo', async () => {
@@ -178,6 +179,6 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
     setTimeout(() => result.current.bumpAiVersion(), 0)
     await flush()
 
-    expect(actions(dispatch).filter((a) => a.type === 'MAKE_MOVE')).toHaveLength(0)
+    expect(actions(dispatch).filter((a) => a.type === 'AI_MOVE')).toHaveLength(0)
   })
 })

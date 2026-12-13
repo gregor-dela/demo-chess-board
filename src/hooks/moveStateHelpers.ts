@@ -1,4 +1,4 @@
-import { GameState, GameStatus, Move, PieceColor, PieceType, Square } from '../types/chess'
+import { EngineMove, GameState, GameStatus, Move, PieceColor, PieceType, Square } from '../types/chess'
 import {
   buildMoveRecord,
   computeEnPassantTarget,
@@ -60,8 +60,29 @@ const isTerminalStatus = (status: GameStatus): boolean =>
   status === 'checkmate' || status === 'stalemate' || status === 'draw'
 
 /** Ali je cilj promocijsko polje za dano barvo. */
-const isPromotionRank = (square: Square, color: PieceColor): boolean =>
+export const isPromotionRank = (square: Square, color: PieceColor): boolean =>
   (color === 'white' && square[1] === '8') || (color === 'black' && square[1] === '1')
+
+/**
+ * Preveri, ali je poteza zakonita za trenutno stran na potezi glede na živo ploščo,
+ * pravice rokade, en passant in pravila promocijske vrste.
+ */
+export const isLegalMoveForTurn = (state: GameState, move: EngineMove): boolean => {
+  if (state.gameStatus !== 'active' && state.gameStatus !== 'check') return false
+  const piece = getPieceAtSquare(state.board, move.from)
+  if (!piece || piece.color !== state.currentPlayer) return false
+  const legalTargets = getValidMoves(
+    state.board,
+    move.from,
+    state.currentPlayer,
+    state.castlingRights,
+    state.enPassantTarget
+  )
+  if (!legalTargets.includes(move.to)) return false
+  const onPromoRank = piece.type === 'pawn' && isPromotionRank(move.to, piece.color)
+  if (move.promotion && !onPromoRank) return false
+  return true
+}
 
 /**
  * Skupna jedrna logika premika: premakne figuro, izvede castling/en passant/promocijo,

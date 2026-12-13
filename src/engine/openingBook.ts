@@ -1,5 +1,5 @@
 import { EngineMove, GameState, Square } from '../types/chess'
-import { applyEngineMove } from '../utils/chessUtils'
+import { applyEngineMove, createInitialBoard, createInitialCastlingRights, generatePositionKey } from '../utils/chessUtils'
 import { getPieceAtSquare } from '../utils/board'
 import { getValidMoves } from '../utils/moveValidation'
 import { search } from './search'
@@ -161,6 +161,24 @@ async function ensureJsonLoaded(limits?: SearchLimits): Promise<void> {
   }
 }
 
+// A custom game can share the same first moves as a standard opening.
+// Replay only a matched book prefix, never an arbitrary long game.
+function matchesBookPosition(state: GameState, played: LineMove[], limits?: SearchLimits): boolean {
+  let board = createInitialBoard()
+  let rights = createInitialCastlingRights()
+  let enPassant: Square | null = null
+  for (const move of played) {
+    checkLimits(limits)
+    const result = applyEngineMove(board, move.from, move.to, rights, enPassant, { applyPromotion: true })
+    if (!result) return false
+    board = result.board
+    rights = result.nextRights
+    enPassant = result.nextEnPassant
+  }
+  return generatePositionKey(board, state.currentPlayer, rights, enPassant) ===
+    generatePositionKey(state.board, state.currentPlayer, state.castlingRights, state.enPassantTarget)
+}
+
 export async function getBookMove(state: GameState, limits?: SearchLimits): Promise<EngineMove | null> {
   checkLimits(limits)
   await ensureJsonLoaded(limits)
@@ -189,7 +207,7 @@ export async function getBookMove(state: GameState, limits?: SearchLimits): Prom
       candidates.push({ next, weight })
     }
   }
-  if (candidates.length === 0) return null
+  if (candidates.length === 0 || !matchesBookPosition(state, played, limits)) return null
   candidates.sort((a, b) => b.weight - a.weight)
   for (const c of candidates) {
     checkLimits(limits)

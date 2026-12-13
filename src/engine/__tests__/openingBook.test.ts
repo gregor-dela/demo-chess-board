@@ -35,6 +35,23 @@ describe('openingBook', () => {
     expect(m).toEqual({ from: 'e7', to: 'e5' })
   })
 
+  test('a legal book move is ignored when the position differs from the opening', async () => {
+    const state = playFromStart([])
+    const board = createEmptyBoard()
+    setPiece(board, 'a1', { type: 'king', color: 'white', hasMoved: true })
+    setPiece(board, 'a8', { type: 'king', color: 'black', hasMoved: true })
+    setPiece(board, 'e2', { type: 'pawn', color: 'white', hasMoved: false })
+    setPiece(board, 'e7', { type: 'pawn', color: 'black', hasMoved: false })
+    const custom = { ...state, board }
+    await expect(getBookMove(custom)).resolves.toBeNull()
+
+    const timestamp = new Date(0)
+    const selected = gameReducer({ ...custom, mode: 'pvp' }, { type: 'SELECT_SQUARE', square: 'e2', timestamp })
+    const afterE4 = gameReducer(selected, { type: 'MAKE_MOVE', from: 'e2', to: 'e4', timestamp })
+    expect(afterE4.moveHistory).toHaveLength(1)
+    await expect(getBookMove({ ...afterE4, mode: 'pvai', aiSettings: { aiPlays: 'black' } })).resolves.toBeNull()
+  })
+
   test('book suggests Nc6 after Nf3 in e4 e5', async () => {
     const s = playFromStart([['e2', 'e4'], ['e7', 'e5'], ['g1', 'f3']], 'balanced')
     const m = await getBookMove(s)

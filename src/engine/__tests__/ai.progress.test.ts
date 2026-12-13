@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computeBestMove, computeBestMoveProgress, resetTranspositionTable } from '../ai'
-import { initialGameState } from '../../hooks/useChessGame'
-import { createInitialBoard } from '../../utils/chessUtils'
+import { gameReducer, initialGameState } from '../../hooks/gameReducer'
 import { getPieceAtSquare, BOARD_SIZE } from '../../utils/board'
 import type { AiProgress, Board, CastlingRights, ChessPiece, GameState, Square } from '../../types/chess'
 
@@ -101,21 +100,12 @@ describe('computeBestMoveProgress (issue #14)', () => {
   })
 
   it('poteza iz otvoritvene knjižnice vrne en zapis z source="book"', async () => {
-    const board = createInitialBoard()
+    const timestamp = new Date(0)
+    const selected = gameReducer(initialGameState, { type: 'SELECT_SQUARE', square: 'e2', timestamp })
+    const afterE4 = gameReducer(selected, { type: 'MAKE_MOVE', from: 'e2', to: 'e4', timestamp })
     const state = baseState({
-      board,
-      currentPlayer: 'black',
-      moveHistory: [
-        {
-          from: 'e2',
-          to: 'e4',
-          piece: { type: 'pawn', color: 'white', hasMoved: true },
-          notation: 'e4',
-          timestamp: new Date(),
-          prevHasMoved: false,
-          prevCastlingRights: NO_RIGHTS,
-        },
-      ],
+      ...afterE4,
+      mode: 'pvai',
       aiSettings: { aiPlays: 'black', depth: 3, moveTimeMs: 500, autoAnalyze: false, style: 'balanced' },
     })
 

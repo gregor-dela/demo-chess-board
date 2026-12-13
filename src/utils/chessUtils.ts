@@ -1,6 +1,6 @@
 import { PieceType, PieceColor, Square, ChessPiece, Board, CastlingRights, Move } from '../types/chess'
 import { BOARD_SIZE, getCoordinatesFromSquare, getSquareFromCoordinates, cloneBoard } from './board'
-import { isEnPassantMove } from './moveValidation'
+import { effectiveEnPassant, isEnPassantMove } from './moveValidation'
 
 // Get piece Unicode symbol
 export const getPieceSymbol = (type: PieceType, color: PieceColor): string => {
@@ -282,7 +282,7 @@ export const generatePositionKey = (
     rows.push(cols.join(''))
   }
   const castling = `${rights.white.kingSide ? 'K' : ''}${rights.white.queenSide ? 'Q' : ''}${rights.black.kingSide ? 'k' : ''}${rights.black.queenSide ? 'q' : ''}` || '-'
-  const ep = enPassant || '-'
+  const ep = effectiveEnPassant(board, player, enPassant) || '-'
   const turn = player === 'white' ? 'w' : 'b'
   return `${rows.join('/')}:${turn}:${castling}:${ep}`
 }

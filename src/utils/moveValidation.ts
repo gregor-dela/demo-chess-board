@@ -574,3 +574,40 @@ export const isEnPassantMove = (board: Board, from: Square, to: Square, enPassan
          toRow === fromRow + direction && 
          Math.abs(toCol - fromCol) === 1
 }
+
+/**
+ * Vrne `target`, samo če ima stran na potezi (`turn`) vsaj eno zakonito en passant
+ * potezo na to ciljno polje (upošteva tudi vezane kmete in odkrit šah na lastnega kralja).
+ * Uporablja se izključno za identiteto pozicije pri ponavljanju (FIDE 9.2.3).
+ */
+export const effectiveEnPassant = (
+  board: Board,
+  turn: PieceColor,
+  target: Square | null
+): Square | null => {
+  if (!target) return null
+  const [epRow, epCol] = getCoordinatesFromSquare(target)
+  const expectedEpRow = turn === 'white' ? 2 : 5
+  if (epRow !== expectedEpRow) return null
+  if (board[epRow][epCol] !== null) return null
+
+  const pawnRow = turn === 'white' ? epRow + 1 : epRow - 1
+  const enemy: PieceColor = turn === 'white' ? 'black' : 'white'
+  const capturedPawn = board[pawnRow][epCol]
+  if (!capturedPawn || capturedPawn.type !== 'pawn' || capturedPawn.color !== enemy) {
+    return null
+  }
+
+  for (const dc of [-1, 1]) {
+    const col = epCol + dc
+    if (col < 0 || col >= BOARD_SIZE) continue
+    const candidate = board[pawnRow][col]
+    if (!candidate || candidate.type !== 'pawn' || candidate.color !== turn) continue
+    const fromSquare = getSquareFromCoordinates(pawnRow, col)
+    if (isMoveLegal(board, fromSquare, target, turn, target)) {
+      return target
+    }
+  }
+
+  return null
+}

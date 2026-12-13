@@ -2,6 +2,7 @@ import { AiProgress, EngineMove, GameState } from '../types/chess'
 import { search, resetSearchGlobals, extractPrincipalVariation, type RepetitionContext } from './search'
 import { TTEntry } from './zobrist'
 import { getBookMove } from './openingBook'
+import { generatePositionKey } from '../utils/chessUtils'
 // analysis helpers removed
 
 const GLOBAL_TT: Map<bigint, TTEntry> = new Map()
@@ -75,7 +76,12 @@ export async function* computeBestMoveProgress(
   const style = state.aiSettings?.style ?? 'balanced'
   const budget = computeTimeBudget(state, moveTimeMs)
   const tt = GLOBAL_TT
-  const repCtx: RepetitionContext = { history: state.positionCounts ?? {}, path: new Map() }
+  const rootKey = generatePositionKey(state.board, state.currentPlayer, state.castlingRights, state.enPassantTarget)
+  const historyCounts = { ...(state.positionCounts ?? {}) }
+  if (!historyCounts[rootKey]) {
+    historyCounts[rootKey] = 1
+  }
+  const repCtx: RepetitionContext = { history: historyCounts, path: new Map() }
   // Ocena iz iskanja je z vidika strani na potezi (AI); za UI jo pretvorimo na vidik belih.
   const toWhiteScore = (score: number): number => (state.currentPlayer === 'white' ? score : -score)
 

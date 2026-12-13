@@ -6,6 +6,7 @@ import {
   isRookMove,
   applyEngineMove,
   buildMoveRecord,
+  generatePositionKey,
 } from '../chessUtils'
 import { createInitialBoard } from '../chessUtils'
 import { cloneBoard } from '../board'
@@ -191,6 +192,32 @@ describe('chessUtils - cloneBoard helper', () => {
     expect(clone[0]).not.toBe(original[0])
     clone[6][4] = null
     expect(original[6][4]?.type).toBe('pawn')
+  })
+})
+
+describe('chessUtils - generatePositionKey effective en passant', () => {
+  const noRights = {
+    white: { kingSide: false, queenSide: false },
+    black: { kingSide: false, queenSide: false },
+  }
+
+  it('omits pinned en passant target from position key and keeps legal unpinned target', () => {
+    const pinnedBoard = createEmptyBoard()
+    setPiece(pinnedBoard, 'e1', makePiece('king', 'white', true))
+    setPiece(pinnedBoard, 'e5', makePiece('pawn', 'white', true))
+    setPiece(pinnedBoard, 'a8', makePiece('king', 'black', true))
+    setPiece(pinnedBoard, 'e8', makePiece('rook', 'black', true))
+    setPiece(pinnedBoard, 'd5', makePiece('pawn', 'black', true))
+
+    const keyPinnedWithTarget = generatePositionKey(pinnedBoard, 'white', noRights, 'd6')
+    const keyPinnedWithout = generatePositionKey(pinnedBoard, 'white', noRights, null)
+    expect(keyPinnedWithTarget).toBe(keyPinnedWithout)
+
+    // Remove Re8 so e5xd6 en passant is legal
+    setPiece(pinnedBoard, 'e8', null)
+    const keyLegalWithTarget = generatePositionKey(pinnedBoard, 'white', noRights, 'd6')
+    const keyLegalWithout = generatePositionKey(pinnedBoard, 'white', noRights, null)
+    expect(keyLegalWithTarget).not.toBe(keyLegalWithout)
   })
 })
 

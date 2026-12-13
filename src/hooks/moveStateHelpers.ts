@@ -118,8 +118,17 @@ const applyMoveCore = (
   const newCounts = { ...(state.positionCounts ?? {}) }
   newCounts[key] = (newCounts[key] ?? 0) + 1
   const isDraw = newCounts[key] >= 3 || newHalfMoveClock >= 100
-  const finalStatus: GameStatus = isDraw ? 'draw' : computedStatus
-  const notation = generateAlgebraicNotation(state.board, move, finalStatus)
+  const finalStatus: GameStatus =
+    computedStatus === 'checkmate' || computedStatus === 'stalemate'
+      ? computedStatus
+      : isDraw
+        ? 'draw'
+        : computedStatus
+  const notationStatus: GameStatus =
+    computedStatus === 'checkmate' || computedStatus === 'check'
+      ? computedStatus
+      : finalStatus
+  const notation = generateAlgebraicNotation(state.board, move, notationStatus)
 
   const next: GameState = {
     ...state,
@@ -197,7 +206,12 @@ export const undoMoveInState = (state: GameState, move: Move): GameState => {
   const key = generatePositionKey(board, previousPlayer, prevRights, prevEnPassant)
   const counts = move.prevPositionCounts ?? {}
   const isDraw = (counts[key] ?? 0) >= 3 || (move.prevHalfMoveClock ?? 0) >= 100
-  const finalStatus: GameStatus = isDraw ? 'draw' : statusBase
+  const finalStatus: GameStatus =
+    statusBase === 'checkmate' || statusBase === 'stalemate'
+      ? statusBase
+      : isDraw
+        ? 'draw'
+        : statusBase
 
   return {
     ...state,

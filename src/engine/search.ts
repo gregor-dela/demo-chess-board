@@ -1,5 +1,5 @@
 import { Board, PieceColor, CastlingRights, Square, ChessPiece, EngineMove } from '../types/chess'
-import { getValidMoves, isKingInCheck, isEnPassantMove, isInsufficientMaterial, findKingPosition } from '../utils/moveValidation'
+import { getValidMoves, hasAnyLegalMoves, isKingInCheck, isEnPassantMove, isInsufficientMaterial, findKingPosition } from '../utils/moveValidation'
 import { evaluate, detectSimpleEndgame, pieceValues } from './evaluation'
 import { applyEngineMove, generatePositionKey } from '../utils/chessUtils'
 import { cloneBoard, getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
@@ -118,17 +118,35 @@ export interface RepetitionContext {
   path: Map<string, number>
 }
 
+export function isRepetitionDraw(key: string, context: RepetitionContext): boolean {
+  return (context.history[key] || 0) + (context.path.get(key) || 0) >= 2
+}
+
+const drawOrMateAtBoundary = (
+  board: Board,
+  turn: PieceColor,
+  rights: CastlingRights,
+  enPassant: Square | null,
+  ply: number
+): { score: number } => {
+  if (isKingInCheck(board, turn) && !hasAnyLegalMoves(board, turn, rights, enPassant)) {
+    return { score: -(MATE - ply) }
+  }
+  return { score: 0 }
+}
+
 export function search(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext): { score: number, move?: EngineMove } {
-  // 50-move rule: draw at 100 half-moves (applies at every depth incl. root)
-  if (halfMoveClock >= 100) return { score: 0 }
+  // 50-move rule: mate takes precedence over draw at half-move 100
+  if (halfMoveClock >= 100) {
+    return drawOrMateAtBoundary(board, turn, rights, enPassant, ply)
+  }
   let result: { score: number, move?: EngineMove }
-  if (repCtx) {
+  if (repCtx && ply > 0) {
     const posKey = generatePositionKey(board, turn, rights, enPassant)
-    // Threefold repetition: draw when this position has already occurred twice.
-    // Exclude the root (ply 0) so the engine may still choose a move.
-    if (ply > 0) {
-      const seen = (repCtx.history[posKey] || 0) + (repCtx.path.get(posKey) || 0)
-      if (seen >= 2) return { score: 0 }
+    // Threefold repetition: draw when this position has already occurred twice
+    // (root at ply 0 is already counted in repCtx.history and is not added to path).
+    if (isRepetitionDraw(posKey, repCtx)) {
+      return drawOrMateAtBoundary(board, turn, rights, enPassant, ply)
     }
     repCtx.path.set(posKey, (repCtx.path.get(posKey) || 0) + 1)
     try {

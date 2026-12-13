@@ -86,3 +86,45 @@ Removed `buildAttackerMap`, `attackersToSquare`, and `seeGain` (which scanned op
 
 Timed Bb5 (5 runs, 840 ms effective): `840.48, 840.16, 840.16, 840.15, 840.21 ms`, depth 3, `g8-f6`, `6 cp`.
 **Decision**: Retain (`perf(search): remove unused defender generation`).
+
+---
+
+## Task 19 — Reduce Duplicate Move Simulation
+
+### Experiment 19A — Reuse Simulated Children in `searchNode` (NOT retained)
+
+Stored `applied: EngineMoveResult | null` on each entry in `ordered` so the search loop reused the ordering board simulation instead of calling `applyEngineMove` a second time. Verified identical moves, scores, and node counts (`searchedApplications` dropped from 30,241 → 18,719 on `bb5` and 3,406 → 134 on `initial`), but retaining ~30 cloned boards per ply across the entire recursive subtree increased V8 GC pressure and regressed wall-clock medians:
+
+| Position | Task 18 Median (ms) | Exp. 19A Median (ms) | Delta vs T18 | Raw Samples (ms) |
+| --- | ---: | ---: | ---: | --- |
+| `initial` | 136.43 | 136.03 | -0.3% | `156.4, 142.25, 136.03, 132.51, 132.79, 153.55, 128.87` |
+| `bb5` | 1355.48 | 1497.21 | **+10.5% (regression)** | `1426.41, 1783.46, 1562.64, 1497.21, 1702.65, 1408.94, 1426.69` |
+| `rook-knight-middlegame` | 39.02 | 44.60 | **+14.3% (regression)** | `46.04, 44.57, 45.2, 44.6, 44.89, 42.05, 41.53` |
+| `rook-endgame` | 124.49 | 142.10 | **+14.1% (regression)** | `142.1, 141, 129.34, 124.22, 172.49, 159.93, 194.7` |
+| `kiwipete-censored` (15k) | 873.50 | 889.41 | +1.8% | `910.9, 889.41, 890.6, 894.26, 884.31, 883.33, 887.98` |
+
+**Decision**: Reverted per Task 19 acceptance criterion (holding all child boards per node is more expensive than re-applying only searched siblings).
+
+### Experiment 19B — Filter Tactical Targets Before Legality Checks (`getTacticalTargets`) (RETAINED)
+
+Added `getTacticalTargets` in `src/utils/moveValidation.ts` and wired `genCaptureMoves` (used only outside check in `quiescenceNode`) to filter pseudo-legal moves to captures, en passant, and promotions BEFORE running `isMoveLegal`, and to skip castling check scans for kings. Exact target-order parity verified across initial, Kiwipete, en passant (legal + pinned), pinned captures, quiet/capture promotions, and discovered checks; quiet-position quiescence legality probes dropped from 22 → 2.
+
+| Position | Task 16 Baseline (ms) | Task 18 Median (ms) | Task 19B Median (ms) | Delta vs T18 | Cumulative vs T16 | Parity (move / score / nodes) | Raw Samples (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| `initial` | 170.91 | 136.43 | **108.27** | **-20.6%** | **-36.7%** | identical (`b1-c3` / `0` / 3,296+2,914) | `124.25, 112.69, 108.54, 106.31, 108.27, 106.29, 106.49` |
+| `bb5` | 1607.94 | 1355.48 | **898.96** | **-33.7%** | **-44.1%** | identical (`g8-e7` / `-25` / 11,561+29,026) | `941.16, 890.86, 896.96, 894.28, 905.49, 898.96, 900.13` |
+| `rook-knight-middlegame` | 54.84 | 39.02 | **32.85** | **-15.8%** | **-40.1%** | identical (`e1-e8` / `119` / 933+938) | `33.83, 32.85, 33.04, 32.51, 32.92, 32.72, 32.72` |
+| `rook-endgame` | 153.60 | 124.49 | **116.92** | **-6.1%** | **-23.9%** | identical (`a1-a3` / `10646` / 3,094+2,110) | `113.24, 117.05, 116.92, 127.09, 117.21, 114.8, 111.58` |
+| `kiwipete-censored` (15k) | 1027.39 | 873.50 | **582.75** | **-33.3%** | **-43.3%** | identical (censored / 63+14,937) | `582.76, 596.97, 549.01, 583.58, 549.84, 535.37, 582.75` |
+
+### Timed Difficulty-6 Runs on Off-Book `bb5` After Task 19B (5 fresh-table runs)
+
+| Run | Configured Budget (ms) | Effective Budget (ms) | Elapsed (ms) | Last Completed Depth | Move | Score (White cp) | Source |
+| ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |
+| 1 | 1200 | 840 | 840.48 | **4** (was 3) | `g8-e7` | `25` | `search` |
+| 2 | 1200 | 840 | 840.13 | **4** (was 3) | `g8-e7` | `25` | `search` |
+| 3 | 1200 | 840 | 840.15 | **4** (was 3) | `g8-e7` | `25` | `search` |
+| 4 | 1200 | 840 | 840.12 | **4** (was 3) | `g8-e7` | `25` | `search` |
+| 5 | 1200 | 840 | 840.13 | **4** (was 3) | `g8-e7` | `25` | `search` |
+
+**Decision**: Retain (`perf(search): filter tactical targets before legality checks`). All 5 timed Bb5 runs now finish an extra ply (depth 4 instead of depth 3) within the 840 ms budget.

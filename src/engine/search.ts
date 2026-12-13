@@ -1,5 +1,5 @@
 import { Board, PieceColor, CastlingRights, Square, ChessPiece, EngineMove } from '../types/chess'
-import { getValidMoves, hasAnyLegalMoves, isKingInCheck, isEnPassantMove, isInsufficientMaterial, findKingPosition } from '../utils/moveValidation'
+import { getValidMoves, getTacticalTargets, hasAnyLegalMoves, isKingInCheck, isInsufficientMaterial, findKingPosition } from '../utils/moveValidation'
 import { evaluate, detectSimpleEndgame, pieceValues } from './evaluation'
 import { applyEngineMove, generatePositionKey } from '../utils/chessUtils'
 import { cloneBoard, getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
@@ -47,14 +47,11 @@ function genCaptureMoves(board: Board, color: PieceColor, rights: CastlingRights
       const p = board[r][c]
       if (!p || p.color !== color) continue
       const from = getSquareFromCoordinates(r, c)
-      const valids = getValidMoves(board, from, color, rights, enPassant)
-      for (const to of valids) {
-        const [tr, tc] = getCoordinatesFromSquare(to)
-        const target = board[tr][tc]
+      const targets = getTacticalTargets(board, from, color, rights, enPassant)
+      for (const to of targets) {
+        const [tr] = getCoordinatesFromSquare(to)
         const promo = isPawnPromotion(p, tr)
-        if ((target && target.color !== color) || (enPassant && isEnPassantMove(board, from, to, enPassant)) || promo) {
-          moves.push(promo ? { from, to, promotion: 'queen' } : { from, to })
-        }
+        moves.push(promo ? { from, to, promotion: 'queen' } : { from, to })
       }
     }
   }

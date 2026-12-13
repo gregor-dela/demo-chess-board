@@ -1,6 +1,11 @@
-import { Board, PieceColor, CastlingRights } from '../../types/chess'
+import { vi } from 'vitest'
+import { Board, PieceColor, CastlingRights, Square } from '../../types/chess'
 import { search, quiescence, type RepetitionContext } from '../search'
 import { evaluate } from '../evaluation'
+import { createInitialBoard, createInitialCastlingRights } from '../../utils/chessUtils'
+import { getCoordinatesFromSquare, getSquareFromCoordinates } from '../../utils/board'
+import { getTacticalTargets, getValidMoves, isEnPassantMove } from '../../utils/moveValidation'
+import { KIWIPETE_FEN, parseFen, position } from '../../test/chessTestUtils'
 
 const emptyBoard = (): Board => Array.from({ length: 8 }, () => Array(8).fill(null))
 const rc = (sq: string) => [8 - parseInt(sq[1]), sq.charCodeAt(0) - 97]
@@ -126,5 +131,108 @@ describe('quiescence horizon: terminal positions and forced evasions', () => {
     const expected = evaluate(b, 'white', 0)
     const res = quiescence(b, 'white', NO_RIGHTS, null, -Infinity, Infinity, 0, 0)
     expect(res.score).toBe(expected)
+  })
+
+  test('quiescence avoids legality probes on quiet moves when no tactical moves exist', () => {
+    const initial = createInitialBoard()
+    const rights = createInitialCastlingRights()
+    const mapSpy = vi.spyOn(initial, 'map')
+    try {
+      quiescence(initial, 'white', rights, null, -Infinity, Infinity, 0, 0)
+      // hasAnyLegalMoves checks the first piece with legal moves (a2 pawn -> 2 probes);
+      // tactical capture generation must run 0 legality probes on the 20 quiet moves.
+      expect(mapSpy.mock.calls.length).toBeLessThanOrEqual(2)
+    } finally {
+      mapSpy.mockRestore()
+    }
+  })
+
+  test('tactical targets match filtered legal moves across perft, en passant, pins, promotions, and discovered checks', () => {
+    const collectAll = (
+      board: Board,
+      turn: PieceColor,
+      rights: CastlingRights,
+      ep: Square | null
+    ) => {
+      const actual: Array<{ from: Square; targets: Square[] }> = []
+      const reference: Array<{ from: Square; targets: Square[] }> = []
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c]
+          if (!p || p.color !== turn) continue
+          const from = getSquareFromCoordinates(r, c)
+          const promoRow = turn === 'white' ? 0 : 7
+          const ref = getValidMoves(board, from, turn, rights, ep).filter((to) => {
+            const [tr, tc] = getCoordinatesFromSquare(to)
+            const target = board[tr][tc]
+            const isCap = !!(target && target.color !== turn)
+            const isPromo = p.type === 'pawn' && tr === promoRow
+            const isEp = !!(p.type === 'pawn' && ep && isEnPassantMove(board, from, to, ep))
+            return isCap || isPromo || isEp
+          })
+          const act = getTacticalTargets(board, from, turn, rights, ep)
+          actual.push({ from, targets: act })
+          reference.push({ from, targets: ref })
+        }
+      }
+      expect(actual).toEqual(reference)
+    }
+
+    // 1. Initial position (quiet)
+    collectAll(createInitialBoard(), 'white', createInitialCastlingRights(), null)
+
+    // 2. Kiwipete (complex tactical + castling + promotions + captures)
+    const kiwi = parseFen(KIWIPETE_FEN)
+    collectAll(kiwi.board, kiwi.turn, kiwi.rights, kiwi.enPassant)
+
+    // 3. Legal en passant + horizontal pin en passant
+    const legalEp = position(
+      {
+        e1: { type: 'king', color: 'white', hasMoved: true },
+        e8: { type: 'king', color: 'black', hasMoved: true },
+        e5: { type: 'pawn', color: 'white', hasMoved: true },
+        d5: { type: 'pawn', color: 'black', hasMoved: true },
+      },
+      'white',
+      0
+    )
+    collectAll(legalEp.board, 'white', NO_RIGHTS, 'd6')
+
+    const pinnedEp = position(
+      {
+        a5: { type: 'king', color: 'white', hasMoved: true },
+        h5: { type: 'rook', color: 'black', hasMoved: true },
+        e5: { type: 'pawn', color: 'white', hasMoved: true },
+        d5: { type: 'pawn', color: 'black', hasMoved: true },
+        e8: { type: 'king', color: 'black', hasMoved: true },
+      },
+      'white',
+      0
+    )
+    collectAll(pinnedEp.board, 'white', NO_RIGHTS, 'd6')
+
+    // 4. Pinned capture + quiet promotion + capture promotion + discovered check
+    const promoAndPin = position(
+      {
+        e1: { type: 'king', color: 'white', hasMoved: true },
+        e8: { type: 'king', color: 'black', hasMoved: true },
+        e4: { type: 'bishop', color: 'white', hasMoved: true }, // pinned to e1 by e7 rook? put rook on e7
+        e7: { type: 'rook', color: 'black', hasMoved: true },
+        d5: { type: 'knight', color: 'black', hasMoved: true },
+        a7: { type: 'pawn', color: 'white', hasMoved: true }, // quiet promo a8 + capture promo b8
+        b8: { type: 'rook', color: 'black', hasMoved: true },
+        c4: { type: 'bishop', color: 'white', hasMoved: true },
+        c1: { type: 'rook', color: 'white', hasMoved: true },
+        c7: { type: 'knight', color: 'black', hasMoved: true },
+      },
+      'white',
+      0
+    )
+    collectAll(promoAndPin.board, 'white', NO_RIGHTS, null)
+
+    // Guard edge cases (invalid square, empty square, wrong color)
+    expect(getTacticalTargets(legalEp.board, 'z9' as Square, 'white', NO_RIGHTS, null)).toEqual([])
+    expect(getTacticalTargets(legalEp.board, 'a1', 'white', NO_RIGHTS, null)).toEqual([])
+    expect(getTacticalTargets(legalEp.board, 'e8', 'white', NO_RIGHTS, null)).toEqual([])
   })
 })

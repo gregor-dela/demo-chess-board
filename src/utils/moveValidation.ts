@@ -48,6 +48,46 @@ export const getValidMoves = (board: Board, square: Square, color: PieceColor, c
   return moves.filter((to) => isMoveLegal(board, square, to, piece.color, enPassantTarget))
 }
 
+// Tactical (capture, en passant, promotion) legal targets for nodes outside check.
+// Filters pseudo-legal targets before king-safety checks while preserving target order.
+export const getTacticalTargets = (
+  board: Board,
+  from: Square,
+  color: PieceColor,
+  _castlingRights?: CastlingRights,
+  enPassantTarget?: Square | null
+): Square[] => {
+  if (!board) return []
+  if (!isValidSquare(from)) return []
+
+  const piece = getPieceAtSquare(board, from)
+  if (!piece || piece.color !== color) return []
+
+  // Castling is never a capture, en passant, or promotion, so omit castlingRights
+  // to skip castling check scans while preserving exact target order.
+  const pseudoMoves = pieceMovesFor(board, from, piece, undefined, enPassantTarget)
+  if (pseudoMoves.length === 0) return []
+
+  const promoRow = color === 'white' ? 0 : 7
+  const tactical: Square[] = []
+  for (const to of pseudoMoves) {
+    const [tr, tc] = getCoordinatesFromSquare(to)
+    const target = board[tr][tc]
+    const isCapture = !!(target && target.color !== color)
+    const isPromo = piece.type === 'pawn' && tr === promoRow
+    const isEp = !!(
+      piece.type === 'pawn' &&
+      enPassantTarget &&
+      to === enPassantTarget &&
+      isEnPassantMove(board, from, to, enPassantTarget)
+    )
+    if ((isCapture || isPromo || isEp) && isMoveLegal(board, from, to, color, enPassantTarget)) {
+      tactical.push(to)
+    }
+  }
+  return tactical
+}
+
 // Ali polje `target` napada katera koli figura barve `byColor` (brez ozira na zasedenost cilja).
 const isSquareAttackedBy = (board: Board, target: Square, byColor: PieceColor): boolean => {
   for (let r = 0; r < BOARD_SIZE; r++) {

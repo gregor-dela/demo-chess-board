@@ -347,6 +347,30 @@ function chebyshev(a: [number, number], b: [number, number]): number {
   return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]))
 }
 
+function isMajorAttackingSquare(
+  board: Board,
+  major: { r: number; c: number; type: 'queen' | 'rook' },
+  nr: number,
+  nc: number
+): boolean {
+  const dr = nr - major.r
+  const dc = nc - major.c
+  if (dr === 0 && dc === 0) return false
+  const isOrtho = dr === 0 || dc === 0
+  const isDiag = Math.abs(dr) === Math.abs(dc)
+  if (!isOrtho && !(major.type === 'queen' && isDiag)) return false
+  const rstep = Math.sign(dr)
+  const cstep = Math.sign(dc)
+  let rr = major.r + rstep
+  let cc = major.c + cstep
+  while (inBounds(rr, cc) && (rr !== nr || cc !== nc)) {
+    if (board[rr][cc]) return false
+    rr += rstep
+    cc += cstep
+  }
+  return inBounds(rr, cc)
+}
+
 function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveClock: number): number {
   const result = detectSimpleEndgame(board)
   if (result.kind === 'none') return 0
@@ -381,43 +405,15 @@ function forcedMateEndgameHeuristic(board: Board, turn: PieceColor, halfMoveCloc
       for (let i = 0; i < 8; i++) {
         const nr = wr + drs[i]
         const nc = wc + dcs[i]
-        if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue
-        let attacked = false
-        if (major.type === 'rook' || major.type === 'queen') {
-          if (nr === major.r) {
-            attacked = true
-            const step = nc < major.c ? -1 : 1
-            for (let cc = major.c + step; cc !== nc; cc += step) {
-              if (cc < 0 || cc > 7) { break }
-              if (board[nr][cc]) { attacked = false; break }
-            }
-          }
-          if (!attacked && nc === major.c) {
-            attacked = true
-            const step = nr < major.r ? -1 : 1
-            for (let rr = major.r + step; rr !== nr; rr += step) {
-              if (rr < 0 || rr > 7) { break }
-              if (board[rr][nc]) { attacked = false; break }
-            }
-          }
+        if (!inBounds(nr, nc)) continue
+        // Defending (strong) king controls its own square and all adjacent squares
+        if (chebyshev([nr, nc], strongK) <= 1) continue
+        // Candidate occupied by the major piece: capturable since not defended by strongK
+        if (nr === major.r && nc === major.c) {
+          weakLegal++
+          continue
         }
-        if (major.type === 'queen') {
-          if (!attacked && Math.abs(nr - major.r) === Math.abs(nc - major.c)) {
-            attacked = true
-            const rstep = nr < major.r ? -1 : 1
-            const cstep = nc < major.c ? -1 : 1
-            let rr = major.r + rstep
-            let cc = major.c + cstep
-            while (rr !== nr && cc !== nc) {
-              if (board[rr][cc]) { attacked = false; break }
-              rr += rstep
-              cc += cstep
-            }
-          }
-        }
-        const occup = board[nr][nc]
-        if (occup && occup.type === 'king' && occup.color === (strongIsWhite ? 'white' : 'black')) continue
-        if (!attacked) weakLegal++
+        if (!isMajorAttackingSquare(board, major, nr, nc)) weakLegal++
       }
       s += (8 - weakLegal) * 150
       let minR = Math.min(wr, strongK[0])

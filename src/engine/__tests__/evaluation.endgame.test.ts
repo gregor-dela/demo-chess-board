@@ -105,6 +105,33 @@ describe('[CS-010] regresija: evaluacija se ne zacikli, ko je slabi kralj sosed 
       expect(Number.isFinite(evaluate(KRK('a1', 'e6', sq), 'black', 0))).toBe(true)
     }
   })
+
+  test('king can examine the queen square', () => {
+    // White Kg5 Qd5, Black Kd4 to move (undefended queen adjacent to weak king)
+    const undefendedWhite = KQK('g5', 'd5', 'd4')
+    expect(Number.isFinite(evaluate(undefendedWhite, 'black'))).toBe(true)
+
+    // Protected queen: White Ke5 Qd5, Black Kd4 to move
+    const protectedWhite = KQK('e5', 'd5', 'd4')
+    expect(Number.isFinite(evaluate(protectedWhite, 'black'))).toBe(true)
+    // Defended queen gives the weak king fewer escape squares than an undefended queen
+    expect(evaluate(protectedWhite, 'white')).toBeGreaterThan(evaluate(undefendedWhite, 'white'))
+
+    // Mirrored ranks and swapped colors: Black Kg4 Qd4, White Kd5 to move
+    const undefendedBlack = emptyBoard()
+    setAt(undefendedBlack, 'g4', { type: 'king', color: 'black', hasMoved: true })
+    setAt(undefendedBlack, 'd4', { type: 'queen', color: 'black', hasMoved: true })
+    setAt(undefendedBlack, 'd5', { type: 'king', color: 'white', hasMoved: true })
+    expect(Number.isFinite(evaluate(undefendedBlack, 'white'))).toBe(true)
+
+    // Mirrored protected queen: Black Ke4 Qd4, White Kd5 to move
+    const protectedBlack = emptyBoard()
+    setAt(protectedBlack, 'e4', { type: 'king', color: 'black', hasMoved: true })
+    setAt(protectedBlack, 'd4', { type: 'queen', color: 'black', hasMoved: true })
+    setAt(protectedBlack, 'd5', { type: 'king', color: 'white', hasMoved: true })
+    expect(Number.isFinite(evaluate(protectedBlack, 'white'))).toBe(true)
+    expect(evaluate(protectedBlack, 'black')).toBeGreaterThan(evaluate(undefendedBlack, 'black'))
+  })
 })
 
 describe('[CS-005] halfMoveClock: stagnacijski tlak v endgamu', () => {

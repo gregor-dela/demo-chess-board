@@ -235,9 +235,11 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     checkLimits(limits)
     const R = depth >= 5 ? 2 : 1
     const nullTurn = turn === 'white' ? 'black' : 'white'
+    // A pass breaks the legal move sequence. Only repetitions within this
+    // synthetic subtree may terminate the probe.
     const nullRepCtx: RepetitionContext = {
-      history: repCtx ? { ...repCtx.history } : {},
-      path: repCtx ? new Map(repCtx.path) : new Map(),
+      history: {},
+      path: new Map(),
       rootToken: repCtx?.rootToken,
       synthetic: true,
     }

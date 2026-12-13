@@ -210,7 +210,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
   const inCheck = isKingInCheck(board, turn)
   if (inCheck) depth = Math.max(0, depth + 1)
   if (depth === 0) {
-    return quiescence(board, turn, rights, enPassant, alpha, beta, halfMoveClock)
+    return quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx)
   }
   const key = zobristHash(board, turn, rights, enPassant)
   const ctxKey = drawContextKey(repCtx)
@@ -331,11 +331,91 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
   return best
 }
 
-export function quiescence(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, alpha: number, beta: number, halfMoveClock: number = 0): { score: number } {
-  // 50-move rule tudi v quiescence (dosežemo jo na pol potezah, npr. iz globine 0)
-  if (halfMoveClock >= 100) return { score: 0 }
+export function quiescence(
+  board: Board,
+  turn: PieceColor,
+  rights: CastlingRights,
+  enPassant: Square | null,
+  alpha: number,
+  beta: number,
+  halfMoveClock: number = 0,
+  ply: number = 0,
+  repCtx?: RepetitionContext
+): { score: number } {
+  // 50-move rule tudi v quiescence (mat ima prednost pred remijem)
+  if (halfMoveClock >= 100) {
+    return drawOrMateAtBoundary(board, turn, rights, enPassant, ply)
+  }
+  let result: { score: number }
+  if (repCtx && ply > 0) {
+    const posKey = generatePositionKey(board, turn, rights, enPassant)
+    if (isRepetitionDraw(posKey, repCtx)) {
+      return drawOrMateAtBoundary(board, turn, rights, enPassant, ply)
+    }
+    repCtx.path.set(posKey, (repCtx.path.get(posKey) || 0) + 1)
+    try {
+      result = quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx)
+    } finally {
+      const remaining = (repCtx.path.get(posKey) || 1) - 1
+      if (remaining <= 0) repCtx.path.delete(posKey)
+      else repCtx.path.set(posKey, remaining)
+    }
+  } else {
+    result = quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx)
+  }
+  return result.score === 0 ? { score: 0 } : result
+}
+
+function quiescenceNode(
+  board: Board,
+  turn: PieceColor,
+  rights: CastlingRights,
+  enPassant: Square | null,
+  alpha: number,
+  beta: number,
+  halfMoveClock: number,
+  ply: number,
+  repCtx?: RepetitionContext
+): { score: number } {
   alpha = Math.max(alpha, -INF)
   beta = Math.min(beta, INF)
+  if (isInsufficientMaterial(board)) return { score: 0 }
+
+  const inCheck = isKingInCheck(board, turn)
+  if (inCheck) {
+    const evasions = genMoves(board, turn, rights, enPassant)
+    if (evasions.length === 0) {
+      return { score: -(MATE - ply) }
+    }
+    for (const m of evasions) {
+      const applied = applyEngineMove(board, m.from, m.to, rights, enPassant, {
+        applyPromotion: true,
+        promotionPiece: m.promotion ?? 'queen',
+      })
+      if (!applied) continue
+      const nextTurn = turn === 'white' ? 'black' : 'white'
+      const nextClock = (applied.captured || applied.moved.type === 'pawn') ? 0 : halfMoveClock + 1
+      const score = -quiescence(
+        applied.board,
+        nextTurn,
+        applied.nextRights,
+        applied.nextEnPassant,
+        -beta,
+        -alpha,
+        nextClock,
+        ply + 1,
+        repCtx
+      ).score
+      if (score >= beta) return { score: beta }
+      if (score > alpha) alpha = score
+    }
+    return { score: alpha }
+  }
+
+  if (!hasAnyLegalMoves(board, turn, rights, enPassant)) {
+    return { score: 0 }
+  }
+
   const standPat = evaluate(board, turn, halfMoveClock)
   if (standPat >= beta) return { score: beta }
   if (alpha < standPat) alpha = standPat
@@ -348,7 +428,17 @@ export function quiescence(board: Board, turn: PieceColor, rights: CastlingRight
     if (!applied) continue
     const nextTurn = turn === 'white' ? 'black' : 'white'
     const nextClock = (applied.captured || applied.moved.type === 'pawn') ? 0 : halfMoveClock + 1
-    const score = -quiescence(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, -beta, -alpha, nextClock).score
+    const score = -quiescence(
+      applied.board,
+      nextTurn,
+      applied.nextRights,
+      applied.nextEnPassant,
+      -beta,
+      -alpha,
+      nextClock,
+      ply + 1,
+      repCtx
+    ).score
     if (score >= beta) return { score: beta }
     if (score > alpha) alpha = score
   }

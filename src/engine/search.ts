@@ -1,7 +1,7 @@
 import { Board, PieceColor, CastlingRights, Square, ChessPiece, EngineMove } from '../types/chess'
 import { getValidMoves, getTacticalTargets, hasAnyLegalMoves, isKingInCheck, isInsufficientMaterial, findKingPosition } from '../utils/moveValidation'
 import { evaluate, detectSimpleEndgame, pieceValues } from './evaluation'
-import { applyEngineMove, generatePositionKey } from '../utils/chessUtils'
+import { applyEngineMove, generatePositionKey, type EngineMoveResult } from '../utils/chessUtils'
 import { cloneBoard, getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
 import { zobristHash, TTBound, TTEntry } from './zobrist'
 import { checkLimits, type SearchLimits } from './searchLimits'
@@ -152,6 +152,10 @@ function drawContextKey(repCtx?: RepetitionContext): string {
 
 export function isRepetitionDraw(key: string, context: RepetitionContext): boolean {
   return (context.history[key] || 0) + (context.path.get(key) || 0) >= 2
+}
+
+function nextHalfMoveClock(clock: number, applied: EngineMoveResult): number {
+  return applied.captured || applied.moved.type === 'pawn' ? 0 : clock + 1
 }
 
 const drawOrMateAtBoundary = (
@@ -317,10 +321,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     })
     if (!applied) continue
     const nextTurn = turn === 'white' ? 'black' : 'white'
-    const [mr, mc] = getCoordinatesFromSquare(m.from)
-    const movingPiece = board[mr][mc]
-    const isPawnMove = !!(movingPiece && movingPiece.type === 'pawn')
-    const nextClock = (applied.captured || isPawnMove) ? 0 : halfMoveClock + 1
+    const nextClock = nextHalfMoveClock(halfMoveClock, applied)
     if (!first) {
       const tactical = inCheck || !!applied.captured || !!m.promotion || givesCheck
       const reduction = limits?.disableLmr ? 0 : reductionForMove(depth, i, tactical)
@@ -445,7 +446,7 @@ function quiescenceNode(
       })
       if (!applied) continue
       const nextTurn = turn === 'white' ? 'black' : 'white'
-      const nextClock = (applied.captured || applied.moved.type === 'pawn') ? 0 : halfMoveClock + 1
+      const nextClock = nextHalfMoveClock(halfMoveClock, applied)
       const score = -quiescence(
         applied.board,
         nextTurn,
@@ -483,7 +484,7 @@ function quiescenceNode(
     })
     if (!applied) continue
     const nextTurn = turn === 'white' ? 'black' : 'white'
-    const nextClock = (applied.captured || applied.moved.type === 'pawn') ? 0 : halfMoveClock + 1
+    const nextClock = nextHalfMoveClock(halfMoveClock, applied)
     const score = -quiescence(
       applied.board,
       nextTurn,
@@ -512,8 +513,8 @@ function pieceAt(board: Board, sq: Square): ChessPiece | null {
 
 /**
  * Rekonstruira principal variation tako, da sledi najboljšim potezam iz transpozicijske
- * tabele od korenske pozicije. Ustavi se ob manjkajočem vnosu, neveljavni potezi,
- * ponovljeni poziciji ali ko doseže `maxLength`. Vrne zaporedje koordinatnih potez.
+ * tabele od korenske pozicije. Upošteva le vnose z enakim števcem polpotez
+ * in kontekstom ponovitev. Ob ponovitvi ali remiju se varianta konča.
  */
 export function extractPrincipalVariation(
   board: Board,
@@ -521,27 +522,37 @@ export function extractPrincipalVariation(
   rights: CastlingRights,
   enPassant: Square | null,
   tt: Map<bigint, TTEntry>,
-  maxLength: number = 8
+  maxLength: number = 8,
+  halfMoveClock = 0,
+  repCtx?: RepetitionContext
 ): EngineMove[] {
   const line: EngineMove[] = []
-  const seen = new Set<string>()
+  const seen = new Set<bigint>()
+  // The root is already in history. Keep preview moves out of the next search iteration.
+  const context = repCtx && { ...repCtx, path: new Map(repCtx.path) }
   let b = board
   let t = turn
   let r = rights
   let ep = enPassant
-  for (let i = 0; i < maxLength; i++) {
+  for (let i = 0; i < maxLength && halfMoveClock < 100; i++) {
     const key = zobristHash(b, t, r, ep)
-    const keyStr = key.toString()
-    if (seen.has(keyStr)) break
-    seen.add(keyStr)
+    if (seen.has(key)) break
+    seen.add(key)
     const entry = tt.get(key)
-    if (!entry || !entry.move) break
+    if (!entry || entry.terminal || !entry.move || entry.halfMoveClock !== halfMoveClock) break
+    if (context && i > 0) {
+      const posKey = generatePositionKey(b, t, r, ep)
+      if (isRepetitionDraw(posKey, context)) break
+      context.path.set(posKey, (context.path.get(posKey) || 0) + 1)
+    }
+    if (entry.drawContext !== drawContextKey(context)) break
     const applied = applyEngineMove(b, entry.move.from, entry.move.to, r, ep, {
       applyPromotion: true,
       promotionPiece: entry.move.promotion ?? 'queen',
     })
     if (!applied) break
     line.push(entry.move)
+    halfMoveClock = nextHalfMoveClock(halfMoveClock, applied)
     b = applied.board
     t = t === 'white' ? 'black' : 'white'
     r = applied.nextRights

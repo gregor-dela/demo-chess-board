@@ -53,6 +53,30 @@ beforeEach(() => {
 })
 
 describe('computeBestMoveProgress (issue #14)', () => {
+  it('ends the preview at a draw even when a previous search cached a reply', async () => {
+    const board = emptyBoard()
+    setAt(board, 'e1', { type: 'king', color: 'white', hasMoved: true })
+    setAt(board, 'e8', { type: 'king', color: 'black', hasMoved: true })
+    setAt(board, 'a1', { type: 'rook', color: 'white', hasMoved: true })
+    const state = baseState({ board, currentPlayer: 'white', aiSettings: { aiPlays: 'white', style: 'balanced' } })
+    const before = (await collect(state, 2, 3000)).at(-1)!
+    expect(before.pv).toHaveLength(2)
+
+    const nearDraw = { ...state, halfMoveClock: 99 }
+    const warm = (await collect(nearDraw, 2, 3000)).at(-1)!
+    const after = gameReducer(nearDraw, {
+      type: 'AI_MOVE', revision: nearDraw.aiRevision, move: warm.bestMove!, timestamp: new Date(0),
+    })
+    expect(after.gameStatus).toBe('draw')
+    expect(warm.scoreCp).toBe(0)
+    expect(warm.pv).toEqual([warm.bestMove])
+
+    resetTranspositionTable()
+    const cold = (await collect(nearDraw, 2, 3000)).at(-1)!
+    expect(cold.pv).toEqual([cold.bestMove])
+    expect(cold.scoreCp).toBe(warm.scoreCp)
+  })
+
   it('vrne po en zapis na dokončano globino z naraščajočo globino', async () => {
     const state = baseState({ board: queenBoard('white'), currentPlayer: 'white' })
     const progress = await collect(state, 2, 2000)

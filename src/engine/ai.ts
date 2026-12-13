@@ -139,6 +139,7 @@ export async function* computeBestMoveProgress(
 
   const style = state.aiSettings?.style ?? 'balanced'
   const tt = GLOBAL_TT
+  const halfMoveClock = state.halfMoveClock ?? 0
   const rootKey = generatePositionKey(state.board, state.currentPlayer, state.castlingRights, state.enPassantTarget)
   const historyCounts = { ...(state.positionCounts ?? {}) }
   if (!historyCounts[rootKey]) {
@@ -174,7 +175,7 @@ export async function* computeBestMoveProgress(
           beta,
           tt,
           0,
-          state.halfMoveClock ?? 0,
+          halfMoveClock,
           repCtx,
           limits
         )
@@ -190,7 +191,7 @@ export async function* computeBestMoveProgress(
             Infinity,
             tt,
             0,
-            state.halfMoveClock ?? 0,
+            halfMoveClock,
             repCtx,
             limits
           )
@@ -212,7 +213,10 @@ export async function* computeBestMoveProgress(
         depth: d,
         maxDepth: depth,
         scoreCp: toWhiteScore(res.score),
-        pv: extractPrincipalVariation(state.board, state.currentPlayer, state.castlingRights, state.enPassantTarget, tt, Math.max(1, d)),
+        pv: extractPrincipalVariation(
+          state.board, state.currentPlayer, state.castlingRights, state.enPassantTarget,
+          tt, d, halfMoveClock, repCtx
+        ),
         elapsedMs: Math.max(0, Math.round(now() - start)),
         timeBudgetMs: budget,
         bestMove: best,

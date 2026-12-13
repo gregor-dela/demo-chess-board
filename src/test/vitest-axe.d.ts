@@ -3,7 +3,7 @@ import type { AxeResults } from 'axe-core'
 
 declare module 'vitest' {
   interface Assertion<T> {
-    toHaveNoViolations(): T extends AxeResults ? void : void
+    toHaveNoViolations(this: T extends AxeResults ? Assertion<T> : never): void
   }
 
   interface AsymmetricMatchersContaining {

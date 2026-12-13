@@ -1,6 +1,5 @@
 import { beforeEach, afterEach, describe, expect, test, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import shippedBook from '../../../public/opening-book.json'
 import { getBookMove, resetOpeningBookCache } from '../openingBook'
 import { gameReducer, initialGameState } from '../../hooks/gameReducer'
 import { createEmptyBoard, setPiece } from '../../test/chessTestUtils'
@@ -69,17 +68,18 @@ describe('openingBook', () => {
   })
 
   test('all 12 shipped lines in public/opening-book.json replay legally and return legal book moves', async () => {
-    const raw = JSON.parse(
-      readFileSync(resolve(process.cwd(), 'public/opening-book.json'), 'utf8')
-    ) as { lines: Array<{ moves: string[]; side: 'white' | 'black'; style?: 'balanced' | 'aggressive' | 'positional' }> }
-
-    expect(raw.lines).toHaveLength(12)
+    expect(shippedBook.lines).toHaveLength(12)
 
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      json: async () => raw,
+      json: async () => shippedBook,
     } as Response)
 
-    for (const line of raw.lines) {
+    for (const line of shippedBook.lines) {
+      if (line.side !== 'white' && line.side !== 'black') throw new Error('Invalid opening side')
+      const style = line.style ?? 'balanced'
+      if (style !== 'balanced' && style !== 'aggressive' && style !== 'positional') {
+        throw new Error('Invalid opening style')
+      }
       let state: GameState = initialGameState
       for (let i = 0; i < line.moves.length; i++) {
         const moveStr = line.moves[i]
@@ -104,7 +104,7 @@ describe('openingBook', () => {
               depth: 2,
               moveTimeMs: 1200,
               autoAnalyze: false,
-              style: line.style ?? 'balanced',
+              style,
             },
           }
           const bookMove = await getBookMove(queryState)

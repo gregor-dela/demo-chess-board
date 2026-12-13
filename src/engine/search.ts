@@ -4,6 +4,7 @@ import { evaluate, detectSimpleEndgame, pieceValues } from './evaluation'
 import { applyEngineMove, generatePositionKey } from '../utils/chessUtils'
 import { cloneBoard, getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
 import { zobristHash, TTBound, TTEntry } from './zobrist'
+import { checkLimits, type SearchLimits } from './searchLimits'
 
 
 function isViennaGambitPattern(board: Board): boolean {
@@ -173,7 +174,8 @@ const drawOrMateAtBoundary = (
   return { score: 0 }
 }
 
-export function search(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext): { score: number, move?: EngineMove } {
+export function search(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext, limits?: SearchLimits): { score: number, move?: EngineMove } {
+  checkLimits(limits)
   // 50-move rule: mate takes precedence over draw at half-move 100
   if (halfMoveClock >= 100) {
     return drawOrMateAtBoundary(board, turn, rights, enPassant, ply)
@@ -188,20 +190,21 @@ export function search(board: Board, turn: PieceColor, rights: CastlingRights, e
     }
     repCtx.path.set(posKey, (repCtx.path.get(posKey) || 0) + 1)
     try {
-      result = searchNode(board, turn, rights, enPassant, depth, alpha, beta, tt, ply, halfMoveClock, repCtx)
+      result = searchNode(board, turn, rights, enPassant, depth, alpha, beta, tt, ply, halfMoveClock, repCtx, limits)
     } finally {
       const remaining = (repCtx.path.get(posKey) || 1) - 1
       if (remaining <= 0) repCtx.path.delete(posKey)
       else repCtx.path.set(posKey, remaining)
     }
   } else {
-    result = searchNode(board, turn, rights, enPassant, depth, alpha, beta, tt, ply, halfMoveClock, repCtx)
+    result = searchNode(board, turn, rights, enPassant, depth, alpha, beta, tt, ply, halfMoveClock, repCtx, limits)
   }
   // Normalize a negated zero (-0) to +0 so draw scores compare equal
   return result.score === 0 ? { score: 0, move: result.move } : result
 }
 
-function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext): { score: number, move?: EngineMove } {
+function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPassant: Square | null, depth: number, alpha: number, beta: number, tt?: Map<bigint, TTEntry>, ply: number = 0, halfMoveClock: number = 0, repCtx?: RepetitionContext, limits?: SearchLimits): { score: number, move?: EngineMove } {
+  checkLimits(limits)
   alpha = Math.max(alpha, -INF)
   beta = Math.min(beta, INF)
   const origAlpha = alpha
@@ -210,7 +213,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
   const inCheck = isKingInCheck(board, turn)
   if (inCheck) depth = Math.max(0, depth + 1)
   if (depth === 0) {
-    return quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx)
+    return quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx, limits)
   }
   const key = zobristHash(board, turn, rights, enPassant)
   const ctxKey = drawContextKey(repCtx)
@@ -231,9 +234,10 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     }
   }
   if (!inCheck && depth >= 3 && detectSimpleEndgame(board).kind === 'none') {
+    checkLimits(limits)
     const R = depth >= 5 ? 2 : 1
     const nullTurn = turn === 'white' ? 'black' : 'white'
-    const nullRes = search(board, nullTurn, rights, enPassant, depth - 1 - R, -beta, -beta + 1, tt, ply + 1, halfMoveClock + 1, repCtx)
+    const nullRes = search(board, nullTurn, rights, enPassant, depth - 1 - R, -beta, -beta + 1, tt, ply + 1, halfMoveClock + 1, repCtx, limits)
     const nullScore = -nullRes.score
     if (nullScore >= beta) {
       return { score: beta }
@@ -250,6 +254,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
   const oppKingSquare = findKingPosition(board, oppColor)
   let oppAttackerMap: Map<Square, Array<{ from: Square, val: number }>> | undefined
   const ordered = moves.map(m => {
+    checkLimits(limits)
     const [tr, tc] = getCoordinatesFromSquare(m.to)
     const target = board[tr][tc]
     let base = 0
@@ -277,6 +282,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
   let best: { score: number, move?: EngineMove } = { score: -Infinity }
   let first = true
   for (let i = 0; i < sortedMoves.length; i++) {
+    checkLimits(limits)
     const m = sortedMoves[i]
     const applied = applyEngineMove(board, m.from, m.to, rights, enPassant, {
       applyPromotion: true,
@@ -289,15 +295,17 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     const isPawnMove = !!(movingPiece && movingPiece.type === 'pawn')
     const nextClock = (applied.captured || isPawnMove) ? 0 : halfMoveClock + 1
     if (!first) {
-      const pvs = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -alpha - 1, -alpha, tt, ply + 1, nextClock, repCtx)
+      const pvs = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -alpha - 1, -alpha, tt, ply + 1, nextClock, repCtx, limits)
       let score = -pvs.score
       const isCapture = !!applied.captured
       if (!isCapture && depth >= 4 && i > 6) {
-        const reduced = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 3, -alpha - 1, -alpha, tt, ply + 1, nextClock, repCtx)
+        checkLimits(limits)
+        const reduced = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 3, -alpha - 1, -alpha, tt, ply + 1, nextClock, repCtx, limits)
         score = -reduced.score
       }
       if (score > alpha && score < beta) {
-        const full = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -beta, -alpha, tt, ply + 1, nextClock, repCtx)
+        checkLimits(limits)
+        const full = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -beta, -alpha, tt, ply + 1, nextClock, repCtx, limits)
         score = -full.score
       }
       if (score > best.score) best = { score, move: m }
@@ -309,7 +317,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
       if (alpha >= beta) break
       continue
     }
-    const res = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -beta, -alpha, tt, ply + 1, nextClock, repCtx)
+    const res = search(applied.board, nextTurn, applied.nextRights, applied.nextEnPassant, depth - 1, -beta, -alpha, tt, ply + 1, nextClock, repCtx, limits)
     const score = -res.score
     if (score > best.score) best = { score, move: m }
     if (score > alpha) alpha = score
@@ -340,8 +348,10 @@ export function quiescence(
   beta: number,
   halfMoveClock: number = 0,
   ply: number = 0,
-  repCtx?: RepetitionContext
+  repCtx?: RepetitionContext,
+  limits?: SearchLimits
 ): { score: number } {
+  checkLimits(limits)
   // 50-move rule tudi v quiescence (mat ima prednost pred remijem)
   if (halfMoveClock >= 100) {
     return drawOrMateAtBoundary(board, turn, rights, enPassant, ply)
@@ -354,14 +364,14 @@ export function quiescence(
     }
     repCtx.path.set(posKey, (repCtx.path.get(posKey) || 0) + 1)
     try {
-      result = quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx)
+      result = quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx, limits)
     } finally {
       const remaining = (repCtx.path.get(posKey) || 1) - 1
       if (remaining <= 0) repCtx.path.delete(posKey)
       else repCtx.path.set(posKey, remaining)
     }
   } else {
-    result = quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx)
+    result = quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx, limits)
   }
   return result.score === 0 ? { score: 0 } : result
 }
@@ -375,8 +385,10 @@ function quiescenceNode(
   beta: number,
   halfMoveClock: number,
   ply: number,
-  repCtx?: RepetitionContext
+  repCtx?: RepetitionContext,
+  limits?: SearchLimits
 ): { score: number } {
+  checkLimits(limits)
   alpha = Math.max(alpha, -INF)
   beta = Math.min(beta, INF)
   if (isInsufficientMaterial(board)) return { score: 0 }
@@ -388,6 +400,7 @@ function quiescenceNode(
       return { score: -(MATE - ply) }
     }
     for (const m of evasions) {
+      checkLimits(limits)
       const applied = applyEngineMove(board, m.from, m.to, rights, enPassant, {
         applyPromotion: true,
         promotionPiece: m.promotion ?? 'queen',
@@ -404,7 +417,8 @@ function quiescenceNode(
         -alpha,
         nextClock,
         ply + 1,
-        repCtx
+        repCtx,
+        limits
       ).score
       if (score >= beta) return { score: beta }
       if (score > alpha) alpha = score
@@ -421,6 +435,7 @@ function quiescenceNode(
   if (alpha < standPat) alpha = standPat
   const caps = genCaptureMoves(board, turn, rights, enPassant)
   for (const m of caps) {
+    checkLimits(limits)
     const applied = applyEngineMove(board, m.from, m.to, rights, enPassant, {
       applyPromotion: true,
       promotionPiece: m.promotion ?? 'queen',
@@ -437,7 +452,8 @@ function quiescenceNode(
       -alpha,
       nextClock,
       ply + 1,
-      repCtx
+      repCtx,
+      limits
     ).score
     if (score >= beta) return { score: beta }
     if (score > alpha) alpha = score

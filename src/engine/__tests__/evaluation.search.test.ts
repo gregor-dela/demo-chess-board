@@ -6,7 +6,7 @@ test('evaluate prefers material advantage', () => {
   const b = createEmptyBoard()
   // white queen vs none
   b[7][3] = { type: 'queen', color: 'white', hasMoved: false }
-  expect(evaluate(b, 'white', { white: { kingSide: true, queenSide: true }, black: { kingSide: true, queenSide: true } })).toBeGreaterThan(0)
+  expect(evaluate(b, 'white', 0)).toBeGreaterThan(0)
 })
 
 test('search returns a move when legal moves exist', () => {

@@ -93,7 +93,9 @@ function dangerFor(board: Board, kr: number, kc: number, color: PieceColor): num
     const p = board[r][c]
     if (p && p.color === enemy && p.type === 'knight') ring++
   }
-  const pr = enemy === 'white' ? -1 : 1
+  // An enemy pawn attacks [kr, kc] from one row behind its movement direction:
+  // white pawns move -1 (up), so they attack from kr + 1; black pawns move +1 (down), so they attack from kr - 1.
+  const pr = enemy === 'white' ? 1 : -1
   for (const dc of [-1, 1]) {
     const r = kr + pr, c = kc + dc
     if (!inBounds(r,c)) continue
@@ -139,7 +141,7 @@ function dangerFor(board: Board, kr: number, kc: number, color: PieceColor): num
   return s
 }
 
-function kingDanger(board: Board): number {
+export function kingDanger(board: Board): number {
   let wk: [number, number] | null = null
   let bk: [number, number] | null = null
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
@@ -253,7 +255,7 @@ function rookFileBonuses(board: Board): number {
 }
 
 
-function kingSafety(board: Board): number {
+export function kingSafety(board: Board): number {
   let wk: [number, number] | null = null
   let bk: [number, number] | null = null
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
@@ -266,7 +268,8 @@ function kingSafety(board: Board): number {
   let s = 0
   if (wk) {
     const [kr, kc] = wk
-    const shieldSquares: Array<[number, number]> = [[kr + 1, kc - 1], [kr + 1, kc], [kr + 1, kc + 1]]
+    // White pawns advance toward row 0 (rank 8), so the shield is one row ahead (kr - 1)
+    const shieldSquares: Array<[number, number]> = [[kr - 1, kc - 1], [kr - 1, kc], [kr - 1, kc + 1]]
     let shield = 0
     for (const [r, c] of shieldSquares) {
       if (r >= 0 && r < 8 && c >= 0 && c < 8) {
@@ -278,7 +281,8 @@ function kingSafety(board: Board): number {
   }
   if (bk) {
     const [kr, kc] = bk
-    const shieldSquares: Array<[number, number]> = [[kr - 1, kc - 1], [kr - 1, kc], [kr - 1, kc + 1]]
+    // Black pawns advance toward row 7 (rank 1), so the shield is one row ahead (kr + 1)
+    const shieldSquares: Array<[number, number]> = [[kr + 1, kc - 1], [kr + 1, kc], [kr + 1, kc + 1]]
     let shield = 0
     for (const [r, c] of shieldSquares) {
       if (r >= 0 && r < 8 && c >= 0 && c < 8) {

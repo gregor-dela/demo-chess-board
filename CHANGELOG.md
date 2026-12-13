@@ -83,6 +83,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - zabeleži pravilo angleške ključne besede `Closes #N` za samodejno zapiranje izdaj (AGENTS.md)
 - add implementation plan and design spec
 - pregled pravilnosti šahovske igre in načrt izboljšav zmogljivosti
+- podroben načrt popravkov šahovske igre in optimizacije iskanja
 
 ### Vzdrževanje
 - postopno dvigni pragove pokritosti na 90/85/90/90 (vmesni korak proti DoD v1.0)

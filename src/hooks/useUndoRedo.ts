@@ -15,13 +15,13 @@ export const useUndoRedo = (
   const undoMove = useCallback(() => {
     if (gameState.moveHistory.length === 0) return
     bumpAiVersion()
-    dispatch({ type: 'UNDO_MOVE' })
+    dispatch({ type: 'UNDO_MOVE', timestamp: new Date() })
   }, [dispatch, bumpAiVersion, gameState.moveHistory.length])
 
   const redoMove = useCallback(() => {
     if (gameState.redoHistory.length === 0) return
     bumpAiVersion()
-    dispatch({ type: 'REDO_MOVE' })
+    dispatch({ type: 'REDO_MOVE', timestamp: new Date() })
   }, [dispatch, bumpAiVersion, gameState.redoHistory.length])
 
   useEffect(() => {

@@ -17,6 +17,7 @@ const renderControls = (overrides: Partial<GameState>, onRetryAI = noop) => {
     onSetAiSettings: noop,
     onPreviewMove: noop,
     onSetBoardTheme: noop,
+    onSetClock: noop,
     onRetryAI,
   }
   return render(<GameControls {...props} />)

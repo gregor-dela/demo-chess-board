@@ -10,6 +10,7 @@ const defaultHandlers = {
   onSetAiSettings: () => {},
   onPreviewMove: () => {},
   onSetBoardTheme: () => {},
+  onSetClock: () => {},
   onRetryAI: () => {},
 }
 

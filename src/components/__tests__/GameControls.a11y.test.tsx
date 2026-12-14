@@ -17,6 +17,7 @@ describe('GameControls a11y live status', () => {
       onSetAiSettings: () => {},
       onPreviewMove: () => {},
       onSetBoardTheme: () => {},
+  onSetClock: () => {},
       onRetryAI: () => {},
     }
 

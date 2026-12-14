@@ -10,7 +10,15 @@ export interface EngineMove {
   to: Square;
   promotion?: PromotionPiece;
 }
-export type GameStatus = 'active' | 'check' | 'checkmate' | 'stalemate' | 'draw';
+export type GameStatus = 'active' | 'check' | 'checkmate' | 'stalemate' | 'draw' | 'timeout';
+
+export interface ChessClock {
+  initialMs: number;
+  whiteMs: number;
+  blackMs: number;
+  incrementMs: number;
+  deadline: number | null;
+}
 export type BoardOrientation = 'whiteBottom' | 'blackBottom';
 export type GameMode = 'pvp' | 'pvai';
 // Barvna tema šahovnice (issue #11).
@@ -50,6 +58,8 @@ export interface Move {
   // Draw tracking
   prevHalfMoveClock?: number;
   prevPositionCounts?: Record<string, number>;
+  // Clock before this move. Null when the game is untimed.
+  prevClock?: ChessClock | null;
 }
 
 // Board state (8x8 array)
@@ -135,6 +145,10 @@ export interface GameState {
   premove: Premove | null;
   // Zadnji dogodek premove za aria-live najavo; null, ko ni nič novega.
   premoveNotice: PremoveNotice | null;
+  // Null means the game has no clock. The deadline belongs to currentPlayer.
+  clock: ChessClock | null;
+  // Set when gameStatus is timeout.
+  flaggedPlayer: PieceColor | null;
 }
 
 // Component props interfaces
@@ -166,6 +180,7 @@ export interface GameControlsProps {
   onSetAiSettings: (settings: Partial<NonNullable<GameState['aiSettings']>>) => void;
   onPreviewMove: (move: MovePreview | null) => void;
   onSetBoardTheme: (theme: BoardTheme) => void;
+  onSetClock: (initialMs: number | null, incrementMs: number) => void;
   onRetryAI: () => void;
   onCancelPremove?: () => void;
 }
@@ -195,9 +210,10 @@ export type GameAction =
   | { type: 'COMPLETE_PROMOTION'; piece: PromotionPiece; timestamp: Date }
   | { type: 'CANCEL_PROMOTION' }
   | { type: 'CLEAR_PREMOVE' }
-  | { type: 'RESET_GAME' }
-  | { type: 'UNDO_MOVE' }
-  | { type: 'REDO_MOVE' }
+  | { type: 'RESET_GAME'; timestamp?: Date }
+  | { type: 'UNDO_MOVE'; timestamp?: Date }
+  | { type: 'REDO_MOVE'; timestamp?: Date }
+  | { type: 'SET_CLOCK'; initialMs: number | null; incrementMs: number; timestamp: Date }
   | { type: 'SET_VALID_MOVES'; moves: Square[] }
   | { type: 'UPDATE_GAME_STATUS'; status: GameStatus }
   | { type: 'SET_AI_THINKING'; value: boolean; revision: number }

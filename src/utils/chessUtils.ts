@@ -1,4 +1,4 @@
-import { PieceType, PieceColor, Square, ChessPiece, Board, CastlingRights, Move } from '../types/chess'
+import { PieceType, PieceColor, Square, ChessPiece, Board, CastlingRights, Move, ChessClock } from '../types/chess'
 import { BOARD_SIZE, getCoordinatesFromSquare, getSquareFromCoordinates, cloneBoard } from './board'
 import { effectiveEnPassant, isEnPassantMove } from './moveValidation'
 
@@ -158,6 +158,7 @@ export const buildMoveRecord = (args: {
   promotion?: PieceType
   prevHalfMoveClock?: number
   prevPositionCounts?: Record<string, number>
+  prevClock?: ChessClock | null
   timestamp?: Date
 }): Move => {
   const {
@@ -165,7 +166,7 @@ export const buildMoveRecord = (args: {
     prevHasMoved, prevCapturedHasMoved,
     prevCastlingRights, prevEnPassantTarget,
     isEnPassant, enPassantCaptureSquare, promotion,
-    prevHalfMoveClock, prevPositionCounts, timestamp,
+    prevHalfMoveClock, prevPositionCounts, prevClock, timestamp,
   } = args
   return {
     from,
@@ -183,6 +184,7 @@ export const buildMoveRecord = (args: {
     promotion,
     prevHalfMoveClock,
     prevPositionCounts,
+    prevClock,
   }
 }
 

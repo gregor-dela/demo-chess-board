@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react'
-import { BoardTheme, GameControlsProps, GameState } from '../types/chess'
+import React, { useEffect, useMemo, useState } from 'react'
+import { BoardTheme, GameControlsProps, GameState, PieceColor } from '../types/chess'
 import ConfirmationDialog from './ConfirmationDialog'
 import { formatPrincipalVariation } from '../utils/notation'
 import { BOARD_THEMES, getBoardThemePalette } from '../utils/boardThemes'
+import { CLOCK_PRESETS, formatClock, sideMs } from '../utils/clock'
 
 const PREMOVE_NOTICE_TEXT: Record<NonNullable<GameState['premoveNotice']>, string> = {
   set: 'Premove set',
@@ -44,6 +45,16 @@ function getStatusCopy(gameState: GameControlsProps['gameState']) {
         badgeLabel: 'Draw',
         badgeClassName: 'status-pill--muted',
       }
+    case 'timeout': {
+      const loser = gameState.flaggedPlayer === 'white' ? 'White' : 'Black'
+      const winner = gameState.flaggedPlayer === 'white' ? 'Black' : 'White'
+      return {
+        title: `${loser} lost on time`,
+        description: `${winner} wins on time.`,
+        badgeLabel: 'Time',
+        badgeClassName: 'status-pill--critical',
+      }
+    }
     case 'active':
     default:
       return {
@@ -53,6 +64,62 @@ function getStatusCopy(gameState: GameControlsProps['gameState']) {
         badgeClassName: 'status-pill--active',
       }
   }
+}
+
+const displayMs = (gameState: GameState, side: PieceColor, now: number): number => {
+  const clock = gameState.clock
+  if (!clock) return 0
+  const running = (gameState.gameStatus === 'active' || gameState.gameStatus === 'check')
+    && gameState.currentPlayer === side
+    && clock.deadline != null
+  if (!running || clock.deadline == null) return sideMs(clock, side)
+  return clock.deadline - now
+}
+
+const ClockReadout: React.FC<{
+  gameState: GameState
+  onSetClock: GameControlsProps['onSetClock']
+}> = ({ gameState, onSetClock }) => {
+  const [now, setNow] = useState(() => Date.now())
+  const running = !!gameState.clock?.deadline
+    && (gameState.gameStatus === 'active' || gameState.gameStatus === 'check')
+  useEffect(() => {
+    if (!running) return
+    const id = window.setInterval(() => setNow(Date.now()), 200)
+    return () => window.clearInterval(id)
+  }, [running])
+  const presetValue = gameState.clock
+    ? `${gameState.clock.initialMs}:${gameState.clock.incrementMs}`
+    : ''
+  return (
+    <div className="control-meta-row" data-testid="clock-readout">
+      <span data-testid="white-clock">White {gameState.clock ? formatClock(displayMs(gameState, 'white', now)) : '—'}</span>
+      <span data-testid="black-clock">Black {gameState.clock ? formatClock(displayMs(gameState, 'black', now)) : '—'}</span>
+      <label>
+        Time control
+        <select
+          aria-label="Time control"
+          value={presetValue}
+          disabled={gameState.moveHistory.length > 0}
+          onChange={(event) => {
+            if (!event.target.value) {
+              onSetClock(null, 0)
+              return
+            }
+            const preset = CLOCK_PRESETS.find((item) => `${item.initialMs}:${item.incrementMs}` === event.target.value)
+            if (preset) onSetClock(preset.initialMs, preset.incrementMs)
+          }}
+        >
+          <option value="">No clock</option>
+          {CLOCK_PRESETS.map((preset) => (
+            <option key={preset.id} value={`${preset.initialMs}:${preset.incrementMs}`}>
+              {preset.category} {preset.id}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  )
 }
 
 const GameControls: React.FC<GameControlsProps> = ({
@@ -65,6 +132,7 @@ const GameControls: React.FC<GameControlsProps> = ({
   onSetAiSettings,
   onPreviewMove,
   onSetBoardTheme,
+  onSetClock,
   onRetryAI,
   onCancelPremove,
 }) => {
@@ -145,6 +213,7 @@ const GameControls: React.FC<GameControlsProps> = ({
           <h3 className="control-card__title">{statusCopy.title}</h3>
           <p>{statusCopy.description}</p>
         </div>
+        <ClockReadout gameState={gameState} onSetClock={onSetClock} />
       </section>
 
       {(gameState.premove || gameState.premoveNotice) && (

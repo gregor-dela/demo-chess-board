@@ -33,7 +33,7 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
   const resetGame = useCallback(() => {
     bumpAiVersion()
     resetAIClient()
-    dispatch({ type: 'RESET_GAME' })
+    dispatch({ type: 'RESET_GAME', timestamp: new Date() })
   }, [bumpAiVersion, dispatch])
 
   const completePromotion = useCallback((piece: 'queen' | 'rook' | 'bishop' | 'knight') => {
@@ -74,6 +74,10 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     dispatch({ type: 'SET_BOARD_THEME', theme })
   }, [dispatch])
 
+  const setClock = useCallback((initialMs: number | null, incrementMs: number) => {
+    dispatch({ type: 'SET_CLOCK', initialMs, incrementMs, timestamp: new Date() })
+  }, [dispatch])
+
   const retryAI = useCallback(() => {
     bumpAiVersion()
     dispatch({ type: 'RETRY_AI' })
@@ -98,6 +102,7 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     setAiSettings,
     setPreviewMove,
     setBoardTheme,
+    setClock,
     retryAI,
     requestAiMove,
   }

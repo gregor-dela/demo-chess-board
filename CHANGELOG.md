@@ -136,6 +136,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - handle premove set/cancel/clear in game reducer
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
+- let spectators follow the stored game
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

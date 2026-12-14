@@ -1,8 +1,8 @@
 import { Board, PieceColor, CastlingRights, Square, ChessPiece, EngineMove } from '../types/chess'
-import { getValidMoves, getTacticalTargets, hasAnyLegalMoves, isKingInCheck, isInsufficientMaterial, findKingPosition } from '../utils/moveValidation'
+import { getValidMoves, getTacticalTargets, hasAnyLegalMoves, isKingInCheck, isInsufficientMaterial, findKingPosition, moveGivesCheck } from '../utils/moveValidation'
 import { evaluate, detectSimpleEndgame, pieceValues } from './evaluation'
 import { applyEngineMove, generatePositionKey, type EngineMoveResult } from '../utils/chessUtils'
-import { cloneBoard, getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
+import { getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
 import { zobristHash, TTBound, TTEntry } from './zobrist'
 import { checkLimits, type SearchLimits } from './searchLimits'
 
@@ -295,12 +295,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     const kill = (killers[depth] || []).some(k => k.from === m.from && k.to === m.to && k.promotion === m.promotion) ? 500 : 0
     const promoBonus = m.promotion ? pieceValues[m.promotion] - pieceValues.pawn : 0
     if (limits?.stats) limits.stats.orderingApplications++
-    const appliedBoard = applyEngineMove(board, m.from, m.to, rights, enPassant, {
-      applyPromotion: true,
-      promotionPiece: m.promotion ?? 'queen',
-    })?.board ?? cloneBoard(board)
-    // Nasprotnikov kralj se med našo potezo ne premakne → uporabimo znano polje (brez skena)
-    const givesCheck = isKingInCheck(appliedBoard, oppColor, oppKingSquare)
+    const givesCheck = moveGivesCheck(board, m.from, m.to, m.promotion, enPassant, oppColor, oppKingSquare)
     const checkBonus = givesCheck ? 300 : 0
     const pv = pvMove && pvMove.from === m.from && pvMove.to === m.to && pvMove.promotion === m.promotion ? 2000 : 0
     const friedLiverPenalty = (turn === 'black' && m.from === 'f6' && m.to === 'd5' && isFriedLiverPattern(board)) ? -5000 : 0

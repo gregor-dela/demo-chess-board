@@ -136,6 +136,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - handle premove set/cancel/clear in game reducer
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
+- sign in with Google or Apple
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

@@ -165,3 +165,56 @@ The four previously completed searches returned the same moves and scores. Bb5 f
 All five timed Bb5 runs finished depth five with `g8-e7` and +25 cp for White. Elapsed times were 840.59, 840.16, 840.13, 840.17 and 840.15 ms for an 840 ms effective budget.
 
 To check the timeout fallback directly, load `KIWIPETE_FEN` with an empty history and White playing the balanced style. Reset the table before each call to `computeBestMoveProgress(state, 3, 1200)`. The short history gives an 840 ms budget. Three local runs finished depth three in 389, 333 and 319 ms, all reporting `search`, `e2-a6` and +51 cp. The [bounded regression](../../src/engine/__tests__/search.performance.test.ts) checks that the first full-window iteration finishes within 15,000 counted visits independently of the timed samples.
+
+## Table reuse
+
+A score or a bound cutoff is reused only when the repetition history, the path counts, and the half-move clock match. A null-move entry keeps the `null:` prefix, so it cannot satisfy a real node. Mate and stalemate entries stay position-wide. When the score is not reusable, a stored move can still order the node. The search token no longer partitions the table. The history is stored once as a short token; each entry keeps that token plus the path.
+
+Counters are `ttPositionHits`, `ttScoreReuses`, `ttCutoffs`, and `ttOrderingOnly`. Useful share is `(score reuses + cutoffs) / position hits`.
+
+Environment for this run: Node.js `v22.24.0`, 4 vCPUs, `Intel(R) Xeon(R) Processor`. `npm run bench:chess`.
+
+### Fresh table, depth 4 (1 warm-up + 7 measured runs)
+
+Moves, scores, and node counts match the post-review run. Most hits only order a move.
+
+| Position | Move | Score | Nodes | Hits | Score reuses | Cutoffs | Ordering only | Useful share | Median (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `initial` | `b1-c3` | 0 | 516 | 126 | 0 | 5 | 121 | 0.040 | **93.55** |
+| `bb5` | `g8-e7` | -25 | 1254 | 425 | 0 | 11 | 414 | 0.026 | **397.95** |
+| `rook-knight-middlegame` | `e1-e8` | 119 | 183 | 4 | 0 | 0 | 4 | 0 | **29.36** |
+| `rook-endgame` | `a1-a3` | 10646 | 984 | 483 | 0 | 50 | 433 | 0.104 | **95.86** |
+| `kiwipete` | `e2-a6` | 51 | 1403 | 364 | 0 | 19 | 345 | 0.052 | **1292.05** |
+| `kiwipete-censored` | incomplete | — | 140 | 9 | 0 | 0 | 9 | 0 | **433.27** |
+
+Fresh-table samples (ms): initial `104.32, 96.06, 93.51, 92.73, 94.32, 93.55, 92.68`; bb5 `397.95, 418.12, 403.33, 396.52, 400.99, 395.42, 394.44`; rook-knight `30.44, 29.36, 31.1, 31.02, 29.24, 28.4, 28.67`; rook endgame `98.75, 95.93, 95.33, 95.32, 95.46, 95.93, 95.86`; kiwipete `1289.83, 1561.34, 1441.45, 1321.15, 1290.96, 1292.05, 1284.54`; censored `434.39, 431.72, 432.61, 433.15, 435.15, 434.61, 433.27`.
+
+### Same position searched again (depth 4, three warm runs)
+
+The second search returns the stored root score. Nodes fall to 1 and the useful share is 1.
+
+| Position | Cold (ms) | Warm median (ms) | Cold nodes | Warm nodes |
+| --- | ---: | ---: | ---: | ---: |
+| `initial` | 106.40 | **0.01** | 516 | 1 |
+| `bb5` | 417.60 | **0.01** | 1254 | 1 |
+| `rook-knight-middlegame` | 28.73 | **0.01** | 183 | 1 |
+| `rook-endgame` | 97.07 | **0.01** | 984 | 1 |
+
+### Successive depths 1–4, then one move later
+
+The depth-4 score matches a cold search. Shallower entries mostly order; a few cut off. After one move the score still matches a cold search of the new position. The previous line's move orders the new search. The rook endgame visited more nodes; the other three visited fewer.
+
+| Position | Successive nodes | Successive hits | Score reuses | Cutoffs | Ordering only | Useful share | After-move nodes | Cold nodes after the move | After-move ordering |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `initial` | 222 | 53 | 0 | 0 | 53 | 0 | 315 | 434 | 63 |
+| `bb5` | 532 | 155 | 0 | 4 | 151 | 0.026 | 460 | 1066 | 136 |
+| `rook-knight-middlegame` | 148 | 63 | 0 | 26 | 33 | 0.413 | 111 | 193 | 45 |
+| `rook-endgame` | 489 | 227 | 0 | 14 | 213 | 0.062 | 468 | 424 | 315 |
+
+### Timed Bb5, depth limit 6, 840 ms budget
+
+Five fresh-table runs stayed on the budget: `840.38, 840.12, 840.22, 840.25, 840.16` ms, move `g8-e7`, +25 cp. Four finished depth 5 and one finished depth 4.
+
+Five runs that kept the table: `840.30` (depth 5, +25), `840.17` (depth 5, +25), `83.26` (depth 6, +55), `6.75` (depth 6, +55), `6.89` (depth 6, +55). The move stayed `g8-e7`.
+
+**Decision** — Keep the shared score. A repeated search of the same draw state drops to the root entry, and a warm table lets the timed search finish depth 6. Scores, moves, and principal variations stay tied to the draw state that produced them.

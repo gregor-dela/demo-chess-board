@@ -3,6 +3,7 @@ import { BoardTheme, GameControlsProps, GameState } from '../types/chess'
 import ConfirmationDialog from './ConfirmationDialog'
 import { formatPrincipalVariation } from '../utils/notation'
 import { BOARD_THEMES, getBoardThemePalette } from '../utils/boardThemes'
+import { exportPgn, importPgn } from '../utils/pgn'
 
 const PREMOVE_NOTICE_TEXT: Record<NonNullable<GameState['premoveNotice']>, string> = {
   set: 'Premove set',
@@ -67,8 +68,11 @@ const GameControls: React.FC<GameControlsProps> = ({
   onSetBoardTheme,
   onRetryAI,
   onCancelPremove,
+  onLoadGame,
 }) => {
   const [showResetDialog, setShowResetDialog] = useState(false)
+  const [pgnText, setPgnText] = useState('')
+  const [pgnError, setPgnError] = useState<string | null>(null)
   const statusCopy = getStatusCopy(gameState)
   const currentModeLabel = gameState.mode === 'pvai' ? 'Player vs AI' : 'Player vs Player'
   const aiSettings = gameState.aiSettings
@@ -79,6 +83,37 @@ const GameControls: React.FC<GameControlsProps> = ({
     setShowResetDialog(false)
   }
   const handleCancelReset = () => setShowResetDialog(false)
+
+  const loadPgnText = (text: string) => {
+    const result = importPgn(text)
+    if (!result.ok) {
+      setPgnError(result.error)
+      return
+    }
+    setPgnError(null)
+    onLoadGame?.(result.game)
+  }
+
+  const handleImportPgn = () => loadPgnText(pgnText)
+
+  const handleExportPgn = () => {
+    setPgnError(null)
+    setPgnText(exportedPgn)
+  }
+
+  const handlePgnFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const text = String(reader.result ?? '')
+      setPgnText(text)
+      loadPgnText(text)
+    }
+    reader.onerror = () => setPgnError('The PGN file could not be read.')
+    reader.readAsText(file)
+  }
 
   const difficultyLabel = (depth: number): string => {
     if (depth <= 1) return 'Easy'
@@ -104,6 +139,7 @@ const GameControls: React.FC<GameControlsProps> = ({
 
   const formatSeconds = (ms: number): string => `${(ms / 1000).toFixed(1)}s`
 
+  const exportedPgn = useMemo(() => exportPgn(gameState), [gameState])
   const aiProgress = gameState.aiProgress
   // Formatiranje PV vrstice (SAN) je razmeroma drago; memoiziramo ga, da se ne
   // preračunava ob vsakem re-renderju panelu (npr. ob predogledu poteze).
@@ -370,6 +406,51 @@ const GameControls: React.FC<GameControlsProps> = ({
             })
           )}
         </div>
+      </section>
+
+      <section className="control-card" aria-labelledby="pgn-title">
+        <p className="control-card__eyebrow">Portable game</p>
+        <h2 id="pgn-title" className="control-section-title">PGN</h2>
+        <p>Undo and redo step through the loaded game.</p>
+        <label htmlFor="pgn-text" className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-200">
+          PGN
+        </label>
+        <textarea
+          id="pgn-text"
+          value={pgnText}
+          onChange={(event) => setPgnText(event.target.value)}
+          rows={6}
+          spellCheck={false}
+          className="mt-2 w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+        />
+        {pgnError && (
+          <p role="alert" className="mt-2 text-sm text-rose-200">{pgnError}</p>
+        )}
+        <div className="control-button-stack">
+          <button type="button" onClick={handleImportPgn} className="control-button control-button--primary">
+            Import PGN
+          </button>
+          <button type="button" onClick={handleExportPgn} className="control-button control-button--secondary">
+            Export PGN
+          </button>
+          <a
+            className="control-button control-button--secondary"
+            href={`data:text/plain;charset=utf-8,${encodeURIComponent(exportedPgn)}`}
+            download="game.pgn"
+          >
+            Download PGN
+          </a>
+        </div>
+        <label htmlFor="pgn-file" className="mt-3 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-200">
+          Import PGN file
+          <input
+            id="pgn-file"
+            type="file"
+            accept=".pgn,text/plain"
+            onChange={handlePgnFile}
+            className="mt-2 block w-full text-sm text-slate-100"
+          />
+        </label>
       </section>
 
       <section className="control-card control-card--danger">

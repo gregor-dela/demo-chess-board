@@ -73,6 +73,41 @@ export interface Premove {
 // Zadnji dogodek premove za dostopno (aria-live) najavo.
 export type PremoveNotice = 'set' | 'cancelled' | 'discarded' | 'played';
 
+// Sedem obveznih PGN oznak, brez rezultata (ta se izračuna iz pozicije).
+export interface PgnHeaders {
+  event: string;
+  site: string;
+  date: string;
+  round: string;
+  white: string;
+  black: string;
+}
+
+export const DEFAULT_PGN_HEADERS: PgnHeaders = {
+  event: '?',
+  site: '?',
+  date: '????.??.??',
+  round: '?',
+  white: '?',
+  black: '?',
+};
+
+// Pozicija, ki jo uvoz PGN zamenja v trenutni partiji.
+export interface LoadedGame {
+  board: Board;
+  currentPlayer: PieceColor;
+  moveHistory: Move[];
+  gameStatus: GameStatus;
+  isInCheck: boolean;
+  castlingRights: CastlingRights;
+  enPassantTarget: Square | null;
+  halfMoveClock: number;
+  positionCounts: Record<string, number>;
+  pgnHeaders: PgnHeaders;
+  startFen: string | null;
+  startFullMove: number;
+}
+
 // Predogled poteze iz zgodovine (issue #13): ob hoveru/fokusu vrstice zgodovine
 // se izvorno in ciljno polje označita na plošči.
 export interface MovePreview {
@@ -135,6 +170,12 @@ export interface GameState {
   premove: Premove | null;
   // Zadnji dogodek premove za aria-live najavo; null, ko ni nič novega.
   premoveNotice: PremoveNotice | null;
+  // Oznake PGN za izvoz. Rezultat ni shranjen, ker sledi statusu partije.
+  pgnHeaders: PgnHeaders;
+  // Začetni FEN, kadar partija ni začela iz standardne postavitve. null pomeni standard.
+  startFen: string | null;
+  // Številka polne poteze prve polpoteze v datoteki.
+  startFullMove: number;
 }
 
 // Component props interfaces
@@ -168,6 +209,7 @@ export interface GameControlsProps {
   onSetBoardTheme: (theme: BoardTheme) => void;
   onRetryAI: () => void;
   onCancelPremove?: () => void;
+  onLoadGame?: (game: LoadedGame) => void;
 }
 
 
@@ -205,6 +247,7 @@ export type GameAction =
   | { type: 'AI_FAILED'; revision: number; message: string }
   | { type: 'RETRY_AI' }
   | { type: 'SET_BOARD_THEME'; theme: BoardTheme }
+  | { type: 'LOAD_GAME'; game: LoadedGame }
   | { type: 'TOGGLE_ORIENTATION' }
   | { type: 'TOGGLE_MODE' }
   | { type: 'SET_AI_SETTINGS'; settings: Partial<NonNullable<GameState['aiSettings']>> };

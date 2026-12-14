@@ -19,7 +19,8 @@ A fully functional chess game built with React, TypeScript, and Tailwind CSS. Fe
 - **Endgame Detection**:
   - Automatic detection of checkmate, stalemate, and draw (threefold repetition, 50-move rule)
   - "Check!" warning while the game is active
-- **Move Notation**: Move history uses Standard Algebraic Notation (SAN) with disambiguation, captures, castling, and check/checkmate indicators
+- **Move Notation**: Move history uses Standard Algebraic Notation (SAN) with disambiguation, captures, castling, and check/checkmate indicators. En passant is shown as `exd6 e.p.`
+- **PGN import and export**: Paste a game or choose a `.pgn` file to load the main line, then step through it with undo and redo. Export copies the current game into the PGN field, and Download saves `game.pgn`. The file writes en passant as `exd6`. A variation is rejected and the board stays as it was
 - **Visual Feedback**: 
   - Highlighted selected pieces
   - Valid move indicators

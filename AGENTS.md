@@ -53,7 +53,7 @@ This file provides guidance to agents when working with code in this repository.
   - src/main.tsx mounts <App />; App renders <ChessGame /> as the main container
   - ChessGame composes:
     - ChessBoard: renders the 8x8 board grid with rank/file labels; supports board orientation; highlights selection, valid moves, last move, and the previewed move (from/to squares of the history row under hover/focus); exposes role=group and squares as role=button with accessible names; applies the selected board theme via CSS variables (--board-light/--board-dark) and a data-board-theme attribute; selects a piece immediately on a left mouse press (pointerdown) for chess.com-like responsiveness; supports keyboard (Enter/Space) and touch tap-to-move
-    - GameControls: shows current player, game status (active/check/checkmate/stalemate/draw), mode, AI thinking indicator with live search progress card (depth, eval in cp, PV line in SAN, elapsed time), and move history in SAN as focusable rows that preview the move on hover/focus (onPreviewMove); provides Reset (with confirmation), Undo, Redo, orientation toggle, mode toggle, and a board-theme picker (onSetBoardTheme)
+    - GameControls: shows current player, game status (active/check/checkmate/stalemate/draw), mode, AI thinking indicator with live search progress card (depth, eval in cp, PV line in SAN, elapsed time), and move history in SAN as focusable rows that preview the move on hover/focus (onPreviewMove); provides Reset (with confirmation), Undo, Redo, orientation toggle, mode toggle, a board-theme picker (onSetBoardTheme), and PGN import (text or `.pgn` file) plus export and download
     - ConfirmationDialog: reusable modal for reset confirmation with keyboard accessibility
     - PromotionDialog: accessible modal for pawn promotion selection (Queen/Rook/Bishop/Knight) with focus trap, keyboard navigation, and Escape to cancel
     - ErrorBoundary: wraps the board grid to handle rendering errors gracefully
@@ -82,7 +82,8 @@ This file provides guidance to agents when working with code in this repository.
     - En passant target calculation: computeEnPassantTarget()
     - Input validation: isValidDragData(), sanitizeSquareInput() for robust drag-and-drop
     - Move record + repetition helpers: buildMoveRecord(), generatePositionKey()
-    - generateAlgebraicNotation(): creates Standard Algebraic Notation for moves with disambiguation, captures, check/checkmate indicators
+    - generateAlgebraicNotation(): creates Standard Algebraic Notation for moves with disambiguation, captures, check/checkmate indicators. On-screen en passant keeps the `e.p.` suffix
+ - `src/utils/pgn.ts` imports and exports the main line and the game result. The file writes en passant without `e.p.` A variation is rejected before the current game changes. `src/utils/fen.ts` `loadFen` reads all six FEN fields (halfmove clock and fullmove number included) for the starting position of a replay
   - src/utils/boardThemes.ts
     - BOARD_THEMES: five board palettes (classic, emerald, ocean, amethyst, slate) with light/dark colors
     - getBoardThemePalette(id): returns the palette for a theme id, falling back to DEFAULT_BOARD_THEME (classic) for unknown ids

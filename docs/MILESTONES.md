@@ -101,7 +101,8 @@ _Vsebuje predhodne opravke: CODE_SMELLS (popravki), UX izboljšave, refactor eng
 - **Opis**: Iz šahovnice za "igranje" napraviš še coach orodje.
 - **Vključi**:
   - [ ] Analysis board: poljubno urejanje pozicij (vklopi "setup mode")
-  - [ ] PGN import/export (screenshot PGN → OCR → board position = "šahaško fotografijo naložiš")
+  - [x] PGN import/export (glavna linija, rezultat in replay z undo/redo)
+  - [ ] OCR board iz fotografije (ločeno od PGN)
   - [ ] Engine analiza + prikaz VRSTICE potez (Principle Variation) z barvami:
     - ⟳ Zmožnik premik (Engine Top-1)
     - ⚠️ Manjša napaka (Inaccuracy)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BoardTheme, GameState, MovePreview } from '../types/chess'
+import { BoardTheme, GameState, LoadedGame, MovePreview } from '../types/chess'
 import { resetAIClient } from '../engine/aiClient'
 import { initialGameState } from './gameReducer'
 import { useGameState } from './useGameState'
@@ -79,6 +79,12 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     dispatch({ type: 'RETRY_AI' })
   }, [bumpAiVersion, dispatch])
 
+  const loadGame = useCallback((game: LoadedGame) => {
+    bumpAiVersion()
+    resetAIClient()
+    dispatch({ type: 'LOAD_GAME', game })
+  }, [bumpAiVersion, dispatch])
+
   return {
     gameState,
     previewMove,
@@ -99,6 +105,7 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     setPreviewMove,
     setBoardTheme,
     retryAI,
+    loadGame,
     requestAiMove,
   }
 }

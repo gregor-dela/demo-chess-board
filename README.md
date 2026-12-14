@@ -140,6 +140,7 @@ src/
 6. **Game controls** let you reset the game, undo or redo a turn, switch modes and flip the board. If the engine cannot finish a turn, choose **Retry AI move** to try again.
 7. **Promotion** lets you choose a queen, rook, bishop or knight when your pawn reaches the back rank. Press Enter or Space to activate the focused button, or Escape to cancel. AI moves and premoves promote to queens automatically.
 8. **Premoves** let you queue one move while the AI thinks. Press Escape on the board to cancel. The move plays only if it is legal after the AI reply.
+9. **Player profile**: Sign in with Google or Apple. The profile stays in this browser. Set `VITE_GOOGLE_CLIENT_ID` and `VITE_APPLE_CLIENT_ID` to the web client ids. Apple uses the site origin as the redirect URI and opens a popup. Google opens an account popup and reads the profile from Google.
 
 ## Game Rules Implemented
 

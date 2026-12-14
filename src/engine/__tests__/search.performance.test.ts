@@ -188,7 +188,7 @@ describe('[CS-015] Performance: search optimizacija - Issue #8', () => {
           0,
           0,
           { history: {}, path: new Map() },
-          { deadline: Number.POSITIVE_INFINITY, now: () => 0, stats }
+          { deadline: Number.POSITIVE_INFINITY, now: () => 0, stats, profilePositionKeys: true }
         )
         return { res, stats }
       }
@@ -201,8 +201,24 @@ describe('[CS-015] Performance: search optimizacija - Issue #8', () => {
       expect(first.stats.evaluations).toBeGreaterThan(0)
       expect(first.stats.orderingApplications).toBeGreaterThan(0)
       expect(first.stats.searchedApplications).toBeGreaterThan(0)
+      expect(first.stats.positionKeyCalls).toBeGreaterThan(0)
+      expect(first.stats.quiescencePositionKeyCalls).toBeGreaterThan(0)
+      expect(first.stats.quiescencePositionKeyCalls).toBeLessThan(first.stats.positionKeyCalls)
+      expect(first.stats.effectiveEnPassantCalls).toBe(first.stats.positionKeyCalls)
+      expect(first.stats.positionKeyMs).toBeGreaterThanOrEqual(first.stats.effectiveEnPassantMs)
+      expect(first.stats.effectiveEnPassantMs).toBeGreaterThanOrEqual(0)
       expect(second.res).toEqual(first.res)
-      expect(second.stats).toEqual(first.stats)
+      const countsOnly = (stats: typeof first.stats) => ({
+        nodes: stats.nodes,
+        qNodes: stats.qNodes,
+        evaluations: stats.evaluations,
+        orderingApplications: stats.orderingApplications,
+        searchedApplications: stats.searchedApplications,
+        positionKeyCalls: stats.positionKeyCalls,
+        quiescencePositionKeyCalls: stats.quiescencePositionKeyCalls,
+        effectiveEnPassantCalls: stats.effectiveEnPassantCalls,
+      })
+      expect(countsOnly(second.stats)).toEqual(countsOnly(first.stats))
 
       // Unchanged result when counters are disabled
       resetSearchGlobals()

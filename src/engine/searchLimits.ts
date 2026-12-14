@@ -16,6 +16,11 @@ export interface SearchStats {
   evaluations: number
   orderingApplications: number
   searchedApplications: number
+  positionKeyCalls: number
+  quiescencePositionKeyCalls: number
+  effectiveEnPassantCalls: number
+  positionKeyMs: number
+  effectiveEnPassantMs: number
 }
 
 export function createSearchStats(): SearchStats {
@@ -25,6 +30,11 @@ export function createSearchStats(): SearchStats {
     evaluations: 0,
     orderingApplications: 0,
     searchedApplications: 0,
+    positionKeyCalls: 0,
+    quiescencePositionKeyCalls: 0,
+    effectiveEnPassantCalls: 0,
+    positionKeyMs: 0,
+    effectiveEnPassantMs: 0,
   }
 }
 
@@ -36,6 +46,8 @@ export interface SearchLimits {
   disableLmr?: boolean
   stats?: SearchStats
   maxNodes?: number
+  /** Sample the clock around repetition keys. Leave this off for timing runs. */
+  profilePositionKeys?: boolean
 }
 
 export class SearchInterruptedError extends Error {

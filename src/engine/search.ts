@@ -4,7 +4,7 @@ import { evaluate, detectSimpleEndgame, pieceValues } from './evaluation'
 import { applyEngineMove, generatePositionKey, type EngineMoveResult } from '../utils/chessUtils'
 import { cloneBoard, getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
 import { zobristHash, TTBound, TTEntry } from './zobrist'
-import { checkLimits, type SearchLimits } from './searchLimits'
+import { checkLimits, type SearchLimits, type SearchStats } from './searchLimits'
 
 
 function isViennaGambitPattern(board: Board): boolean {
@@ -77,6 +77,23 @@ function orderQuiescenceMoves(board: Board, moves: EngineMove[], enPassant: Squa
 
 export function captureOrderScore(victim: ChessPiece, mover: ChessPiece): number {
   return 1000 + pieceValues[victim.type] - pieceValues[mover.type]
+}
+
+function readPositionKey(
+  board: Board,
+  turn: PieceColor,
+  rights: CastlingRights,
+  enPassant: Square | null,
+  stats: SearchStats | undefined,
+  quiescence: boolean,
+  profile: boolean
+): string {
+  const key = generatePositionKey(board, turn, rights, enPassant, profile ? stats : undefined)
+  if (stats) {
+    stats.positionKeyCalls += 1
+    if (quiescence) stats.quiescencePositionKeyCalls += 1
+  }
+  return key
 }
 
 const MATE = 100000
@@ -184,7 +201,7 @@ export function search(board: Board, turn: PieceColor, rights: CastlingRights, e
   }
   let result: { score: number, move?: EngineMove }
   if (repCtx && ply > 0) {
-    const posKey = generatePositionKey(board, turn, rights, enPassant)
+    const posKey = readPositionKey(board, turn, rights, enPassant, limits?.stats, depth === 0, Boolean(limits?.profilePositionKeys))
     // Threefold repetition: draw when this position has already occurred twice
     // (root at ply 0 is already counted in repCtx.history and is not added to path).
     if (isRepetitionDraw(posKey, repCtx)) {
@@ -394,7 +411,7 @@ export function quiescence(
   }
   let result: { score: number }
   if (repCtx && ply > 0) {
-    const posKey = generatePositionKey(board, turn, rights, enPassant)
+    const posKey = readPositionKey(board, turn, rights, enPassant, limits?.stats, true, Boolean(limits?.profilePositionKeys))
     if (isRepetitionDraw(posKey, repCtx)) {
       return drawOrMateAtBoundary(board, turn, rights, enPassant, ply)
     }

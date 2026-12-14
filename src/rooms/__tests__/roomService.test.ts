@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { getPieceAtSquare } from '../../utils/board'
 import { position } from '../../test/chessTestUtils'
 import type { PieceColor, Square } from '../../types/chess'
-import { isRoomPin, verifyPin } from '../pin'
+import { hashPin, isRoomPin, verifyPin } from '../pin'
 import { isRoomCode } from '../code'
 import { outcomeOf } from '../rules'
 import { RoomService } from '../service'
@@ -56,6 +56,9 @@ describe('play rooms', () => {
     expect(await verifyPin(PIN, 'abcd.00')).toBe(false)
     expect(await verifyPin(PIN, 'aa.bb.cc')).toBe(false)
     expect(await verifyPin(PIN, 'ZZ.ab')).toBe(false)
+    expect(await hashPin(PIN, 'ab'.repeat(16))).toBe(
+      `${'ab'.repeat(16)}.6888bb2080e7c6535a286fa6638483a685ad14948449b87c5710792202918e8c`,
+    )
     expect(JSON.stringify(created.view)).not.toContain('pinHash')
   })
 

@@ -1,6 +1,6 @@
 import { assessMoveLatency } from './latency'
 import { resolveAttendance } from './attendance'
-import type { Attendance } from './attendance'
+import type { Attendance, GameSeats } from './attendance'
 import type { MoveHint } from './moves'
 import type { GameState } from '../types/chess'
 import type { GameStore } from './store'
@@ -10,6 +10,7 @@ export interface BoardClient {
   playerId: string | null
   attendance: Attendance
   revision: number
+  seats: GameSeats
   state: GameState
   paintCount: number
   latencyMs: number | null
@@ -25,6 +26,7 @@ export function openBoard(store: GameStore, gameId: string, playerId: string | n
     attendance: resolveAttendance(game.seats, playerId),
     revision: game.revision,
     state: game.state,
+    seats: game.seats,
     paintCount: 0,
     latencyMs: null,
     withinTarget: null,
@@ -55,6 +57,7 @@ export function receiveHint(
       attendance: resolveAttendance(game.seats, board.playerId),
       revision: game.revision,
       state: game.state,
+      seats: game.seats,
       paintCount: board.paintCount + 1,
       latencyMs: assessment.latencyMs,
       withinTarget: assessment.withinTarget,
@@ -75,7 +78,10 @@ export function refreshFromStore(
       attendance: resolveAttendance(game.seats, board.playerId),
       revision: game.revision,
       state: game.state,
+      seats: game.seats,
       paintCount: board.paintCount + 1,
+      latencyMs: null,
+      withinTarget: null,
     },
   }
 }

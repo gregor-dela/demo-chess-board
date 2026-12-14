@@ -246,6 +246,66 @@ describe('SpectatorTable', () => {
     expect(screen.getByRole('heading', { name: 'You play White' })).toBeInTheDocument()
   })
 
+  it('lets a spectator take the empty black seat and answer e4', async () => {
+    const user = userEvent.setup()
+    const store = new MemoryGameStore()
+    const bus = createMemoryHintBus()
+    createWatchedGame(store, { id: 'abcd1234', whiteId })
+    render(
+      <>
+        <SpectatorTable gameId="abcd1234" playerId={whiteId} store={store} bus={bus} />
+        <SpectatorTable gameId="abcd1234" playerId={blackId} store={store} bus={bus} />
+      </>
+    )
+    await user.click(screen.getByRole('button', { name: 'Sit as Black' }))
+    expect(screen.getByRole('heading', { name: 'You play Black' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sit as Black' })).not.toBeInTheDocument()
+
+    await user.click(screen.getAllByLabelText(/e2 white pawn/i)[0])
+    await user.click(screen.getAllByLabelText(/e4 empty/i)[0])
+    await user.click(screen.getAllByLabelText(/e7 black pawn/i)[1])
+    await user.click(screen.getAllByLabelText(/e5 empty/i)[1])
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['e4', 'e5', 'e4', 'e5'])
+  })
+
+  it('drops a selection when the watched game changes at the same revision', async () => {
+    const user = userEvent.setup()
+    const store = new MemoryGameStore()
+    const bus = createMemoryHintBus()
+    createWatchedGame(store, { id: 'gameone1', whiteId })
+    createWatchedGame(store, { id: 'gametwo2', whiteId })
+    const view = render(<SpectatorTable gameId="gameone1" playerId={whiteId} store={store} bus={bus} />)
+    await user.click(screen.getByLabelText(/e2 white pawn/i))
+    expect(screen.getByLabelText(/e2 white pawn/i)).toHaveAttribute('aria-pressed', 'true')
+    view.rerender(<SpectatorTable gameId="gametwo2" playerId={whiteId} store={store} bus={bus} />)
+    expect(screen.getByLabelText(/e2 white pawn/i)).not.toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('closes promotion when the stored game has moved on', async () => {
+    const user = userEvent.setup()
+    const store = new MemoryGameStore()
+    const state = position({
+      e7: { type: 'pawn', color: 'white', hasMoved: true },
+      a1: { type: 'king', color: 'white', hasMoved: true },
+      a8: { type: 'king', color: 'black', hasMoved: true },
+    })
+    createWatchedGame(store, { id: 'promote1', whiteId, state })
+    render(<SpectatorTable gameId="promote1" playerId={whiteId} store={store} bus={createMemoryHintBus()} />)
+    await user.click(screen.getByLabelText(/e7 white pawn/i))
+    await user.click(screen.getByLabelText(/e8 empty/i))
+    expect(screen.getByRole('dialog', { name: 'Promote Pawn' })).toBeInTheDocument()
+    const game = store.read('promote1')
+    if (!game) throw new Error('setup')
+    store.compareAndSwap('promote1', game.revision, {
+      ...game,
+      revision: game.revision + 1,
+      state: { ...game.state, currentPlayer: 'black' },
+    })
+    await user.click(screen.getByRole('button', { name: 'White Queen' }))
+    expect(screen.queryByRole('dialog', { name: 'Promote Pawn' })).not.toBeInTheDocument()
+    expect(store.read('promote1')?.state.currentPlayer).toBe('black')
+  })
+
   it('has no accessibility violations', async () => {
     const store = new MemoryGameStore()
     createWatchedGame(store, { id: 'abcd1234', whiteId })

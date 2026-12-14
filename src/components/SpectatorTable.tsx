@@ -7,7 +7,7 @@ import type { PieceColor, PromotionPiece, Square } from '../types/chess'
 import { browserGameStore, browserHintBus } from '../spectators/browser'
 import { copyText } from '../spectators/copy'
 import { openBoard, receiveHint, refreshFromStore, type BoardClient } from '../spectators/follow'
-import { submitMove, type SubmitResult } from '../spectators/moves'
+import { claimSeat, submitMove, type SubmitResult } from '../spectators/moves'
 import { loadOrCreatePlayerId } from '../spectators/playerId'
 import { watchUrl } from '../spectators/route'
 import type { GameStore } from '../spectators/store'
@@ -99,7 +99,7 @@ const SpectatorTable: React.FC<SpectatorTableProps> = ({
     setSelectedSquare(null)
     setValidMoves([])
     setPending(null)
-  }, [revision])
+  }, [gameId, revision])
 
   const display = useMemo(() => {
     if (!board) return null
@@ -190,8 +190,16 @@ const SpectatorTable: React.FC<SpectatorTableProps> = ({
     if (result.ok) {
       busRef.current?.publish(result.hint)
       setBoard(openBoard(gameStore, gameId, playerId))
-      setPending(null)
     }
+    setPending(null)
+    if (!result.ok) {
+      setBoard((current) => (current ? refreshFromStore(gameStore, current).board : current))
+    }
+  }
+
+  const sitAsBlack = () => {
+    const result = claimSeat(gameStore, { gameId, playerId, seat: 'black' })
+    if (result.ok) setBoard(openBoard(gameStore, gameId, playerId))
   }
 
   return (
@@ -221,6 +229,11 @@ const SpectatorTable: React.FC<SpectatorTableProps> = ({
               </p>
             )}
           </div>
+          {board.attendance === 'spectator' && board.seats.black === null && (
+            <button type="button" className="control-button control-button--primary" onClick={sitAsBlack}>
+              Sit as Black
+            </button>
+          )}
           {board.state.moveHistory.length > 0 && (
             <ol aria-label="Moves" className="mt-3 space-y-1 text-sm text-slate-200">
               {board.state.moveHistory.map((move, index) => (

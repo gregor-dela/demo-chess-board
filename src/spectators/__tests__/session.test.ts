@@ -1,7 +1,7 @@
 import { getPieceAtSquare } from '../../utils/board'
 import { position } from '../../test/chessTestUtils'
 import { MOVE_LATENCY_TARGET_MS } from '../latency'
-import { createWatchedGame, submitMove } from '../moves'
+import { claimSeat, createWatchedGame, submitMove } from '../moves'
 import { openBoard, receiveHint, refreshFromStore } from '../follow'
 import { MemoryGameStore, type GameStore } from '../store'
 
@@ -275,6 +275,61 @@ describe('watched game session', () => {
     const again = refreshFromStore(store, refreshed.board)
     expect(again.status).toBe('unchanged')
     expect(again.board.paintCount).toBe(refreshed.board.paintCount)
+  })
+
+  it('clears a previous latency when a missed event is read from the store', () => {
+    const { store, id } = createTable()
+    const spectator = openBoard(store, id, null)
+    const first = submitMove(store, { gameId: id, playerId: whiteId, from: 'e2', to: 'e4', now: 1_000 })
+    if (!first.ok || !spectator) throw new Error('setup')
+    const painted = receiveHint(store, spectator, first.hint, 1_040)
+    expect(painted.board.latencyMs).toBe(40)
+    const second = submitMove(store, { gameId: id, playerId: blackId, from: 'e7', to: 'e5', now: 2_000 })
+    if (!second.ok) throw new Error('setup')
+    const refreshed = refreshFromStore(store, painted.board)
+    expect(refreshed.board.revision).toBe(2)
+    expect(refreshed.board.latencyMs).toBeNull()
+    expect(refreshed.board.withinTarget).toBeNull()
+  })
+
+  it('lets a second player take the empty black seat and answer', () => {
+    const store = new MemoryGameStore()
+    const id = 'seatblk1'
+    createWatchedGame(store, { id, whiteId })
+    const claimed = claimSeat(store, { gameId: id, playerId: blackId, seat: 'black' })
+    expect(claimed.ok).toBe(true)
+    if (!claimed.ok) return
+    expect(claimed.game.seats.black).toBe(blackId)
+    expect(openBoard(store, id, blackId)?.attendance).toBe('black')
+    expect(claimSeat(store, { gameId: id, playerId: blackId, seat: 'black' }).ok).toBe(true)
+    expect(claimSeat(new MemoryGameStore(), { gameId: 'missing1', playerId: blackId, seat: 'black' })).toEqual({
+      ok: false,
+      error: 'not_found',
+      game: null,
+    })
+
+    const duplicate = claimSeat(store, { gameId: id, playerId: 'otherblk', seat: 'black' })
+    expect(duplicate.ok).toBe(false)
+    if (duplicate.ok) return
+    expect(duplicate.error).toBe('taken')
+
+    const whiteMove = submitMove(store, { gameId: id, playerId: whiteId, from: 'e2', to: 'e4', now: 1 })
+    const blackMove = submitMove(store, { gameId: id, playerId: blackId, from: 'e7', to: 'e5', now: 2 })
+    expect(whiteMove.ok).toBe(true)
+    expect(blackMove.ok).toBe(true)
+    if (!blackMove.ok) return
+    expect(blackMove.game.state.moveHistory.map((move) => move.notation)).toEqual(['e4', 'e5'])
+  })
+
+  it('does not move a seated player onto the other seat', () => {
+    const store = new MemoryGameStore()
+    const id = 'seatblk2'
+    createWatchedGame(store, { id, whiteId })
+    const result = claimSeat(store, { gameId: id, playerId: whiteId, seat: 'black' })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error).toBe('seated')
+    expect(store.read(id)?.seats.black).toBeNull()
   })
 
   it('ignores a hint for a different game and a hint ahead of the store', () => {

@@ -1,6 +1,6 @@
 import type { GameState, PieceColor, PromotionPiece, Square } from '../types/chess'
 import { clearSelection, gameReducer, initialGameState } from '../hooks/gameReducer'
-import { resolveAttendance } from './attendance'
+import { resolveAttendance, type Seat } from './attendance'
 import type { GameStore, SpectatorGame } from './store'
 
 export interface MoveHint {
@@ -69,6 +69,35 @@ function commit(
     game: saved,
     hint: { gameId: saved.id, revision: saved.revision, submittedAt: now },
   }
+}
+
+export type ClaimResult =
+  | { ok: true; game: SpectatorGame }
+  | { ok: false; error: 'not_found' | 'taken' | 'seated'; game: SpectatorGame | null }
+
+export function claimSeat(
+  store: GameStore,
+  input: { gameId: string; playerId: string; seat: Seat },
+): ClaimResult {
+  const current = store.read(input.gameId)
+  if (!current) return { ok: false, error: 'not_found', game: null }
+  const attendance = resolveAttendance(current.seats, input.playerId)
+  if (attendance === input.seat) return { ok: true, game: current }
+  if (attendance !== 'spectator') return { ok: false, error: 'seated', game: current }
+  if (current.seats[input.seat]) return { ok: false, error: 'taken', game: current }
+  const saved = store.compareAndSwap(current.id, current.revision, {
+    ...current,
+    revision: current.revision + 1,
+    seats: { ...current.seats, [input.seat]: input.playerId },
+  })
+  if (!saved) {
+    const latest = store.read(input.gameId)
+    if (latest && resolveAttendance(latest.seats, input.playerId) === input.seat) {
+      return { ok: true, game: latest }
+    }
+    return { ok: false, error: 'taken', game: latest }
+  }
+  return { ok: true, game: saved }
 }
 
 export function submitMove(

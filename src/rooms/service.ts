@@ -1,9 +1,10 @@
 import type { PromotionPiece, Square } from '../types/chess'
+import { isGameId, randomGameId, toArchivedGame } from './archive'
 import { isRoomCode, randomRoomCode } from './code'
 import { hashPin, isRoomPin, randomPin, verifyPin } from './pin'
 import { claimSeat, createRoomRecord, seatOf, settleClock, submitMove, toRoomView } from './rules'
 import { RoomStore } from './store'
-import type { RoomResponse } from './types'
+import type { ArchivedGame, GameResponse, RoomRecord, RoomResponse } from './types'
 
 const CODE_ATTEMPTS = 8
 const MAX_TIME_CONTROL_MS = 24 * 60 * 60 * 1000
@@ -23,11 +24,34 @@ function isPromotion(value: PromotionPiece | undefined): boolean {
   return value === undefined || value === 'queen' || value === 'rook' || value === 'bishop' || value === 'knight'
 }
 
+const LATEST_GAMES = 10
+
 export class RoomService {
   constructor(
     private readonly store: RoomStore,
-    private readonly random: { pin?: () => string; code?: () => string } = {},
+    private readonly random: { pin?: () => string; code?: () => string; gameId?: () => string } = {},
   ) {}
+
+  private nextGameId(): string {
+    return this.random.gameId ? this.random.gameId() : randomGameId()
+  }
+
+  private archived(code: string, after: RoomRecord, now: number): ArchivedGame | undefined {
+    if (after.status !== 'white_wins' && after.status !== 'black_wins' && after.status !== 'draw') return undefined
+    if (this.store.gameForRoom(code)) return undefined
+    return toArchivedGame(after, now, this.nextGameId()) ?? undefined
+  }
+
+  listGames(playerId: string): GameResponse {
+    if (!isPlayerId(playerId)) return { ok: false, error: 'bad_request' }
+    return { ok: true, games: this.store.listGames(playerId, LATEST_GAMES) }
+  }
+
+  readGame(id: string): GameResponse {
+    const game = isGameId(id) ? this.store.getGame(id) : undefined
+    if (!game) return { ok: false, error: 'not_found' }
+    return { ok: true, game }
+  }
 
   async create(input: { now: number; timeControlMs?: number }): Promise<RoomResponse> {
     const timeControlMs = normalizeTimeControl(input.timeControlMs)
@@ -63,8 +87,10 @@ export class RoomService {
       if ('error' in claimed) return { result: { ok: false, error: claimed.error } }
       const settled = settleClock(claimed.record, input.now)
       const record = settled.record
+      const game = this.archived(input.code, record, input.now)
       return {
         record: claimed.changed || settled.changed ? record : undefined,
+        ...(game ? { game } : {}),
         result: {
           ok: true,
           outcome: settled.changed ? 'timeout' : 'joined',
@@ -82,8 +108,10 @@ export class RoomService {
       if (!current) return { result: { ok: false, error: 'not_found' } }
       if (!seatOf(current, input.playerId)) return { result: { ok: false, error: 'not_seated' } }
       const settled = settleClock(current, input.now)
+      const game = this.archived(input.code, settled.record, input.now)
       return {
         record: settled.changed ? settled.record : undefined,
+        ...(game ? { game } : {}),
         result: {
           ok: true,
           outcome: settled.changed ? 'timeout' : 'unchanged',
@@ -111,8 +139,10 @@ export class RoomService {
     return this.store.transact<RoomResponse>(input.code, (current) => {
       if (!current) return { result: { ok: false, error: 'not_found' } }
       const applied = submitMove(current, input, input.now)
+      const game = this.archived(input.code, applied.record, input.now)
       return {
         record: applied.record === current ? undefined : applied.record,
+        ...(game ? { game } : {}),
         result: applied.response,
       }
     })

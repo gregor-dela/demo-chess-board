@@ -1,5 +1,5 @@
 import type { PromotionPiece, Square } from '../types/chess'
-import type { RoomResponse } from './types'
+import type { GameResponse, RoomResponse } from './types'
 
 export interface RoomClient {
   create(input: { timeControlMs?: number }): Promise<RoomResponse>
@@ -56,5 +56,31 @@ export function createFetchRoomClient(fetchImpl?: typeof fetch): RoomClient {
       expectedRevision: input.expectedRevision,
       ...(input.promotion ? { promotion: input.promotion } : {}),
     }),
+  }
+}
+
+export interface GameClient {
+  list(playerId: string): Promise<GameResponse>
+  read(id: string): Promise<GameResponse>
+}
+
+export function createFetchGameClient(fetchImpl?: typeof fetch): GameClient {
+  const send = async (url: string): Promise<GameResponse> => {
+    const sendFetch = fetchImpl ?? fetch
+    try {
+      const response = await sendFetch(url)
+      const payload: unknown = await response.json()
+      if (!payload || typeof payload !== 'object' || !('ok' in payload) || typeof payload.ok !== 'boolean') {
+        return { ok: false, error: 'bad_request' }
+      }
+      return payload as GameResponse
+    } catch {
+      return { ok: false, error: 'bad_request' }
+    }
+  }
+
+  return {
+    list: (playerId) => send(`/api/games?${new URLSearchParams({ playerId })}`),
+    read: (id) => send(`/api/games/${encodeURIComponent(id)}`),
   }
 }

@@ -66,3 +66,29 @@ export interface RoomRecord {
   clocks: RoomClock
   game: GameState
 }
+
+export type GameResult = '1-0' | '0-1' | '1/2-1/2'
+
+export interface ArchivedMove {
+  from: Square
+  to: Square
+  promotion?: PromotionPiece
+}
+
+export interface ArchivedGame {
+  id: string
+  whiteId: string
+  blackId: string
+  result: GameResult
+  pgnText: string
+  fenStart: string
+  createdAt: string
+  moves: ArchivedMove[]
+}
+
+export type SharedGame = Omit<ArchivedGame, 'whiteId' | 'blackId'>
+
+export type GameResponse =
+  | { ok: true; games: ArchivedGame[] }
+  | { ok: true; game: SharedGame }
+  | { ok: false; error: 'bad_request' | 'not_found' }

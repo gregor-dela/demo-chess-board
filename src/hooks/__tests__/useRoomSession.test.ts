@@ -176,4 +176,23 @@ describe('useRoomSession', () => {
     expect(retry.join).toHaveBeenCalledWith({ code: 'abc234', pin: '372159', playerId: expect.any(String) })
     expect(second.result.current.phase).toBe('match')
   })
+
+  it('joins as the player stored in chess.player.session', async () => {
+    const memory = storage()
+    const api = client({
+      join: vi.fn(async () => ({ ok: true, outcome: 'joined', view: view() } as RoomResponse)),
+    })
+    const { result } = renderHook(() => useRoomSession({
+      ...options,
+      storage: memory,
+      client: api,
+      href: 'http://localhost:3000/game/abc234?pin=372159',
+    }))
+    await waitFor(() => expect(result.current.phase).toBe('match'))
+    const saved = memory.getItem('chess.player.session')
+    expect(saved).toEqual(expect.any(String))
+    const player = JSON.parse(saved ?? '') as { id: string }
+    expect(api.join).toHaveBeenCalledWith({ code: 'abc234', pin: '372159', playerId: player.id })
+    expect(memory.getItem('chess.room.playerId')).toBeNull()
+  })
 })

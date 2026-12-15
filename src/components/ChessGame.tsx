@@ -53,6 +53,9 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
         )}
       </div>
       <div className="game-layout__panel">
+        <nav aria-label="Archive">
+          <a href="/games">My Games</a>
+        </nav>
         <PlayerIdentity />
         <RoomPanel
           phase={room.phase}

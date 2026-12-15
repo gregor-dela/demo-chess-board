@@ -1,4 +1,4 @@
-import ChessGame from './components/ChessGame'
+import AppPages from './components/AppPages'
 
 function App() {
   return (
@@ -14,7 +14,7 @@ function App() {
           </p>
         </header>
         <main>
-          <ChessGame />
+          <AppPages />
         </main>
       </div>
     </div>

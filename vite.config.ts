@@ -1,6 +1,6 @@
 import { defineConfig, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
-import { handleRoomHttp } from './src/rooms/http'
+import { handleGameHttp, handleRoomHttp } from './src/rooms/http'
 import { RoomService } from './src/rooms/service'
 import { RoomStore } from './src/rooms/store'
 
@@ -28,13 +28,15 @@ function roomsApiPlugin() {
     next: () => void,
   ) => {
     const url = req.url ?? ''
-    if (!url.startsWith('/api/rooms')) {
+    if (!url.startsWith('/api/rooms') && !url.startsWith('/api/games')) {
       next()
       return
     }
     try {
       const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readJsonBody(req)
-      const result = await handleRoomHttp({ method: req.method, url, body }, roomService, Date.now())
+      const result = url.startsWith('/api/games')
+        ? await handleGameHttp({ method: req.method, url, body }, roomService)
+        : await handleRoomHttp({ method: req.method, url, body }, roomService, Date.now())
       res.statusCode = result.status
       res.setHeader('content-type', 'application/json; charset=utf-8')
       res.end(JSON.stringify(result.body))

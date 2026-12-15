@@ -4,6 +4,9 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 
 ## Neizdano
 
+### Dodano
+- #9: ob vsaki potezi zgodovina pokaže oznako Book, Brilliant, Best, Good, Inaccuracy, Mistake ali Blunder. Oznaka stoji poleg SAN zapisa. e4 z začetne pozicije je Book. Qxf7# v učenjakovem matu je Brilliant. Izguba proti najboljši potezi je v kmetih: pod 0.1 Best, do 0.3 Good, do 0.8 Inaccuracy, do 2.0 Mistake, nad 2.0 Blunder
+
 ### Izboljšano
 - #11: barvna tema šahovnice — nov modul `boardThemes.ts` ponuja pet palet (Classic, Emerald, Ocean, Amethyst, Slate); barvi polj se nastavita prek CSS spremenljivk `--board-light`/`--board-dark` na `.board-grid`, uporabnik pa ju izbere z izbirnikom "Board theme" v `GameControls` (akcija `SET_BOARD_THEME`)
 - #11: izbrana tema se ohrani ob resetu igre (`RESET_GAME` vrne privzeto stanje z isto `boardTheme`); neznana tema varno pade nazaj na Classic

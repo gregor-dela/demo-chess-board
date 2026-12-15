@@ -371,6 +371,15 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
         boardTheme: action.theme
       }
 
+    case 'SET_MOVE_ANNOTATION': {
+      const current = state.moveHistory[action.index]
+      if (!current || current.from !== action.from || current.to !== action.to) return state
+      if (current.annotation === action.annotation) return state
+      const moveHistory = state.moveHistory.slice()
+      moveHistory[action.index] = { ...current, annotation: action.annotation }
+      return { ...state, moveHistory }
+    }
+
     default:
       return state
   }

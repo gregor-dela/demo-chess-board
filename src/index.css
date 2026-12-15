@@ -142,7 +142,11 @@
   }
 
   .history-row__notation {
-    @apply font-mono text-cyan-100;
+    @apply inline-flex items-center gap-2 font-mono text-cyan-100;
+  }
+
+  .history-row__annotation {
+    @apply inline-flex items-center gap-1 font-sans text-xs text-slate-200;
   }
 
   .history-row__path {

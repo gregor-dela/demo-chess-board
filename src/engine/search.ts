@@ -104,6 +104,20 @@ export function resetSearchGlobals(): void {
   history = new Map()
 }
 
+/** Analiza ne sme pisati v razvrstitvene tabele, ki jih uporablja iskanje poteze v igri. */
+export function withIsolatedSearchGlobals<T>(run: () => T): T {
+  const savedKillers = killers
+  const savedHistory = history
+  killers = {}
+  history = new Map()
+  try {
+    return run()
+  } finally {
+    killers = savedKillers
+    history = savedHistory
+  }
+}
+
 function historyKey(m: EngineMove, color: PieceColor) {
   return m.promotion ? `${color}:${m.from}->${m.to}=${m.promotion}` : `${color}:${m.from}->${m.to}`
 }

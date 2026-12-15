@@ -1,0 +1,95 @@
+import type { EngineMove, GameState, MoveAnnotation, PieceColor } from '../types/chess'
+import { applyEngineMove } from '../utils/chessUtils'
+import { computeGameStatus } from '../utils/moveValidation'
+import { classifyMoveAnnotation } from './moveAnnotation'
+import { isOpeningBookMove } from './openingBook'
+import { search, withIsolatedSearchGlobals, type RepetitionContext } from './search'
+import type { TTEntry } from './zobrist'
+
+/** Globina, pri kateri ocenimo odigrano potezo in najboljšo potezo. */
+export const ANNOTATION_DEPTH = 4
+
+const opponentOf = (color: PieceColor): PieceColor => (color === 'white' ? 'black' : 'white')
+
+const sameMove = (candidate: EngineMove | undefined, played: EngineMove): boolean =>
+  !!candidate &&
+  candidate.from === played.from &&
+  candidate.to === played.to &&
+  (candidate.promotion ?? null) === (played.promotion ?? null)
+
+/**
+ * Oznaka poteze iz pozicije pred njo.
+ * Knjižna poteza ne gre v iskanje. Mat na plošči je Brilliant.
+ * Najboljša poteza in odigrana linija se iščeta pri isti globini, z vidika strani na potezi.
+ */
+export function assessPlayedMove(
+  state: GameState,
+  move: EngineMove,
+  depth = ANNOTATION_DEPTH
+): MoveAnnotation | null {
+  if (state.gameStatus !== 'active' && state.gameStatus !== 'check') return null
+  if (isOpeningBookMove(state, move)) return 'book'
+
+  const applied = applyEngineMove(
+    state.board,
+    move.from,
+    move.to,
+    state.castlingRights,
+    state.enPassantTarget,
+    { applyPromotion: true, promotionPiece: move.promotion ?? 'queen' }
+  )
+  if (!applied) return null
+
+  const opponent = opponentOf(state.currentPlayer)
+  if (computeGameStatus(applied.board, opponent, applied.nextRights, applied.nextEnPassant) === 'checkmate') {
+    return 'brilliant'
+  }
+
+  return withIsolatedSearchGlobals(() => {
+    const tt = new Map<bigint, TTEntry>()
+    const repetition = (): RepetitionContext => ({
+      history: { ...(state.positionCounts ?? {}) },
+      path: new Map(),
+    })
+    const clock = state.halfMoveClock ?? 0
+    const best = search(
+      state.board,
+      state.currentPlayer,
+      state.castlingRights,
+      state.enPassantTarget,
+      depth,
+      -Infinity,
+      Infinity,
+      tt,
+      0,
+      clock,
+      repetition()
+    )
+    const playedIsBest = sameMove(best.move, move)
+    let playedScore = best.score
+    if (!playedIsBest) {
+      const nextClock = applied.captured || applied.moved.type === 'pawn' ? 0 : clock + 1
+      const reply = search(
+        applied.board,
+        opponent,
+        applied.nextRights,
+        applied.nextEnPassant,
+        Math.max(0, depth - 1),
+        -Infinity,
+        Infinity,
+        new Map(),
+        0,
+        nextClock,
+        repetition()
+      )
+      playedScore = -reply.score
+    }
+    // Izboljšave ne merimo proti statični oceni. Ta razlika ni dobiček poteze.
+    return classifyMoveAnnotation({
+      source: 'search',
+      bestScoreCp: best.score,
+      playedScoreCp: playedScore,
+      playedIsBest,
+    })
+  })
+}

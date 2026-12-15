@@ -1,10 +1,13 @@
 import React from 'react'
 import ChessBoard from './ChessBoard'
 import GameControls from './GameControls'
+import PlayerIdentity from './PlayerIdentity'
 import RoomMatch from './RoomMatch'
 import RoomPanel from './RoomPanel'
+import TournamentPanel from './TournamentPanel'
 import { useChessGame } from '../hooks/useChessGame'
 import { useRoomSession } from '../hooks/useRoomSession'
+import { useTournament } from '../hooks/useTournament'
 
 import PromotionDialog from './PromotionDialog'
 import type { GameState } from '../types/chess'
@@ -34,6 +37,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
     retryAI,
   } = useChessGame(initialState)
   const room = useRoomSession()
+  const tournament = useTournament()
   const inRoom = room.phase === 'match' && room.view !== null
 
   return (
@@ -52,6 +56,19 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
         )}
       </div>
       <div className="game-layout__panel">
+        <PlayerIdentity />
+        <TournamentPanel
+          tournament={tournament.tournament}
+          error={tournament.error}
+          busy={tournament.busy}
+          onCreate={(input) => { void tournament.create(input) }}
+          onRegister={() => { void tournament.register() }}
+          onStart={() => { void tournament.start() }}
+          onFind={(id) => { void tournament.find(id) }}
+          onOpenGame={(code, pin) => {
+            void tournament.arrive().then(() => room.open(code, pin))
+          }}
+        />
         <RoomPanel
           phase={room.phase}
           now={room.clockNow}

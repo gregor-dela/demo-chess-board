@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { PromotionPiece, Square } from '../types/chess'
 import { createFetchRoomClient, type RoomClient } from '../rooms/client'
 import { roomErrorMessage } from '../rooms/messages'
-import { roomPlayerId } from '../rooms/playerId'
 import { parseRoomRoute, roomShareUrl } from '../rooms/route'
+import { loadOrCreatePlayer, type PlayerStorage } from '../utils/playerIdentity'
 import type { RoomView } from '../rooms/types'
 import type { RoomPhase } from '../components/RoomPanel'
 
@@ -13,7 +13,7 @@ interface RoomSessionOptions {
   client?: RoomClient
   href?: string
   origin?: string
-  storage?: Pick<Storage, 'getItem' | 'setItem'>
+  storage?: PlayerStorage
   now?: () => number
   pollMs?: number
   tickMs?: number
@@ -31,7 +31,7 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
   const now = options.now ?? Date.now
   const pollMs = options.pollMs ?? 1000
   const tickMs = options.tickMs ?? 250
-  const playerId = useMemo(() => roomPlayerId(storage), [storage])
+  const playerId = useMemo(() => loadOrCreatePlayer(storage, () => crypto.randomUUID()).id, [storage])
   const route = useMemo(() => parseRoomRoute(href), [href])
 
   const [phase, setPhase] = useState<RoomPhase>(route?.pin ? 'joining' : route ? 'pin' : 'lobby')
@@ -102,18 +102,29 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
     setError(roomErrorMessage(result.ok ? 'bad_request' : result.error))
   }
 
-  const takeSeat = async () => {
-    if (!roomCode || !pin) return
+  const joinSeat = async (code: string, nextPin: string, failure: RoomPhase) => {
     setPhase('joining')
-    const result = await client.join({ code: roomCode, pin, playerId })
+    const result = await client.join({ code, pin: nextPin, playerId })
     if (result.ok) {
       setView(result.view)
+      setShareUrl(roomShareUrl(origin, code, nextPin))
+      setPin(nextPin)
+      setRoomCode(code)
       setPhase('match')
       setError(null)
       return
     }
-    setPhase('invite')
+    setPhase(failure)
     setError(roomErrorMessage(result.error))
+  }
+
+  const takeSeat = async () => {
+    if (!roomCode || !pin) return
+    await joinSeat(roomCode, pin, 'invite')
+  }
+
+  const open = async (code: string, nextPin: string) => {
+    await joinSeat(code, nextPin, 'lobby')
   }
 
   const submitPin = async (nextPin: string) => {
@@ -150,5 +161,5 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
     setError(roomErrorMessage(result.error))
   }
 
-  return { phase, view, error, shareUrl, pin, clockNow, create, takeSeat, submitPin, sendMove }
+  return { phase, view, error, shareUrl, pin, clockNow, create, takeSeat, submitPin, sendMove, open }
 }

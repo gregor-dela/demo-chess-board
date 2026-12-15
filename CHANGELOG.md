@@ -71,7 +71,9 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - align board keyboard controls and clear stale premove feedback
 - stop principal variations at incompatible draw contexts
 - hash room pins without Web Crypto
+- A second guest joins with the tournament id. The standings stay on the page when that guest opens a game.
 - hash pins with Web Crypto
+- Only an organizer can start a tournament. A poll cannot fetch a pin. A Swiss event ends when the next round cannot be paired. The in-memory queue is capped. Clocks start after both players open the board.
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)
@@ -139,6 +141,8 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
 - add shared play rooms with a hashed pin
+- #2: remember an unrated anonymous guest in one session (`chess.player.session`), keep the same id on return, and let the display name survive reset without a separate user id
+- Open Tournament pairs a round robin or a Swiss field. Bullet is 1+0, blitz is 3+0, and rapid is 10+0. The table updates when a game ends.
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

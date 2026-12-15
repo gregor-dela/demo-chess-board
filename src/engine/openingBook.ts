@@ -1,3 +1,4 @@
+import shippedBook from '../../public/opening-book.json'
 import { EngineMove, GameState, Square } from '../types/chess'
 import { applyEngineMove, createInitialBoard, createInitialCastlingRights, generatePositionKey } from '../utils/chessUtils'
 import { getPieceAtSquare } from '../utils/board'
@@ -179,8 +180,11 @@ function matchesBookPosition(state: GameState, played: LineMove[], limits?: Sear
     generatePositionKey(state.board, state.currentPlayer, state.castlingRights, state.enPassantTarget)
 }
 
+const shippedLines = parseJsonLines(shippedBook as { lines?: RawBookLine[] })
+
 function activeBookLines(): BookLine[] {
-  return jsonLines && jsonLines.length > 0 ? jsonLines : lines
+  if (jsonLines && jsonLines.length > 0) return jsonLines
+  return shippedLines.length > 0 ? shippedLines : lines
 }
 
 /** Ali odigrana poteza nadaljuje knjižno linijo na tej poziciji, ne glede na barvo AI. */

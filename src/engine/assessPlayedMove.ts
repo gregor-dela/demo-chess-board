@@ -78,7 +78,7 @@ export function assessPlayedMove(
         -Infinity,
         Infinity,
         new Map(),
-        0,
+        1,
         nextClock,
         repetition()
       )

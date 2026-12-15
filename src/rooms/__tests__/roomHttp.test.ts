@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { handleRoomHttp } from '../http'
 import { RoomService } from '../service'
 import { RoomStore } from '../store'
-import type { RoomResponse, RoomView } from '../types'
+import type { RoomView } from '../types'
 
 const PIN = '372159'
 
@@ -14,9 +14,9 @@ function rooms() {
   return service
 }
 
-async function bodyOf(response: { body: RoomResponse }): Promise<RoomView> {
+async function bodyOf(response: { body: { ok: boolean; view?: RoomView } }): Promise<RoomView> {
   expect(response.body.ok).toBe(true)
-  if (!response.body.ok) throw new Error('expected a room')
+  if (!response.body.view) throw new Error('expected a room')
   return response.body.view
 }
 
@@ -101,5 +101,36 @@ describe('room http', () => {
       body: { timeControlMs: 1_000 },
     }, service, 0)
     expect(early.status).toBe(503)
+  })
+
+  it('returns the top 10 and does not treat that path as a room code', async () => {
+    const service = rooms()
+    const created = await handleRoomHttp({ method: 'POST', url: '/api/rooms', body: { timeControlMs: 1_000 } }, service, 0)
+    const code = (await bodyOf(created)).code
+    await handleRoomHttp({
+      method: 'POST',
+      url: `/api/rooms/${code}/join`,
+      body: { pin: PIN, playerId: 'ada', anonymous: false, displayName: 'Ada' },
+    }, service, 0)
+    await handleRoomHttp({
+      method: 'POST',
+      url: `/api/rooms/${code}/join`,
+      body: { pin: PIN, playerId: 'bea', anonymous: false, displayName: 'Bea' },
+    }, service, 0)
+    await handleRoomHttp({
+      method: 'GET',
+      url: `/api/rooms/${code}?playerId=bea`,
+    }, service, 1_000)
+
+    const listed = await handleRoomHttp({ method: 'GET', url: '/api/rooms/leaderboard' }, service, 0)
+    expect(listed.status).toBe(200)
+    expect(listed.body).toMatchObject({
+      ok: true,
+      players: [
+        expect.objectContaining({ id: 'bea', displayName: 'Bea', gamesPlayed: 1, won: 1 }),
+        expect.objectContaining({ id: 'ada', displayName: 'Ada', gamesPlayed: 1, lost: 1 }),
+      ],
+    })
+    expect((await handleRoomHttp({ method: 'POST', url: '/api/rooms/leaderboard', body: {} }, service, 0)).status).toBe(405)
   })
 })

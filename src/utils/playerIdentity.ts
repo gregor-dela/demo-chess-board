@@ -23,7 +23,7 @@ function isPlayerId(id: string): boolean {
   return PLAYER_ID_PATTERN.test(id)
 }
 
-function normalizeDisplayName(name: string): string | null {
+export function normalizeDisplayName(name: string): string | null {
   const normalized = name.trim().replace(/\s+/g, ' ')
   if (normalized.length === 0 || normalized.length > MAX_DISPLAY_NAME_LENGTH) return null
   return normalized

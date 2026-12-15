@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { usePlayerIdentity } from '../hooks/usePlayerIdentity'
+import { formatRating } from '../ratings/glicko2'
+import type { SeatRating } from '../rooms/types'
 import { MAX_DISPLAY_NAME_LENGTH, type PlayerStorage } from '../utils/playerIdentity'
 
 interface PlayerIdentityProps {
   storage?: PlayerStorage
+  standing?: SeatRating | null
 }
 
-const PlayerIdentity: React.FC<PlayerIdentityProps> = ({ storage }) => {
+const PlayerIdentity: React.FC<PlayerIdentityProps> = ({ storage, standing = null }) => {
   const { player, updateDisplayName } = usePlayerIdentity(storage)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(player.displayName)
@@ -45,7 +48,11 @@ const PlayerIdentity: React.FC<PlayerIdentityProps> = ({ storage }) => {
       <h2 id="player-identity-title" className="control-card__title mt-2">
         Playing as {player.displayName}
       </h2>
-      <p className="mt-2 text-sm text-slate-300">Anonymous guest. Games are not rated.</p>
+      {standing ? (
+        <p className="mt-2 text-sm text-slate-300">{formatRating(standing.rating, standing.rd)}</p>
+      ) : (
+        <p className="mt-2 text-sm text-slate-300">Anonymous guest. Games are not rated.</p>
+      )}
       {editing ? (
         <form onSubmit={saveName} className="control-button-stack">
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>

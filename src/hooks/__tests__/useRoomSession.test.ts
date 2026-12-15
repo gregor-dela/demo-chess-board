@@ -21,6 +21,8 @@ function view(overrides: Partial<RoomView> = {}): RoomView {
     moves: [],
     clocks: { whiteMs: 60_000, blackMs: 60_000, turnStartedAt: 0 },
     resultReason: null,
+    whiteRating: null,
+    blackRating: null,
     ...overrides,
   }
 }
@@ -30,6 +32,7 @@ function storage() {
   return {
     getItem: (key: string) => saved.get(key) ?? null,
     setItem: (key: string, value: string) => { saved.set(key, value) },
+    removeItem: (key: string) => { saved.delete(key) },
   }
 }
 
@@ -39,6 +42,7 @@ function client(partial: Partial<RoomClient>): RoomClient {
     join: vi.fn(),
     read: vi.fn(),
     move: vi.fn(),
+    leaderboard: vi.fn(async () => ({ ok: true as const, players: [] })),
     ...partial,
   }
 }
@@ -53,6 +57,28 @@ const options = {
 }
 
 describe('useRoomSession', () => {
+  it('shows the rating for the seat this player took', async () => {
+    const api = client({
+      join: vi.fn(async () => ({
+        ok: true,
+        outcome: 'joined',
+        view: view({
+          you: 'black',
+          whiteRating: { rating: 1600, rd: 200 },
+          blackRating: { rating: 1500, rd: 350 },
+        }),
+      } as RoomResponse)),
+    })
+    const { result } = renderHook(() => useRoomSession({
+      ...options,
+      storage: storage(),
+      client: api,
+      href: 'http://localhost:3000/game/abc234?pin=372159',
+    }))
+    await waitFor(() => expect(result.current.standing).toEqual({ rating: 1500, rd: 350 }))
+    expect(result.current.view?.you).toBe('black')
+  })
+
   it('creates a room and takes the next seat', async () => {
     const api = client({
       create: vi.fn(async () => ({ ok: true, outcome: 'created', pin: '372159', view: view({ status: 'waiting', you: null, seats: { white: false, black: false } }) } as RoomResponse)),
@@ -173,7 +199,17 @@ describe('useRoomSession', () => {
     }))
     await waitFor(() => expect(second.result.current.phase).toBe('pin'))
     await act(async () => { await second.result.current.submitPin('372159') })
-    expect(retry.join).toHaveBeenCalledWith({ code: 'abc234', pin: '372159', playerId: expect.any(String) })
+    expect(retry.join).toHaveBeenCalledWith({
+      code: 'abc234',
+      pin: '372159',
+      playerId: expect.any(String),
+      anonymous: true,
+      displayName: 'Guest',
+    })
+    const stored = secondMemory.getItem('chess.player.session')
+    expect(stored).toContain('"anonymous":true')
+    expect(stored).toContain('"rated":false')
+    expect(secondMemory.getItem('chess.room.playerId')).toBeNull()
     expect(second.result.current.phase).toBe('match')
   })
 })

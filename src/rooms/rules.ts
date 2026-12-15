@@ -2,7 +2,7 @@ import type { GameState, PieceColor, PromotionPiece, Square } from '../types/che
 import { initialGameState } from '../hooks/gameReducer'
 import { getPieceAtSquare, isValidSquare } from '../utils/board'
 import { applyMoveToState, createMoveFromState, isLegalMoveForTurn, isPromotionRank } from '../hooks/moveStateHelpers'
-import type { RoomErrorCode, RoomRecord, RoomResponse, RoomResultReason, RoomSeat, RoomStatus, RoomView } from './types'
+import type { RoomErrorCode, RoomRecord, RoomResponse, RoomResultReason, RoomSeat, RoomStatus, RoomView, SeatRating } from './types'
 
 const PROMOTIONS = new Set<PromotionPiece>(['queen', 'rook', 'bishop', 'knight'])
 
@@ -20,6 +20,9 @@ export function createRoomRecord(input: { code: string; pinHash: string; timeCon
     pinHash: input.pinHash,
     whiteId: null,
     blackId: null,
+    whiteAnonymous: true,
+    blackAnonymous: true,
+    ratingApplied: false,
     status: 'waiting',
     revision: 0,
     resultReason: null,
@@ -43,17 +46,23 @@ export function claimSeat(
   record: RoomRecord,
   playerId: string,
   now: number,
+  meta: { anonymous: boolean } = { anonymous: true },
 ): { error: 'full' } | { record: RoomRecord; changed: boolean; seat: RoomSeat } {
   if (record.whiteId === playerId) return { record, changed: false, seat: 'white' }
   if (record.blackId === playerId) return { record, changed: false, seat: 'black' }
   if (record.whiteId !== null && record.blackId !== null) return { error: 'full' }
   if (record.whiteId === null) {
-    return { record: { ...record, whiteId: playerId }, changed: true, seat: 'white' }
+    return {
+      record: { ...record, whiteId: playerId, whiteAnonymous: meta.anonymous },
+      changed: true,
+      seat: 'white',
+    }
   }
   return {
     record: {
       ...record,
       blackId: playerId,
+      blackAnonymous: meta.anonymous,
       status: 'playing',
       clocks: { ...record.clocks, turnStartedAt: now },
     },
@@ -208,7 +217,11 @@ export function submitMove(
   }
 }
 
-export function toRoomView(record: RoomRecord, playerId: string | null): RoomView {
+export function toRoomView(
+  record: RoomRecord,
+  playerId: string | null,
+  ratings: { white: SeatRating | null; black: SeatRating | null } = { white: null, black: null },
+): RoomView {
   return {
     code: record.code,
     status: record.status,
@@ -233,5 +246,7 @@ export function toRoomView(record: RoomRecord, playerId: string | null): RoomVie
     })),
     clocks: { ...record.clocks },
     resultReason: record.resultReason,
+    whiteRating: ratings.white,
+    blackRating: ratings.black,
   }
 }

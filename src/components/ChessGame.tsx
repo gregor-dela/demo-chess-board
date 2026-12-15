@@ -53,7 +53,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
         )}
       </div>
       <div className="game-layout__panel">
-        <PlayerIdentity />
+        <PlayerIdentity standing={room.standing} />
         <RoomPanel
           phase={room.phase}
           now={room.clockNow}
@@ -61,6 +61,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
           shareUrl={room.shareUrl}
           pin={room.pin}
           view={room.view}
+          leaderboard={room.leaderboard}
           onCreate={() => { void room.create() }}
           onTakeSeat={() => { void room.takeSeat() }}
           onSubmitPin={(pin) => { void room.submitPin(pin) }}

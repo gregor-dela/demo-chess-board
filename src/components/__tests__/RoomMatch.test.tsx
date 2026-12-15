@@ -21,6 +21,8 @@ function view(overrides: Partial<RoomView> = {}): RoomView {
     moves: [],
     clocks: { whiteMs: 60_000, blackMs: 60_000, turnStartedAt: 0 },
     resultReason: null,
+    whiteRating: null,
+    blackRating: null,
     ...overrides,
   }
 }

@@ -1,6 +1,9 @@
 import type { PromotionPiece, Square } from '../types/chess'
+import type { PlayerProfile } from '../ratings/glicko2'
 import type { RoomService } from './service'
 import type { RoomErrorCode, RoomResponse } from './types'
+
+export type LeaderboardResponse = { ok: true; players: PlayerProfile[] }
 
 const STATUS: Record<RoomErrorCode, number> = {
   bad_request: 400,
@@ -33,7 +36,7 @@ export async function handleRoomHttp(
   request: { method?: string; url: string; body?: unknown },
   service: RoomService,
   now: number = Date.now(),
-): Promise<{ status: number; body: RoomResponse }> {
+): Promise<{ status: number; body: RoomResponse | LeaderboardResponse }> {
   const method = (request.method ?? 'GET').toUpperCase()
   let url: URL
   try {
@@ -57,6 +60,11 @@ export async function handleRoomHttp(
     return { status: statusFor(response), body: response }
   }
 
+  if (parts.length === 3 && parts[2] === 'leaderboard') {
+    if (method !== 'GET') return refused(405, 'bad_request')
+    return { status: 200, body: { ok: true, players: service.leaderboard() } }
+  }
+
   const code = parts[2] ?? ''
   if (parts.length === 3) {
     if (method !== 'GET') return refused(405, 'bad_request')
@@ -78,6 +86,8 @@ export async function handleRoomHttp(
         pin: typeof body.pin === 'string' ? body.pin : '',
         playerId: typeof body.playerId === 'string' ? body.playerId : '',
         now,
+        ...(body.anonymous === false ? { anonymous: false as const } : {}),
+        ...(typeof body.displayName === 'string' ? { displayName: body.displayName } : {}),
       })
       return { status: statusFor(response), body: response }
     }

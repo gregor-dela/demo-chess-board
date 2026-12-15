@@ -32,6 +32,11 @@ export interface RoomClock {
   turnStartedAt: number | null
 }
 
+export interface SeatRating {
+  rating: number
+  rd: number
+}
+
 export interface RoomView {
   code: string
   status: RoomStatus
@@ -47,6 +52,8 @@ export interface RoomView {
   moves: RoomMoveView[]
   clocks: RoomClock
   resultReason: RoomResultReason | null
+  whiteRating: SeatRating | null
+  blackRating: SeatRating | null
 }
 
 export type RoomResponse =
@@ -59,6 +66,9 @@ export interface RoomRecord {
   pinHash: string
   whiteId: string | null
   blackId: string | null
+  whiteAnonymous: boolean
+  blackAnonymous: boolean
+  ratingApplied: boolean
   status: RoomStatus
   revision: number
   resultReason: RoomResultReason | null

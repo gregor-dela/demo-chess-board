@@ -25,6 +25,8 @@ function view(overrides: Partial<RoomView> = {}): RoomView {
     }],
     clocks: { whiteMs: 300_000, blackMs: 300_000, turnStartedAt: 1_000 },
     resultReason: null,
+    whiteRating: null,
+    blackRating: null,
     ...overrides,
   }
 }
@@ -158,5 +160,37 @@ describe('RoomPanel', () => {
       />,
     )
     expect(screen.getByText('Joining room…')).toBeInTheDocument()
+  })
+
+  it('shows each seat rating before the first move and lists the top players', () => {
+    render(
+      <RoomPanel
+        phase="match"
+        now={0}
+        error={null}
+        onCreate={vi.fn()}
+        onTakeSeat={vi.fn()}
+        onSubmitPin={vi.fn()}
+        view={view({
+          moves: [],
+          status: 'playing',
+          currentPlayer: 'white',
+          revision: 0,
+          clocks: { whiteMs: 60_000, blackMs: 60_000, turnStartedAt: 0 },
+          whiteRating: { rating: 1500, rd: 350 },
+          blackRating: null,
+        })}
+        leaderboard={[
+          { id: 'ada', displayName: 'Ada', rating: 1600.4, rd: 200.2 },
+          { id: 'bea', displayName: 'Bea', rating: 1400, rd: 180 },
+        ]}
+      />,
+    )
+
+    expect(screen.getByText('White 1500 [350]')).toBeInTheDocument()
+    expect(screen.getByText('Black Unrated')).toBeInTheDocument()
+    const board = screen.getByRole('list', { name: 'Leaderboard' })
+    expect(board).toHaveTextContent('Ada 1600 [200]')
+    expect(board).toHaveTextContent('Bea 1400 [180]')
   })
 })

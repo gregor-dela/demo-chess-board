@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
+import { formatRating } from '../ratings/glicko2'
 import { formatClock, sideRemaining } from '../rooms/clock'
-import type { RoomView } from '../rooms/types'
+import type { RoomView, SeatRating } from '../rooms/types'
 
 export type RoomPhase = 'lobby' | 'creating' | 'invite' | 'joining' | 'pin' | 'match'
 
@@ -11,9 +12,14 @@ interface RoomPanelProps {
   shareUrl?: string | null
   pin?: string | null
   view?: RoomView | null
+  leaderboard?: Array<SeatRating & { id: string; displayName: string }>
   onCreate: () => void
   onTakeSeat: () => void
   onSubmitPin: (pin: string) => void
+}
+
+function seatLine(rating: SeatRating | null): string {
+  return rating ? formatRating(rating.rating, rating.rd) : 'Unrated'
 }
 
 function resultCopy(view: RoomView): string | null {
@@ -30,6 +36,7 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
   shareUrl,
   pin,
   view,
+  leaderboard = [],
   onCreate,
   onTakeSeat,
   onSubmitPin,
@@ -96,6 +103,12 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
         <div className="mt-4 flex flex-col gap-2 text-sm text-slate-200">
           <p>{view.you ? `You play ${view.you}.` : 'Taking a seat.'}</p>
           {view.status === 'waiting' ? <p>Waiting for the other player.</p> : null}
+          {view.moves.length === 0 ? (
+            <>
+              <p>White {seatLine(view.whiteRating)}</p>
+              <p>Black {seatLine(view.blackRating)}</p>
+            </>
+          ) : null}
           {result ? <p>{result}</p> : null}
           <p>White {formatClock(sideRemaining(view.clocks, 'white', active, now))}</p>
           <p>Black {formatClock(sideRemaining(view.clocks, 'black', active, now))}</p>
@@ -105,6 +118,13 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
             ))}
           </ol>
         </div>
+      ) : null}
+      {leaderboard.length > 0 ? (
+        <ol aria-label="Leaderboard">
+          {leaderboard.map((player) => (
+            <li key={player.id}>{player.displayName} {formatRating(player.rating, player.rd)}</li>
+          ))}
+        </ol>
       ) : null}
     </section>
   )

@@ -30,6 +30,25 @@ describe('PlayerIdentity', () => {
     localStorage.clear()
   })
 
+  it('shows a stored rating and RD when the player has one', () => {
+    render(
+      <PlayerIdentity
+        storage={memoryStorage({
+          [PLAYER_SESSION_KEY]: JSON.stringify({
+            id: ID,
+            displayName: 'Ada',
+            anonymous: true,
+            rated: false,
+          }),
+        })}
+        standing={{ rating: 1500, rd: 350 }}
+      />,
+    )
+
+    expect(screen.getByText('1500 [350]')).toBeInTheDocument()
+    expect(screen.queryByText(/not rated/i)).not.toBeInTheDocument()
+  })
+
   it('shows a new visit as an unrated guest', async () => {
     const { container } = render(<PlayerIdentity storage={memoryStorage()} />)
 

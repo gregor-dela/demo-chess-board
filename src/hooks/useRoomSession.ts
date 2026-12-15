@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PromotionPiece, Square } from '../types/chess'
-import { createFetchRoomClient, type RoomClient } from '../rooms/client'
+import { loadOrCreatePlayer, type PlayerStorage } from '../utils/playerIdentity'
+import { createFetchRoomClient, type LeaderboardRow, type RoomClient } from '../rooms/client'
 import { roomErrorMessage } from '../rooms/messages'
-import { roomPlayerId } from '../rooms/playerId'
 import { parseRoomRoute, roomShareUrl } from '../rooms/route'
-import type { RoomView } from '../rooms/types'
+import type { RoomView, SeatRating } from '../rooms/types'
 import type { RoomPhase } from '../components/RoomPanel'
 
 const defaultClient = createFetchRoomClient()
@@ -13,7 +13,7 @@ interface RoomSessionOptions {
   client?: RoomClient
   href?: string
   origin?: string
-  storage?: Pick<Storage, 'getItem' | 'setItem'>
+  storage?: PlayerStorage
   now?: () => number
   pollMs?: number
   tickMs?: number
@@ -31,7 +31,8 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
   const now = options.now ?? Date.now
   const pollMs = options.pollMs ?? 1000
   const tickMs = options.tickMs ?? 250
-  const playerId = useMemo(() => roomPlayerId(storage), [storage])
+  const player = useMemo(() => loadOrCreatePlayer(storage, () => crypto.randomUUID()), [storage])
+  const playerId = player.id
   const route = useMemo(() => parseRoomRoute(href), [href])
 
   const [phase, setPhase] = useState<RoomPhase>(route?.pin ? 'joining' : route ? 'pin' : 'lobby')
@@ -41,12 +42,30 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
   const [pin, setPin] = useState<string | null>(route?.pin ?? null)
   const [roomCode, setRoomCode] = useState<string | null>(route?.code ?? null)
   const [clockNow, setClockNow] = useState(() => now())
+  const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    void client.leaderboard().then((result) => {
+      if (cancelled || !result.ok) return
+      setLeaderboard(result.players)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [client, view?.status])
 
   useEffect(() => {
     if (!route?.pin) return
     let cancelled = false
     setPhase('joining')
-    void client.join({ code: route.code, pin: route.pin, playerId }).then((result) => {
+    void client.join({
+      code: route.code,
+      pin: route.pin,
+      playerId,
+      anonymous: player.anonymous,
+      displayName: player.displayName,
+    }).then((result) => {
       if (cancelled) return
       if (result.ok) {
         setView(result.view)
@@ -63,7 +82,7 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
     return () => {
       cancelled = true
     }
-  }, [route, client, origin, playerId])
+  }, [route, client, origin, playerId, player.anonymous, player.displayName])
 
   useEffect(() => {
     if (phase !== 'match' || !view || isOver(view.status)) return
@@ -105,7 +124,13 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
   const takeSeat = async () => {
     if (!roomCode || !pin) return
     setPhase('joining')
-    const result = await client.join({ code: roomCode, pin, playerId })
+    const result = await client.join({
+      code: roomCode,
+      pin,
+      playerId,
+      anonymous: player.anonymous,
+      displayName: player.displayName,
+    })
     if (result.ok) {
       setView(result.view)
       setPhase('match')
@@ -119,7 +144,13 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
   const submitPin = async (nextPin: string) => {
     if (!route) return
     setPhase('joining')
-    const result = await client.join({ code: route.code, pin: nextPin, playerId })
+    const result = await client.join({
+      code: route.code,
+      pin: nextPin,
+      playerId,
+      anonymous: player.anonymous,
+      displayName: player.displayName,
+    })
     if (result.ok) {
       setView(result.view)
       setPin(nextPin)
@@ -150,5 +181,11 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
     setError(roomErrorMessage(result.error))
   }
 
-  return { phase, view, error, shareUrl, pin, clockNow, create, takeSeat, submitPin, sendMove }
+  const standing: SeatRating | null = view?.you === 'white'
+    ? view.whiteRating
+    : view?.you === 'black'
+      ? view.blackRating
+      : null
+
+  return { phase, view, error, shareUrl, pin, clockNow, leaderboard, standing, create, takeSeat, submitPin, sendMove }
 }

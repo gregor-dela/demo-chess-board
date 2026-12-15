@@ -23,6 +23,8 @@ igra proti računalniku z belimi ali črnimi figurami.
 - Pri razvrščanju potez računalnik preverja šah brez kopiranja šahovnice.
   Dodali smo [preizkuse končnic](docs/qa/endgames.md), [igranja](docs/qa/gameplay.md)
   in [brskalnikov](docs/qa/browsers.md) ter posodobili podatke Browserslist.
+- Za razvoj privzeto uporabljamo Node.js 26.x. Gradnjo in teste preverjamo
+  na Node.js 24.x in 26.x. Po menjavi različice zaženite `npm ci`.
 
 [Preverjanja pred objavo](https://github.com/gregor-dela/demo-chess-board/issues/67)
 

@@ -8,10 +8,13 @@ to repeat the checks after integrating changes.
 
 ## Run the production smoke checks
 
+Follow the [Node.js setup instructions](../../README.md#getting-started).
 From the repository root, record the application revision and rebuild before each run.
 
 ```sh
 git rev-parse HEAD
+node -v
+npm -v
 npm ci
 npm run build
 npx playwright install chromium firefox webkit
@@ -35,6 +38,13 @@ It checks that Shift+Tab brings Confirm and Cancel fully into view for both piec
 sets. Repeat with actual browser zoom during the manual run.
 
 ## Automated results · 15 December 2026
+
+The [combined candidate e4630d0](https://github.com/gregor-dela/demo-chess-board/issues/67#issuecomment-7733719150)
+passed all eleven scenarios, including three high-zoom checks. Its production build
+had no Browserslist warning. For later revisions, record new results against the
+tested commit in [#67](https://github.com/gregor-dela/demo-chess-board/issues/67).
+
+### Earlier run on 660cc4b
 
 Application commit `660cc4b2b0eb1af3f3e11c916ffc444fdb1f08b1` on a Fedora Linux 44
 x86-64 VM with Node.js 24.19.0 and Playwright 1.65.1. The build succeeded with the

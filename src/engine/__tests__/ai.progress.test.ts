@@ -27,9 +27,9 @@ const queenBoard = (color: 'white' | 'black'): Board => {
   return board
 }
 
-const collect = async (state: GameState, depth: number, ms: number): Promise<AiProgress[]> => {
+const collect = async (state: GameState, depth: number, ms: number, now?: () => number): Promise<AiProgress[]> => {
   const out: AiProgress[] = []
-  for await (const p of computeBestMoveProgress(state, depth, ms)) out.push(p)
+  for await (const p of computeBestMoveProgress(state, depth, ms, { now })) out.push(p)
   return out
 }
 
@@ -133,7 +133,8 @@ describe('computeBestMoveProgress (issue #14)', () => {
       aiSettings: { aiPlays: 'black', depth: 3, moveTimeMs: 500, autoAnalyze: false, style: 'balanced' },
     })
 
-    const progress = await collect(state, 3, 500)
+    // Test the book event independently of the host's speed. ai.timeout.test.ts covers deadlines.
+    const progress = await collect(state, 3, 500, () => 0)
     expect(progress).toHaveLength(1)
     expect(progress[0].source).toBe('book')
     expect(progress[0].depth).toBe(0)

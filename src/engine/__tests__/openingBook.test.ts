@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, test, vi } from 'vitest'
 import shippedBook from '../../../public/opening-book.json'
+import { computeBestMoveProgress, resetTranspositionTable } from '../ai'
 import { getBookMove, resetOpeningBookCache } from '../openingBook'
 import { gameReducer, initialGameState } from '../../hooks/gameReducer'
 import { createEmptyBoard, setPiece } from '../../test/chessTestUtils'
@@ -29,10 +30,27 @@ describe('openingBook', () => {
     vi.restoreAllMocks()
   })
 
-  test('book suggests e5 after e4', async () => {
+  test('falls back to the built-in e5 reply after e4 when the opening book is offline', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'))
     const s = playFromStart([['e2', 'e4']], 'balanced')
     const m = await getBookMove(s)
     expect(m).toEqual({ from: 'e7', to: 'e5' })
+  })
+
+  test('search finds a legal reply to a3 when the book is offline and no built-in line matches', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'))
+    resetTranspositionTable()
+    const state = playFromStart([['a2', 'a3']])
+    const progress = []
+    for await (const event of computeBestMoveProgress(state, 1, 1200, { now: () => 0 })) {
+      progress.push(event)
+    }
+    const result = progress.at(-1)
+    expect(result?.source).toBe('search')
+    const move = result?.bestMove
+    if (!move) throw new Error('Expected a reply to 1. a3')
+    expect(getValidMoves(state.board, move.from, 'black', state.castlingRights, state.enPassantTarget))
+      .toContain(move.to)
   })
 
   test('a legal book move is ignored when the position differs from the opening', async () => {

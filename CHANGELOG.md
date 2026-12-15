@@ -35,6 +35,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - remove unused defender generation
 - remove rook file coordinate arrays
 - order tactical replies and count horizon visits once
+- keep the room URL check from loading move replay, and separate the game list from the public read
 
 ### Popravljeno
 - CS-010 – `quiescence()` zdaj upošteva 50-potezno pravilo (ob `halfMoveClock >= 100` vrne remi, score 0) in pravilno propagira števec navzdol (zajem ali poteza kmeta ga resetira na 0)
@@ -70,6 +71,9 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - verify the opening position before using a book line
 - align board keyboard controls and clear stale premove feedback
 - stop principal variations at incompatible draw contexts
+- hash room pins without Web Crypto
+- hash pins with Web Crypto
+- omit seat ids from My Games
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)
@@ -136,6 +140,11 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - handle premove set/cancel/clear in game reducer
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
+- add shared play rooms with a hashed pin
+- #2: remember an unrated anonymous guest in one session (`chess.player.session`), keep the same id on return, and let the display name survive reset without a separate user id
+- keep one result for each finished room, list the latest 10 in My Games, and add a PGN download and a public replay
+- keep one result per finished room
+- remember an unrated anonymous guest
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

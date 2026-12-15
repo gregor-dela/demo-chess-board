@@ -11,6 +11,7 @@ const noopProps = {
   onSetAiSettings: () => {},
   onPreviewMove: () => {},
   onSetBoardTheme: () => {},
+  onSetPieceSet: () => {},
   onRetryAI: () => {},
 }
 

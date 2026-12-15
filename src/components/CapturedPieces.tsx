@@ -1,16 +1,18 @@
 import React from 'react'
-import { ChessPiece, PieceColor } from '../types/chess'
-import { getPieceSymbol } from '../utils/chessUtils'
+import { ChessPiece, PieceColor, PieceSet } from '../types/chess'
+import PieceGlyph from './PieceGlyph'
 
 export interface CapturedPiecesBarProps {
   capturer: PieceColor
   pieces: ChessPiece[]
+  pieceSet?: PieceSet
   advantage: number
 }
 
 const CapturedPiecesBarImpl: React.FC<CapturedPiecesBarProps> = ({
   capturer,
   pieces,
+  pieceSet,
   advantage,
 }) => {
   return (
@@ -26,7 +28,7 @@ const CapturedPiecesBarImpl: React.FC<CapturedPiecesBarProps> = ({
               className={`captured-bar__piece captured-bar__piece--${piece.color}`}
               aria-label={`${piece.color} ${piece.type}`}
             >
-              {getPieceSymbol(piece.type, piece.color)}
+              <PieceGlyph pieceSet={pieceSet} type={piece.type} color={piece.color} />
             </span>
           ))
         )}

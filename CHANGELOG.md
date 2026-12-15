@@ -138,6 +138,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
 - add shared play rooms with a hashed pin
+- #2: remember an unrated anonymous guest in one session (`chess.player.session`), keep the same id on return, and let the display name survive reset without a separate user id
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

@@ -137,6 +137,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
 - #2: remember an unrated anonymous guest in one session (`chess.player.session`), keep the same id on return, and let the display name survive reset without a separate user id
+- #17: drill Italian, Ruy Lopez, Sicilian, Queen's Gambit, and King's Indian for the current guest, with Leitner boxes of 1, 2, 4, and 7 days
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

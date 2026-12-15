@@ -128,6 +128,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - type-check chess fixtures and correct stale assertions
 - establish legal move and search benchmarks
 - benchmark full Kiwipete search and document review results
+- Check for check without cloning the board during move ordering.
 
 ### Dodano
 - add premove panel with cancel and live announcements

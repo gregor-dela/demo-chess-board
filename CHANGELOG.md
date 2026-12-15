@@ -70,6 +70,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - verify the opening position before using a book line
 - align board keyboard controls and clear stale premove feedback
 - stop principal variations at incompatible draw contexts
+- a one-square shift of a board photo is not loaded as a different position, and reset or PGN import clears the loaded photo
 
 ### Testi
 - #7: uvoz in izvoz PGN, vključno s Fool's mate, Scholar's mate, en passant, podpromocijo, dvoumno potezo, črnim na potezi in zavrnitvijo variacije (`pgn.test.ts`, `fen.test.ts`, `gameReducer.pgn.test.ts`, `GameControls.pgn.test.tsx`)

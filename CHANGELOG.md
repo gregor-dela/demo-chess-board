@@ -73,6 +73,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - verify the opening position before using a book line
 - align board keyboard controls and clear stale premove feedback
 - stop principal variations at incompatible draw contexts
+- use the shipped book and count a repeated position
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)

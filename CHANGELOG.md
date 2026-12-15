@@ -136,6 +136,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - handle premove set/cancel/clear in game reducer
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
+- add iOS and Android shells for offline play. A failed opening-book fetch uses the built-in lines, and a room notice is one sentence. Signing keys and push files stay out of git.
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

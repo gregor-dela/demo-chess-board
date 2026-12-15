@@ -88,7 +88,7 @@ const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, pieceS
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-white text-slate-900 rounded-lg shadow-xl p-6 w-80"
+        className="bg-white text-slate-900 rounded-lg shadow-xl p-6 w-80 max-h-full overflow-y-auto"
       >
         <h2 id={titleId} className="text-lg font-bold mb-4">Promote Pawn</h2>
         <p className="text-sm text-gray-600 mb-3">Choose a piece to promote your pawn to:</p>

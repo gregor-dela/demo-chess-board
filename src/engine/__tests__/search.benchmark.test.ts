@@ -8,9 +8,10 @@ import {
   type SearchStats,
 } from '../searchLimits'
 import { gameReducer, initialGameState } from '../../hooks/gameReducer'
-import { createInitialBoard, createInitialCastlingRights, generatePositionKey } from '../../utils/chessUtils'
+import { applyEngineMove, createInitialBoard, createInitialCastlingRights, generatePositionKey } from '../../utils/chessUtils'
 import { KIWIPETE_FEN, NO_CASTLING_RIGHTS, parseFen, position } from '../../test/chessTestUtils'
 import type { AiProgress, Board, CastlingRights, GameState, PieceColor, Square } from '../../types/chess'
+import type { TTEntry } from '../zobrist'
 
 const IS_BENCHMARK = import.meta.env.MODE === 'benchmark'
 const PER_RUN_DEADLINE_MS = 5000
@@ -288,5 +289,160 @@ describe('chess search benchmark suite (Task 16)', () => {
       expect(runs).toHaveLength(5)
     },
     60000
+  )
+
+  test.runIf(IS_BENCHMARK)(
+    'timed difficulty-6 runs on off-book Bb5 with a warm table (5 runs, table kept)',
+    async () => {
+      const bb5 = buildBb5GameState()
+      resetTranspositionTable()
+      const runs: Array<{
+        run: number
+        elapsedMs: number
+        lastDepth: number
+        move: string
+        scoreCp: number
+      }> = []
+      for (let i = 1; i <= 5; i++) {
+        resetSearchGlobals()
+        const t0 = monotonicNow()
+        let last: AiProgress | null = null
+        for await (const p of computeBestMoveProgress(bb5, 6, 1200)) {
+          last = p
+        }
+        expect(last?.bestMove).toBeTruthy()
+        runs.push({
+          run: i,
+          elapsedMs: Number((monotonicNow() - t0).toFixed(2)),
+          lastDepth: last!.depth,
+          move: `${last!.bestMove!.from}-${last!.bestMove!.to}`,
+          scoreCp: last!.scoreCp,
+        })
+      }
+      console.log('BENCH_TIMED_BB5_WARM=' + JSON.stringify(runs))
+      expect(runs).toHaveLength(5)
+    },
+    60000
+  )
+
+  test.runIf(IS_BENCHMARK)(
+    'depth-4 table reuse: repeated search, successive depths, and one move later',
+    () => {
+      const fixtures = buildFixtures().filter((fx) => fx.name !== 'kiwipete' && fx.name !== 'kiwipete-censored')
+      const rows = []
+      for (const fx of fixtures) {
+        const play = (
+          board: Board,
+          turn: PieceColor,
+          rights: CastlingRights,
+          enPassant: Square | null,
+          clock: number,
+          history: Record<string, number>,
+          depth: number,
+          tt: Map<bigint, TTEntry>,
+          rootToken: number
+        ) => {
+          resetSearchGlobals()
+          const stats = createSearchStats()
+          const repCtx: RepetitionContext = { history, path: new Map(), rootToken }
+          const t0 = monotonicNow()
+          const res = search(
+            board, turn, rights, enPassant, depth, -Infinity, Infinity, tt, 0, clock, repCtx,
+            { deadline: t0 + PER_RUN_DEADLINE_MS, now: monotonicNow, stats }
+          )
+          return {
+            elapsedMs: Number((monotonicNow() - t0).toFixed(2)),
+            move: res.move,
+            score: res.score,
+            stats,
+          }
+        }
+
+        const tt = new Map<bigint, TTEntry>()
+        const cold = play(
+          fx.board, fx.turn, fx.rights, fx.enPassant, fx.halfMoveClock, { ...fx.history }, 4, tt, 1
+        )
+        expect(cold.move).toBeTruthy()
+        const warmSamples: number[] = []
+        let warm = cold
+        for (let token = 2; token <= 4; token++) {
+          warm = play(
+            fx.board, fx.turn, fx.rights, fx.enPassant, fx.halfMoveClock, { ...fx.history }, 4, tt, token
+          )
+          expect(warm.score).toBe(cold.score)
+          expect(warm.move).toEqual(cold.move)
+          expect(warm.stats.nodes).toBeLessThan(cold.stats.nodes)
+          expect(warm.stats.ttScoreReuses).toBeGreaterThan(0)
+          warmSamples.push(warm.elapsedMs)
+        }
+
+        const successiveTt = new Map<bigint, TTEntry>()
+        let successive = cold
+        for (let depth = 1; depth <= 4; depth++) {
+          successive = play(
+            fx.board, fx.turn, fx.rights, fx.enPassant, fx.halfMoveClock, { ...fx.history }, depth, successiveTt, 10 + depth
+          )
+        }
+        expect(successive.score).toBe(cold.score)
+
+        const applied = applyEngineMove(
+          fx.board, cold.move!.from, cold.move!.to, fx.rights, fx.enPassant,
+          { applyPromotion: true, promotionPiece: cold.move!.promotion ?? 'queen' }
+        )
+        expect(applied).not.toBeNull()
+        const nextTurn: PieceColor = fx.turn === 'white' ? 'black' : 'white'
+        const nextClock = applied!.captured || applied!.moved.type === 'pawn' ? 0 : fx.halfMoveClock + 1
+        const nextHistory = { ...fx.history }
+        const nextKey = generatePositionKey(applied!.board, nextTurn, applied!.nextRights, applied!.nextEnPassant)
+        nextHistory[nextKey] = (nextHistory[nextKey] ?? 0) + 1
+        const movedCold = play(
+          applied!.board, nextTurn, applied!.nextRights, applied!.nextEnPassant,
+          nextClock, nextHistory, 4, new Map<bigint, TTEntry>(), 20
+        )
+        const movedWarm = play(
+          applied!.board, nextTurn, applied!.nextRights, applied!.nextEnPassant,
+          nextClock, nextHistory, 4, tt, 21
+        )
+        expect(movedWarm.score).toBe(movedCold.score)
+
+        const share = (stats: SearchStats) => stats.ttPositionHits === 0
+          ? 0
+          : Number(((stats.ttScoreReuses + stats.ttCutoffs) / stats.ttPositionHits).toFixed(4))
+        rows.push({
+          position: fx.name,
+          coldMs: cold.elapsedMs,
+          warmMedianMs: Number(median(warmSamples).toFixed(2)),
+          coldNodes: cold.stats.nodes,
+          warmNodes: warm.stats.nodes,
+          repeated: {
+            positionHits: warm.stats.ttPositionHits,
+            scoreReuses: warm.stats.ttScoreReuses,
+            cutoffs: warm.stats.ttCutoffs,
+            orderingOnly: warm.stats.ttOrderingOnly,
+            usefulShare: share(warm.stats),
+          },
+          successive: {
+            nodes: successive.stats.nodes,
+            positionHits: successive.stats.ttPositionHits,
+            scoreReuses: successive.stats.ttScoreReuses,
+            cutoffs: successive.stats.ttCutoffs,
+            orderingOnly: successive.stats.ttOrderingOnly,
+            usefulShare: share(successive.stats),
+          },
+          afterMove: {
+            nodes: movedWarm.stats.nodes,
+            coldNodes: movedCold.stats.nodes,
+            positionHits: movedWarm.stats.ttPositionHits,
+            scoreReuses: movedWarm.stats.ttScoreReuses,
+            cutoffs: movedWarm.stats.ttCutoffs,
+            orderingOnly: movedWarm.stats.ttOrderingOnly,
+            usefulShare: share(movedWarm.stats),
+          },
+        })
+      }
+      console.log('BENCH_TT_REUSE=' + JSON.stringify(rows))
+      expect(rows.length).toBe(fixtures.length)
+    },
+    120000
   )
 })

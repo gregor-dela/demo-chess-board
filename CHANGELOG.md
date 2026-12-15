@@ -35,6 +35,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - remove unused defender generation
 - remove rook file coordinate arrays
 - order tactical replies and count horizon visits once
+- reuse transposition scores for the same draw state
 
 ### Popravljeno
 - CS-010 – `quiescence()` zdaj upošteva 50-potezno pravilo (ob `halfMoveClock >= 100` vrne remi, score 0) in pravilno propagira števec navzdol (zajem ali poteza kmeta ga resetira na 0)

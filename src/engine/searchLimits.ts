@@ -16,6 +16,10 @@ export interface SearchStats {
   evaluations: number
   orderingApplications: number
   searchedApplications: number
+  ttPositionHits: number
+  ttScoreReuses: number
+  ttCutoffs: number
+  ttOrderingOnly: number
 }
 
 export function createSearchStats(): SearchStats {
@@ -25,6 +29,10 @@ export function createSearchStats(): SearchStats {
     evaluations: 0,
     orderingApplications: 0,
     searchedApplications: 0,
+    ttPositionHits: 0,
+    ttScoreReuses: 0,
+    ttCutoffs: 0,
+    ttOrderingOnly: 0,
   }
 }
 

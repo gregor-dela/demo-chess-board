@@ -33,9 +33,10 @@ describe('principal variation draw context', () => {
     expect(ctx.path.size).toBe(0)
   })
 
-  it('ignores a root from a different search, clock or null-move subtree', () => {
-    const { preview, ctx } = promotionLine()
-    expect(preview({ ...ctx, rootToken: 8 })).toEqual([])
+  it('follows the same draw state from another search and ignores a different history, clock, or null-move subtree', () => {
+    const { preview, ctx, move, reply } = promotionLine()
+    expect(preview({ ...ctx, rootToken: 8 })).toEqual([move, reply.move])
+    expect(preview({ ...ctx, rootToken: 8, history: { ...ctx.history, 'other-game': 1 } })).toEqual([])
     expect(preview(ctx, 98)).toEqual([])
     expect(preview({ ...ctx, synthetic: true })).toEqual([])
   })
@@ -63,6 +64,17 @@ describe('principal variation draw context', () => {
     const child = applyEngineMove(board, 'a1', 'a2', rights, null)!
     const repeated = generatePositionKey(child.board, 'black', child.nextRights, child.nextEnPassant)
     const withHistory = { ...ctx, history: { ...ctx.history, [repeated]: 2 } }
-    expect(extractPrincipalVariation(board, 'white', rights, null, tt, 2, 9, withHistory)).toEqual([move])
+    expect(extractPrincipalVariation(board, 'white', rights, null, tt, 2, 9, withHistory)).toEqual([])
+
+    const matched = new Map<bigint, TTEntry>()
+    search(board, 'white', rights, null, 1, -Infinity, Infinity, matched, 0, 9, withHistory)
+    const rootHash = zobristHash(board, 'white', rights, null)
+    const storedRoot = matched.get(rootHash)
+    const childHash = zobristHash(child.board, 'black', child.nextRights, child.nextEnPassant)
+    const cachedReply = tt.get(childHash)
+    if (!storedRoot || storedRoot.terminal || !cachedReply) throw new Error('expected a cached reply')
+    matched.set(rootHash, { ...storedRoot, move })
+    matched.set(childHash, cachedReply)
+    expect(extractPrincipalVariation(board, 'white', rights, null, matched, 2, 9, withHistory)).toEqual([move])
   })
 })

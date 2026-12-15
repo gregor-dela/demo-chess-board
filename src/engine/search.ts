@@ -135,19 +135,33 @@ function formatMapEntries(map: Map<string, number>): string {
     .join(',')
 }
 
+// One short token per distinct repetition history. The path stays in the key
+// because counts along the current line change draw decisions. rootToken does not.
+const historyTokens = new WeakMap<Record<string, number>, string>()
+const historySignatureTokens = new Map<string, string>()
+
+function historyToken(history: Record<string, number>): string {
+  const cached = historyTokens.get(history)
+  if (cached !== undefined) return cached
+  const signature = Object.entries(history)
+    .filter(([, count]) => count > 0)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, count]) => `${key}=${count}`)
+    .join(',')
+  let token = historySignatureTokens.get(signature)
+  if (token === undefined) {
+    token = historySignatureTokens.size.toString(36)
+    historySignatureTokens.set(signature, token)
+  }
+  historyTokens.set(history, token)
+  return token
+}
+
 function drawContextKey(repCtx?: RepetitionContext): string {
   if (!repCtx) return ''
   const prefix = repCtx.synthetic ? 'null:' : ''
   const pathSig = formatMapEntries(repCtx.path)
-  if (repCtx.rootToken !== undefined) {
-    return pathSig ? `${prefix}r:${repCtx.rootToken}|${pathSig}` : `${prefix}r:${repCtx.rootToken}`
-  }
-  const histEntries = Object.entries(repCtx.history)
-    .filter(([, count]) => count > 0)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([k, v]) => `${k}=${v}`)
-    .join(',')
-  return `${prefix}h:${histEntries}|${pathSig}`
+  return `${prefix}h${historyToken(repCtx.history)}|${pathSig}`
 }
 
 export function isRepetitionDraw(key: string, context: RepetitionContext): boolean {
@@ -231,19 +245,32 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
   const key = zobristHash(board, turn, rights, enPassant)
   const ctxKey = drawContextKey(repCtx)
   const ttEntry = tt?.get(key)
+  if (ttEntry && limits?.stats) limits.stats.ttPositionHits++
   if (ttEntry) {
     // CS-015 Optimization #3: terminalnost (mat/pat) je odvisna le od pozicije,
     // zato jo vrnemo takoj ne glede na depth; score se izračuna iz trenutnega ply.
-    if (ttEntry.terminal) return { score: inCheck ? -(MATE - ply) : 0 }
+    if (ttEntry.terminal) {
+      if (limits?.stats) limits.stats.ttScoreReuses++
+      return { score: inCheck ? -(MATE - ply) : 0 }
+    }
     if (
       ttEntry.depth >= depth &&
       ttEntry.halfMoveClock === halfMoveClock &&
       ttEntry.drawContext === ctxKey
     ) {
       const ttScore = scoreFromTable(ttEntry.score, ply)
-      if (ttEntry.bound === 'exact') return { score: ttScore, move: ttEntry.move }
-      if (ttEntry.bound === 'lower' && ttScore >= beta) return { score: ttScore, move: ttEntry.move }
-      if (ttEntry.bound === 'upper' && ttScore <= alpha) return { score: ttScore, move: ttEntry.move }
+      if (ttEntry.bound === 'exact') {
+        if (limits?.stats) limits.stats.ttScoreReuses++
+        return { score: ttScore, move: ttEntry.move }
+      }
+      if (ttEntry.bound === 'lower' && ttScore >= beta) {
+        if (limits?.stats) limits.stats.ttCutoffs++
+        return { score: ttScore, move: ttEntry.move }
+      }
+      if (ttEntry.bound === 'upper' && ttScore <= alpha) {
+        if (limits?.stats) limits.stats.ttCutoffs++
+        return { score: ttScore, move: ttEntry.move }
+      }
     }
   }
   if (
@@ -303,6 +330,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     const givesCheck = isKingInCheck(appliedBoard, oppColor, oppKingSquare)
     const checkBonus = givesCheck ? 300 : 0
     const pv = pvMove && pvMove.from === m.from && pvMove.to === m.to && pvMove.promotion === m.promotion ? 2000 : 0
+    if (pv && limits?.stats) limits.stats.ttOrderingOnly++
     const friedLiverPenalty = (turn === 'black' && m.from === 'f6' && m.to === 'd5' && isFriedLiverPattern(board)) ? -5000 : 0
     const viennaPenalty = (turn === 'black' && m.from === 'f8' && m.to === 'b4' && isViennaGambitPattern(board)) ? -1500 : 0
     const viennaBoost = (turn === 'black' && m.from === 'd7' && m.to === 'd5' && isViennaGambitPattern(board)) ? 1500 : 0

@@ -1,14 +1,6 @@
-# Roadmap & Milestones - demo-chess-board
-_V zadnji posodobitvi: 2026-11-12_
+# Načrt razvoja šahovnice
 
-Ta dokument predlaga **milestone** (končne točke) za projekt in kaj je v vsaki vključeno.
-Milestone-e lahko ročno ustvariš na GitHubu pod zavihkom `Issues` → `Milestones`.
-
-Kako uporabljati:
-1. Na GitHubu naredi milestone z imenom iz spodnjega seznama.
-2. Nastavi `Due date` (rok) na želeni datum.
-3. Issue, ki pripadajo temu milestoneu, dodeliš k njemu.
-4. Kadar zapreš issue z `Fixes #123` → se milestone progress sam poveča.
+[Mejniki na GitHubu](https://github.com/gregor-dela/demo-chess-board/milestones) prikazujejo stanje nalog za posamezno izdajo. Spodaj so opisani obseg, merila in odločitve o izdajah.
 
 ---
 
@@ -41,37 +33,30 @@ _Vsebuje predhodne opravke: CODE_SMELLS (popravki), UX izboljšave, refactor eng
 
 ---
 
-## 🚀 Blizu prihodnost (1-2 tedna dela)
+## Izdaja 1.0.0 – lokalna igra
 
-### Milestone: **"v1.0 - Production Ready"**
-- **Rok**: 2026-10-07 (primerno za 2 tedna dela)
-- **Opis**: Aplikacija je "production quality". Poln pokritost testi, robusten AI (zmage v endgamu ne izgubi), UI polish, pristna a11y audit.
-- **Vključi**:
-  - **Engine**:
-    - [x] CS-009: časovni budžet iterative deepening je v `ai.ts` (`computeBestMove`, SRP)
-    - [~] Endgame tablebase za KQ vs K, KR vs K — delno: mop-up + `forcedMateEndgameHeuristic`, pokrito z `mate.endgame.test.ts` (prava tablebase ostaja odprta)
-    - [x] Null-move pruning + Late Move Reduction (`search.ts` — null-move z izklopom v končnicah, redukcija kasnejših potez)
-    - [x] SEE (Static Exchange Evaluation) robustness (`seeGain` + `buildAttackerMap`)
-  - **Refactor / arhi**:
-    - [x] CS-005: kognitivna kompleksnost reduktorja (razdeljeno na `gameReducer` + `moveStateHelpers`)
-    - [x] CS-006: razdelitev `useChessGame.ts` (→ `useAIManager`, `useUndoRedo`, `useGameState`, `usePieceHandlers`; 71 vrstic)
-    - [x] DRY helperji za legalnost potez (`applyEngineMove`, `isMoveLegal`, `attacksSquare`)
-  - **UX / UI polish**:
-    - [x] Grafična zgodovina potez (#13: predogled poteze ob hoveru/fokusu vrstice zgodovine)
-    - [x] Indikator "AI razmišlja" z napredkom (#14: globina X/Y, eval v cp, PV linija v SAN, pretečeni čas/proračun)
-    - [ ] Šahovnice za figure (Unicode ligature) + option za SVG/PNG figure
-    - [x] Board theming (#11: izbira light/dark barv šahovnice — 5 palet prek `boardThemes.ts`, izbirnik "Board theme" v `GameControls`)
-  - **A11y & QA**:
-    - [x] jest-axe audit celotnega <App/> drevesa (`App.a11y.test.tsx`)
-    - [ ] Manual screen reader test (VoiceOver/NVDA) - preveri check/checkmate announcement
-    - [x] Coverage pragovi dvignjeni na DoD (95/90/95/95), dejansko 97.54/91.59/97.46/97.54 %
-    - [~] Smoke test za kombinacije modov — delno pokrito z integracijskimi a11y testi
-- **Obljubljivosti (DoD)**:
-  - [x] `npm run build` → 0 warningov
-  - [x] `npm run test:coverage` → Statements ≥95%, Functions ≥95%, Lines ≥95%, Branches ≥90%
-  - [x] `npm run lint` → 0
-  - [ ] Ročno preverjeno v Chrome/Safari/Firefox + mobilni Safari (iOS + Android)
-- **Progress**: ~90% (tehnični dolg, grafična zgodovina potez in board theming zaključeni; ostajajo figuralni set, preostale UX/UI polish postavke in ročni QA)
+[Mejnik 1.0](https://github.com/gregor-dela/demo-chess-board/milestone/2) zajema igro v dvoje na isti napravi in igro proti računalniku. Spletne sobe, uporabniški računi in ratingi sodijo v [1.1](https://github.com/gregor-dela/demo-chess-board/milestone/3).
+
+Igralec lahko izbira stran, težavnost in slog računalnika. Med igro lahko zamenja temo šahovnice, pregleda zgodovino potez in spremlja iskanje računalnika. Končnice s kraljico ali trdnjavo trenutno ocenjuje hevristika. O potrebi po bazi končnic se odločimo na podlagi ponovljivih preizkusov obeh končnic.
+
+### Preverjanja pred objavo
+
+V [#67](https://github.com/gregor-dela/demo-chess-board/issues/67) zbiramo dokaze za isti commit. Pri spremembi kandidata ponovimo prizadeta preverjanja in CI.
+
+| Področje | Merilo | Naloga |
+| --- | --- | --- |
+| Končnice | Izmeriti izid 100 dobljenih položajev s kraljico in 100 s trdnjavo za obe barvi. Ponoviti in odpraviti izgubljene zmage. | [#68](https://github.com/gregor-dela/demo-chess-board/issues/68) |
+| Videz figur | Omogočiti dostopno izbiro med Unicode in SVG neodvisno od teme ali povezati dogovorjeno prestavitev. | [#69](https://github.com/gregor-dela/demo-chess-board/issues/69) |
+| Brskalniki | Preveriti namizne Chrome, Firefox in Safari, Safari na iOS ter Chrome na Androidu. Zapisati različice in naprave. | [#70](https://github.com/gregor-dela/demo-chess-board/issues/70) |
+| Igranje | Preveriti oba načina, posebne poteze, zgodovino in ponastavitev med iskanjem. | [#71](https://github.com/gregor-dela/demo-chess-board/issues/71) |
+| Dostopnost | Z VoiceOver ali NVDA potrditi napoved igralca na potezi, šaha in mata ter vrnitev fokusa po dialogih. | [#72](https://github.com/gregor-dela/demo-chess-board/issues/72) |
+| Gradnja | Po čisti namestitvi zgraditi aplikacijo brez opozoril. | [#73](https://github.com/gregor-dela/demo-chess-board/issues/73) |
+| Metapodatki | Uskladiti različico paketa, zaklep odvisnosti in [dnevnik sprememb](../CHANGELOG.md). | [#74](https://github.com/gregor-dela/demo-chess-board/issues/74) |
+| CI | [Obe opravili](../.github/workflows/ci.yml) morata uspeti. [Pragovi pokritosti](../vitest.config.ts) so 95 % za stavke, vrstice in funkcije ter 90 % za veje. | [#75](https://github.com/gregor-dela/demo-chess-board/issues/75) |
+| Odločitev | Povezati rezultate, odprte ovire in vsako dogovorjeno prestavitev. | [#76](https://github.com/gregor-dela/demo-chess-board/issues/76) |
+| Objava | Potrjeni commit označiti z `v1.0.0` in objaviti izdajo s pripadajočimi zapiski. | [#77](https://github.com/gregor-dela/demo-chess-board/issues/77) |
+
+## Naslednje izdaje
 
 ### Milestone: **"v1.1 - Multiplayer Online"**
 - **Rok**: 2026-10-30 (primerno)

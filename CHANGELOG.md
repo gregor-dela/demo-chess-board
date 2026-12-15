@@ -4,6 +4,21 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 
 ## Neizdano
 
+## 1.0.0 – kandidat za izdajo
+
+V tej različici lahko dva igralca igrata na isti napravi ali pa en igralec
+igra proti računalniku z belimi ali črnimi figurami.
+
+- Poteze lahko izvedete z miško, dotikom ali tipkovnico. Med razmišljanjem
+  računalnika lahko pripravite naslednjo potezo in jo prekličete z Escape.
+- Zgodovina prikazuje poteze v zapisu SAN. Premik kazalca ali fokusa na
+  potezo označi začetno in končno polje. Razveljavitev in ponovitev v igri
+  proti računalniku upoštevata tudi njegov odgovor.
+- Računalnik med iskanjem prikazuje globino, oceno in pričakovano nadaljevanje.
+  Če se iskanje prekine z napako, ga lahko ponovite brez izgube partije.
+
+[Preverjanja pred objavo](https://github.com/gregor-dela/demo-chess-board/issues/67)
+
 ### Izboljšano
 - #11: barvna tema šahovnice — nov modul `boardThemes.ts` ponuja pet palet (Classic, Emerald, Ocean, Amethyst, Slate); barvi polj se nastavita prek CSS spremenljivk `--board-light`/`--board-dark` na `.board-grid`, uporabnik pa ju izbere z izbirnikom "Board theme" v `GameControls` (akcija `SET_BOARD_THEME`)
 - #11: izbrana tema se ohrani ob resetu igre (`RESET_GAME` vrne privzeto stanje z isto `boardTheme`); neznana tema varno pade nazaj na Classic

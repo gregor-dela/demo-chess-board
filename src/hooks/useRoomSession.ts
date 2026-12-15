@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { PromotionPiece, Square } from '../types/chess'
 import { createFetchRoomClient, type RoomClient } from '../rooms/client'
 import { roomErrorMessage } from '../rooms/messages'
-import { roomPlayerId } from '../rooms/playerId'
 import { parseRoomRoute, roomShareUrl } from '../rooms/route'
+import { loadOrCreatePlayer, type PlayerStorage } from '../utils/playerIdentity'
 import type { RoomView } from '../rooms/types'
 import type { RoomPhase } from '../components/RoomPanel'
 
@@ -13,7 +13,7 @@ interface RoomSessionOptions {
   client?: RoomClient
   href?: string
   origin?: string
-  storage?: Pick<Storage, 'getItem' | 'setItem'>
+  storage?: PlayerStorage
   now?: () => number
   pollMs?: number
   tickMs?: number
@@ -31,7 +31,7 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
   const now = options.now ?? Date.now
   const pollMs = options.pollMs ?? 1000
   const tickMs = options.tickMs ?? 250
-  const playerId = useMemo(() => roomPlayerId(storage), [storage])
+  const playerId = useMemo(() => loadOrCreatePlayer(storage, () => crypto.randomUUID()).id, [storage])
   const route = useMemo(() => parseRoomRoute(href), [href])
 
   const [phase, setPhase] = useState<RoomPhase>(route?.pin ? 'joining' : route ? 'pin' : 'lobby')

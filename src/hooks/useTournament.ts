@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react'
+import {
+  createFetchTournamentClient,
+  tournamentErrorMessage,
+  type TournamentClient,
+  type TournamentClientResponse,
+} from '../tournaments/client'
+import type { TimeControlId, TournamentFormat, TournamentView } from '../tournaments/director'
+import { loadOrCreatePlayer, type PlayerStorage } from '../utils/playerIdentity'
+
+interface TournamentOptions {
+  client?: TournamentClient
+  storage?: PlayerStorage
+  pollMs?: number
+}
+
+interface TournamentDraft {
+  format: TournamentFormat
+  timeControl: TimeControlId
+  rounds?: number
+}
+
+const defaultClient = createFetchTournamentClient()
+
+function browserStorage(): PlayerStorage {
+  return window.localStorage
+}
+
+export function useTournament(options: TournamentOptions = {}) {
+  const client = options.client ?? defaultClient
+  const storage = options.storage ?? browserStorage()
+  const pollMs = options.pollMs ?? 1000
+  const [tournament, setTournament] = useState<TournamentView | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const tournamentId = tournament?.id ?? null
+  const tournamentStatus = tournament?.status ?? null
+
+  const apply = (result: TournamentClientResponse) => {
+    if (result.ok) {
+      setTournament(result.tournament)
+      setError(null)
+      return
+    }
+    setError(tournamentErrorMessage(result.error))
+  }
+
+  useEffect(() => {
+    if (!tournamentId || tournamentStatus !== 'running') return
+    const timer = window.setInterval(() => {
+      const player = loadOrCreatePlayer(storage, () => crypto.randomUUID())
+      void client.read({ id: tournamentId, playerId: player.id }).then((result) => {
+        if (result.ok) setTournament(result.tournament)
+      })
+    }, pollMs)
+    return () => window.clearInterval(timer)
+  }, [client, pollMs, storage, tournamentId, tournamentStatus])
+
+  const create = async (input: TournamentDraft) => {
+    setBusy(true)
+    apply(await client.create(input))
+    setBusy(false)
+  }
+
+  const register = async () => {
+    if (!tournamentId) return
+    setBusy(true)
+    const player = loadOrCreatePlayer(storage, () => crypto.randomUUID())
+    apply(await client.register({ id: tournamentId, playerId: player.id, displayName: player.displayName }))
+    setBusy(false)
+  }
+
+  const start = async () => {
+    if (!tournamentId) return
+    setBusy(true)
+    const player = loadOrCreatePlayer(storage, () => crypto.randomUUID())
+    apply(await client.start({ id: tournamentId, playerId: player.id }))
+    setBusy(false)
+  }
+
+  return { tournament, error, busy, create, register, start }
+}

@@ -4,6 +4,7 @@ import { initialGameState } from '../gameReducer'
 import type { RoomClient } from '../../rooms/client'
 import type { RoomResponse, RoomView } from '../../rooms/types'
 import { useRoomSession } from '../useRoomSession'
+import { createAnonymousPlayer, renamePlayer, savePlayer, PLAYER_SESSION_KEY } from '../../utils/playerIdentity'
 
 function view(overrides: Partial<RoomView> = {}): RoomView {
   return {
@@ -30,6 +31,7 @@ function storage() {
   return {
     getItem: (key: string) => saved.get(key) ?? null,
     setItem: (key: string, value: string) => { saved.set(key, value) },
+    removeItem: (key: string) => { saved.delete(key) },
   }
 }
 
@@ -174,6 +176,26 @@ describe('useRoomSession', () => {
     await waitFor(() => expect(second.result.current.phase).toBe('pin'))
     await act(async () => { await second.result.current.submitPin('372159') })
     expect(retry.join).toHaveBeenCalledWith({ code: 'abc234', pin: '372159', playerId: expect.any(String) })
+    const saved = JSON.parse(secondMemory.getItem(PLAYER_SESSION_KEY) ?? '{}') as { id?: string }
+    expect(retry.join).toHaveBeenCalledWith(expect.objectContaining({ playerId: saved.id }))
     expect(second.result.current.phase).toBe('match')
+  })
+
+  it('joins a room as the saved guest', async () => {
+    const named = renamePlayer(createAnonymousPlayer('00000000-0000-4000-8000-00000000000a'), 'Ada')
+    if (!named) throw new Error('fixture')
+    const memory = storage()
+    savePlayer(memory, named)
+    const api = client({
+      join: vi.fn(async () => ({ ok: true, outcome: 'joined', view: view() } as RoomResponse)),
+    })
+    const { result } = renderHook(() => useRoomSession({
+      ...options,
+      storage: memory,
+      client: api,
+      href: 'http://localhost:3000/game/abc234?pin=372159',
+    }))
+    await waitFor(() => expect(result.current.phase).toBe('match'))
+    expect(api.join).toHaveBeenCalledWith({ code: 'abc234', pin: '372159', playerId: named.id })
   })
 })

@@ -1,0 +1,44 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import ChessGame from '../ChessGame'
+import { handleRoomHttp } from '../../rooms/http'
+import { RoomService } from '../../rooms/service'
+import { RoomStore } from '../../rooms/store'
+import { handleTournamentHttp } from '../../tournaments/http'
+import { TournamentDirector } from '../../tournaments/director'
+import { createAnonymousPlayer, renamePlayer } from '../../utils/playerIdentity'
+
+describe('ChessGame tournament', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    window.localStorage.clear()
+  })
+
+  it('registers the guest and shows the pairing after the field is full enough to start', async () => {
+    const rooms = new RoomService(new RoomStore(), { pin: () => '123456', code: () => 'abc234' })
+    const director = new TournamentDirector(rooms, () => 'open1')
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const body = init?.body ? JSON.parse(String(init.body)) as unknown : undefined
+      const result = url.includes('/api/tournaments')
+        ? await handleTournamentHttp({ method: init?.method, url, body }, director, 1_000)
+        : await handleRoomHttp({ method: init?.method, url, body }, rooms, 1_000)
+      return new Response(JSON.stringify(result.body), { status: result.status })
+    }))
+
+    render(<ChessGame />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open tournament' }))
+    expect(await screen.findByText('0 / 100 registered')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Register' }))
+    expect(await screen.findByText('1 / 100 registered')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Start tournament' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The tournament request was not valid.')
+
+    const second = renamePlayer(createAnonymousPlayer('00000000-0000-4000-8000-00000000000b'), 'Bea')
+    if (!second) throw new Error('fixture')
+    director.register({ id: 'open1', playerId: second.id, displayName: second.displayName })
+    fireEvent.click(screen.getByRole('button', { name: 'Start tournament' }))
+    expect(await screen.findByText(/You play/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open your game' })).toBeInTheDocument()
+  })
+})

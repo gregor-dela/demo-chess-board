@@ -3,8 +3,12 @@ import react from '@vitejs/plugin-react'
 import { handleRoomHttp } from './src/rooms/http'
 import { RoomService } from './src/rooms/service'
 import { RoomStore } from './src/rooms/store'
+import { handleTournamentHttp } from './src/tournaments/http'
+import { TournamentDirector } from './src/tournaments/director'
 
-const roomService = new RoomService(new RoomStore())
+const roomStore = new RoomStore()
+const roomService = new RoomService(roomStore)
+const tournaments = new TournamentDirector(roomService)
 
 async function readJsonBody(req: AsyncIterable<Uint8Array | string>): Promise<unknown> {
   const chunks: Uint8Array[] = []
@@ -28,13 +32,15 @@ function roomsApiPlugin() {
     next: () => void,
   ) => {
     const url = req.url ?? ''
-    if (!url.startsWith('/api/rooms')) {
+    if (!url.startsWith('/api/rooms') && !url.startsWith('/api/tournaments')) {
       next()
       return
     }
     try {
       const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readJsonBody(req)
-      const result = await handleRoomHttp({ method: req.method, url, body }, roomService, Date.now())
+      const result = url.startsWith('/api/tournaments')
+        ? await handleTournamentHttp({ method: req.method, url, body }, tournaments, Date.now())
+        : await handleRoomHttp({ method: req.method, url, body }, roomService, Date.now())
       res.statusCode = result.status
       res.setHeader('content-type', 'application/json; charset=utf-8')
       res.end(JSON.stringify(result.body))

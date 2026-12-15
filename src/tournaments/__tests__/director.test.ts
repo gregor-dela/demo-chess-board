@@ -1,0 +1,184 @@
+import { describe, expect, it } from 'vitest'
+import { createAnonymousPlayer, renamePlayer } from '../../utils/playerIdentity'
+import { RoomService } from '../../rooms/service'
+import { RoomStore } from '../../rooms/store'
+import { TournamentDirector, TIME_CONTROL_MS } from '../director'
+
+function guest(index: number, name: string): { playerId: string; displayName: string } {
+  const id = `00000000-0000-4000-8000-${index.toString(16).padStart(12, '0')}`
+  const named = renamePlayer(createAnonymousPlayer(id), name)
+  if (!named) throw new Error('fixture')
+  return { playerId: named.id, displayName: named.displayName }
+}
+
+function codes(): () => string {
+  let next = 0
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'
+  return () => {
+    let value = next
+    next += 1
+    let code = ''
+    for (let index = 0; index < 6; index += 1) {
+      code += alphabet[value % alphabet.length] ?? 'a'
+      value = Math.floor(value / alphabet.length)
+    }
+    return code
+  }
+}
+
+function setup(code: () => string = codes()) {
+  const store = new RoomStore()
+  const rooms = new RoomService(store, { pin: () => '123456', code })
+  let next = 0
+  const director = new TournamentDirector(rooms, () => `t${next++}`)
+  return { rooms, director }
+}
+
+describe('tournament director', () => {
+  it('seats two guests in a blitz room and keeps the pin on their pairing', async () => {
+    const { rooms, director } = setup()
+    const ada = guest(1, '  Ada  ')
+    const bea = guest(2, 'Bea')
+    const created = director.create({ format: 'round_robin', timeControl: 'blitz' })
+    expect(created.ok && created.tournament.name).toBe('Open Tournament')
+    if (!created.ok) return
+    expect(director.register({ id: created.tournament.id, ...ada }).ok).toBe(true)
+    expect(director.register({ id: created.tournament.id, ...bea }).ok).toBe(true)
+    const started = await director.start({ id: created.tournament.id, now: 1_000 })
+    expect(started.ok).toBe(true)
+    if (!started.ok) return
+    expect(started.tournament.rounds).toBe(1)
+    expect(started.tournament.pairings).toHaveLength(1)
+    const game = started.tournament.pairings[0]
+    if (!game) return
+    const seated = await rooms.read({ code: game.roomCode, playerId: game.whiteId, now: 1_000 })
+    expect(seated.ok && seated.view.you).toBe('white')
+    if (!seated.ok) return
+    expect(seated.view.clocks.whiteMs).toBe(TIME_CONTROL_MS.blitz)
+    expect(seated.view.clocks.blackMs).toBe(TIME_CONTROL_MS.blitz)
+    expect(seated.view.status).toBe('playing')
+
+    const white = await director.read({ id: created.tournament.id, playerId: game.whiteId, now: 1_000 })
+    const outsider = await director.read({
+      id: created.tournament.id,
+      playerId: guest(9, 'Out').playerId,
+      now: 1_000,
+    })
+    expect(white.ok && white.tournament.you.pin).toBe('123456')
+    expect(white.ok && white.tournament.standings.map((row) => row.displayName)).toContain('Ada')
+    expect(outsider.ok && outsider.tournament.you.pin).toBeNull()
+    expect(outsider.ok && outsider.tournament.you.registered).toBe(false)
+  })
+
+  it('records a timeout in the live table and closes a two-player round robin', async () => {
+    const { director } = setup()
+    const created = director.create({ format: 'round_robin', timeControl: 'bullet' })
+    if (!created.ok) throw new Error('create')
+    director.register({ id: created.tournament.id, ...guest(1, 'Ada') })
+    director.register({ id: created.tournament.id, ...guest(2, 'Bea') })
+    const started = await director.start({ id: created.tournament.id, now: 5_000 })
+    if (!started.ok) throw new Error('start')
+    const game = started.tournament.pairings[0]
+    if (!game) throw new Error('pairing')
+    const table = await director.read({
+      id: created.tournament.id,
+      playerId: game.whiteId,
+      now: 5_000 + TIME_CONTROL_MS.bullet,
+    })
+    expect(table.ok && table.tournament.status).toBe('done')
+    if (!table.ok) return
+    const scores = new Map(table.tournament.standings.map((row) => [row.playerId, row.points]))
+    expect(scores.get(game.whiteId)).toBe(0)
+    expect(scores.get(game.blackId)).toBe(1)
+    expect(table.tournament.pairings[0]?.result).toBe('black')
+  })
+
+  it('gives the unpaired player a point and opens the next round robin round', async () => {
+    const { director } = setup()
+    const created = director.create({ format: 'round_robin', timeControl: 'rapid' })
+    if (!created.ok) throw new Error('create')
+    const id = created.tournament.id
+    for (const [index, name] of ['Ada', 'Bea', 'Cia'].entries()) {
+      director.register({ id, ...guest(index + 1, name) })
+    }
+    const started = await director.start({ id, now: 10 })
+    if (!started.ok) throw new Error('start')
+    expect(started.tournament.rounds).toBe(3)
+    expect(started.tournament.byes).toHaveLength(1)
+    const bye = started.tournament.standings.find((row) => row.playerId === started.tournament.byes[0]?.playerId)
+    expect(bye?.points).toBe(1)
+    const firstCode = started.tournament.pairings[0]?.roomCode
+
+    const next = await director.read({ id, playerId: guest(1, 'Ada').playerId, now: 10 + TIME_CONTROL_MS.rapid })
+    expect(next.ok && next.tournament.currentRound).toBe(2)
+    if (!next.ok) return
+    expect(next.tournament.pairings[0]?.roomCode).not.toBe(firstCode)
+    expect(next.tournament.byes[0]?.playerId).not.toBe(started.tournament.byes[0]?.playerId)
+    expect(next.tournament.standings.reduce((sum, row) => sum + row.points, 0)).toBe(3)
+  })
+
+  it('pairs Swiss winners together in the next round', async () => {
+    const { director } = setup()
+    const created = director.create({ format: 'swiss', timeControl: 'blitz', rounds: 2 })
+    if (!created.ok) throw new Error('create')
+    const id = created.tournament.id
+    for (let index = 1; index <= 4; index += 1) director.register({ id, ...guest(index, `P${index}`) })
+    const started = await director.start({ id, now: 100 })
+    if (!started.ok) throw new Error('start')
+    const first = started.tournament.pairings.map((game) => [game.whiteId, game.blackId].sort().join(':'))
+    const next = await director.read({ id, playerId: guest(1, 'P1').playerId, now: 100 + TIME_CONTROL_MS.blitz })
+    expect(next.ok && next.tournament.currentRound).toBe(2)
+    if (!next.ok) return
+    const second = next.tournament.pairings.map((game) => [game.whiteId, game.blackId].sort().join(':'))
+    expect(second).toHaveLength(2)
+    for (const pair of second) expect(first).not.toContain(pair)
+    for (const game of next.tournament.pairings) {
+      const white = next.tournament.standings.find((row) => row.playerId === game.whiteId)
+      const black = next.tournament.standings.find((row) => row.playerId === game.blackId)
+      expect(white?.points).toBe(black?.points)
+    }
+  })
+
+  it('rejects a full field, a duplicate guest, a late entry, and a short field', async () => {
+    const { director } = setup()
+    const created = director.create({ format: 'round_robin', timeControl: 'bullet' })
+    if (!created.ok) throw new Error('create')
+    const id = created.tournament.id
+    for (let index = 1; index <= 100; index += 1) {
+      expect(director.register({ id, ...guest(index, `P${index}`) }).ok).toBe(true)
+    }
+    expect(director.register({ id, ...guest(101, 'Extra') })).toEqual({ ok: false, error: 'full' })
+    expect(director.register({ id, ...guest(1, 'P1') })).toEqual({ ok: false, error: 'conflict' })
+    expect(director.register({ id, playerId: 'nope', displayName: 'Ada' })).toEqual({ ok: false, error: 'bad_request' })
+    expect(director.register({ id, playerId: guest(102, 'Late').playerId, displayName: '   ' })).toEqual({ ok: false, error: 'bad_request' })
+
+    const tiny = director.create({ format: 'swiss', timeControl: 'blitz', rounds: 5 })
+    if (!tiny.ok) throw new Error('create')
+    expect(await director.start({ id: tiny.tournament.id, now: 1 })).toEqual({ ok: false, error: 'bad_request' })
+    director.register({ id: tiny.tournament.id, ...guest(1, 'Ada') })
+    director.register({ id: tiny.tournament.id, ...guest(2, 'Bea') })
+    expect(await director.start({ id: tiny.tournament.id, now: 1 })).toEqual({ ok: false, error: 'bad_request' })
+    const started = await director.start({ id, now: 1 })
+    expect(started.ok).toBe(true)
+    expect(director.register({ id, ...guest(103, 'Late') })).toEqual({ ok: false, error: 'conflict' })
+    expect(await director.start({ id, now: 2 })).toEqual({ ok: false, error: 'conflict' })
+  })
+
+  it('rejects unknown tournaments, bad requests, and a room that cannot be created', async () => {
+    const { director } = setup(() => '!!!!!!')
+    expect(director.create({ format: 'knockout', timeControl: 'blitz' })).toEqual({ ok: false, error: 'bad_request' })
+    expect(director.create({ format: 'swiss', timeControl: 'blitz' })).toEqual({ ok: false, error: 'bad_request' })
+    expect(director.register({ id: 'missing', ...guest(1, 'Ada') })).toEqual({ ok: false, error: 'not_found' })
+    expect(await director.start({ id: 'missing', now: 1 })).toEqual({ ok: false, error: 'not_found' })
+    expect(await director.read({ id: 'missing', playerId: guest(1, 'Ada').playerId, now: 1 })).toEqual({ ok: false, error: 'not_found' })
+
+    const created = director.create({ format: 'round_robin', timeControl: 'bullet' })
+    if (!created.ok) throw new Error('create')
+    director.register({ id: created.tournament.id, ...guest(1, 'Ada') })
+    director.register({ id: created.tournament.id, ...guest(2, 'Bea') })
+    expect(await director.start({ id: created.tournament.id, now: 1 })).toEqual({ ok: false, error: 'unavailable' })
+    const stillOpen = await director.read({ id: created.tournament.id, playerId: guest(1, 'Ada').playerId, now: 1 })
+    expect(stillOpen.ok && stillOpen.tournament.status).toBe('registration')
+    expect(await director.read({ id: created.tournament.id, playerId: 'nope', now: 1 })).toEqual({ ok: false, error: 'bad_request' })
+  })
+})

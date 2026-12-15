@@ -168,6 +168,10 @@ export interface GameControlsProps {
   onSetBoardTheme: (theme: BoardTheme) => void;
   onRetryAI: () => void;
   onCancelPremove?: () => void;
+  onOpenPgn?: () => void;
+  onSavePgn?: () => void;
+  onExportArchive?: () => void;
+  pgnNotice?: { code: string; text: string } | null;
 }
 
 
@@ -183,6 +187,19 @@ export interface SquareInfo {
   rank: number; // 1-8
   color: 'light' | 'dark';
   coordinates: [number, number]; // [row, col] in array
+}
+
+/** Rules position installed by a PGN load. View and mode settings stay on GameState. */
+export interface PgnPosition {
+  board: Board
+  currentPlayer: PieceColor
+  moveHistory: Move[]
+  gameStatus: GameStatus
+  isInCheck: boolean
+  castlingRights: CastlingRights
+  enPassantTarget: Square | null
+  halfMoveClock: number
+  positionCounts: Record<string, number>
 }
 
 // State management actions
@@ -207,5 +224,6 @@ export type GameAction =
   | { type: 'SET_BOARD_THEME'; theme: BoardTheme }
   | { type: 'TOGGLE_ORIENTATION' }
   | { type: 'TOGGLE_MODE' }
-  | { type: 'SET_AI_SETTINGS'; settings: Partial<NonNullable<GameState['aiSettings']>> };
+  | { type: 'SET_AI_SETTINGS'; settings: Partial<NonNullable<GameState['aiSettings']>> }
+  | { type: 'REPLACE_POSITION'; position: PgnPosition };
   

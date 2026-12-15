@@ -285,6 +285,27 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       return { ...state, premove: null, premoveNotice: 'cancelled', selectedSquare: null, validMoves: [] }
     }
 
+    case 'REPLACE_POSITION':
+      return advanceAiRevision(state, {
+        ...state,
+        board: action.position.board,
+        currentPlayer: action.position.currentPlayer,
+        moveHistory: action.position.moveHistory,
+        gameStatus: action.position.gameStatus,
+        isInCheck: action.position.isInCheck,
+        castlingRights: action.position.castlingRights,
+        enPassantTarget: action.position.enPassantTarget,
+        halfMoveClock: action.position.halfMoveClock,
+        positionCounts: action.position.positionCounts,
+        redoHistory: [],
+        redoGroups: [],
+        selectedSquare: null,
+        validMoves: [],
+        pendingPromotion: null,
+        premove: null,
+        premoveNotice: null,
+      })
+
     case 'RESET_GAME':
       // Nova igra obdrži izbrano barvno temo plošče (uporabniška nastavitev) in poveča AI revizijo.
       return { ...initialGameState, boardTheme: state.boardTheme, aiRevision: state.aiRevision + 1 }

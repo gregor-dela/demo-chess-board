@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
     "preview": "vite preview",
@@ -19,11 +21,13 @@
     "changelog:check": "node scripts/changelog.mjs check"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "playwright": "^1.65.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@testing-library/jest-dom": "^6.8.0",
     "@testing-library/react": "^14.3.1",
     "@testing-library/user-event": "^14.5.2",

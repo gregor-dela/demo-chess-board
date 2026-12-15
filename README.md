@@ -41,6 +41,7 @@ A fully functional chess game built with React, TypeScript, and Tailwind CSS. Fe
 - **React 18** - Modern React with hooks
 - **TypeScript** - Type-safe development
 - **Vite** - Fast build tool and development server
+- **Tauri** - Optional desktop shell for Windows, macOS, and Linux. See [docs/desktop.md](docs/desktop.md)
 - **Tailwind CSS** - Utility-first CSS framework
 
 ## Getting Started
@@ -74,6 +75,8 @@ npm run dev
 
 - `npm run dev` - Start development server
 - `npm run build` - Build for production
+- `npm run desktop:dev` - Open the same app in a desktop window
+- `npm run desktop:build` - Build unsigned desktop installers
 - `npm run preview` - Preview production build
 - `npm run lint` - Run ESLint
 - `npm run typecheck:tests` - Type-check the test suite (`tsconfig.tests.json`)

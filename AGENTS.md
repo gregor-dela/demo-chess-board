@@ -32,6 +32,13 @@ This file provides guidance to agents when working with code in this repository.
   - UI tests cover ChessBoard/ChessSquare/ChessPiece DnD, PromotionDialog, ConfirmationDialog, ErrorBoundary, GameControls (status/actions/integration), board orientation, keyboard-only moves, touch tap-to-move, visual feedback, last-move highlights, and move preview from history (hover/focus)
   - Accessibility tests: jest-axe basic checks; live status regions; keyboard and touch flows
 
+## Release verification
+
+Run `npm run test:browser` after building, or `npm run test:endgames` for the
+endgame checks. From a clean checkout, `npm run qa:release` performs both
+and records the tested commit. See [browser setup and release-qa triggers](docs/qa/browsers.md#run-the-production-checks)
+for the browser dependencies and the remaining manual checks.
+
 ## Testno voden razvoj (TDD)
 
 - Za vsako novo funkcijo ali popravke napak najprej napiši test, ki sprva pade; nato implementiraj kodo in poskrbi, da test uspe.
@@ -110,10 +117,12 @@ This file provides guidance to agents when working with code in this repository.
 
 - Package manager: npm (package-lock.json present)
 - Husky pre-commit hook runs lint and npm run test:quick (install via: npm run prepare)
-- GitHub Actions runs a clean install, lint, test type-checking (`npm run typecheck:tests`), tests with coverage (`npm run test:coverage`) and `npm run build` on Node.js 24.x and 26.x.
+- GitHub Actions runs a clean install, lint, test type-checking (`npm run typecheck:tests`), tests with coverage (`npm run test:coverage`), `npm run build` and `npm run changelog:check` on Node.js 24.x and 26.x.
 - README.md includes setup instructions, development commands and a feature overview.
  
 ## Git smernice
+
+- Pri združevanju ohrani commite, na katere se sklicuje `.changelog-last-sha`. Uporabi merge commit, da bo preverjanje zgodovine delovalo tudi na ciljni veji.
 
 - Pogosto delaj `git commit` po smiselnih, majhnih korakih.
 - Sporočila commitov naj bodo jasna, opisna in smiselna.

@@ -89,6 +89,10 @@ npm run test:coverage
 npm run build
 ```
 
+Za preverjanje kandidata sledi [navodilom za izdajo](docs/qa/browsers.md#run-the-production-checks).
+Po namestitvi brskalnikov ukaz `npm run qa:release` ustvari poročilo
+`qa-results.local/readiness.md`. Samo končnice preveriš z `npm run test:endgames`.
+
 Smernice za nove teste
 - [ ] Testi naj bodo samostojni, berljivi in zgovorno poimenovani
 - [ ] UI testi: uporabljajte @testing-library/react in user-event; preverjajte A11y z jest-axe, kjer je smiselno
@@ -96,7 +100,7 @@ Smernice za nove teste
 - [ ] Pri spremembi API/vrst (types) dodajte/posodobite ustrezne teste in ohranite nazaj združljivost, kjer je mogoče
 
 CI in kakovostna vrata
-- [ ] [GitHub Actions](.github/workflows/ci.yml) preveri namestitev, lint, tipe testov, teste s pokritostjo in produkcijsko gradnjo. Rezultati pokritosti so v izpisu testov.
+- [ ] [GitHub Actions](.github/workflows/ci.yml) preveri namestitev, lint, tipe testov, teste s pokritostjo, produkcijsko gradnjo in zgodovino dnevnika sprememb. Rezultati pokritosti so v izpisu testov.
 - [ ] Pred združitvijo PR naj bo CI zelen; pregledi naj bodo obravnavani
 
 Pred-commit kljuke (Husky)

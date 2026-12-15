@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { access } from 'node:fs/promises'
 import { chromium, devices, firefox, webkit } from 'playwright'
 import { preview } from 'vite'
+import { createRequire } from 'node:module'
+import { board, button, checkStart, focused, playKeys, reset, square, status, tabTo } from './qa/board.mjs'
+import { aiAsWhite, aiAsBlack, play, resetDuringSearch, specialMoves } from './qa/gameplay.mjs'
 
 const engines = {
   chrome: () => chromium.launch({ channel: 'chrome' }),
@@ -10,15 +13,14 @@ const engines = {
   webkit: () => webkit.launch(),
 }
 
-const button = (root, name) => root.getByRole('button', { name, exact: true })
-const board = page => page.getByRole('group', { name: 'Chess board' })
-const square = (page, id) => board(page).locator(`[data-square="${id}"]`)
-const reset = page => button(page, 'Reset game')
-
 async function checkLayout(page) {
   const tiles = board(page).getByRole('button')
   await tiles.first().waitFor()
   assert.equal(await tiles.count(), 64)
+  for (const [axis, labels] of [['files', 'abcdefgh'], ['ranks', '87654321']]) {
+    const visible = page.locator('.board-stage__' + axis + ' .board-stage__label:visible')
+    assert.equal((await visible.allTextContents()).join(''), labels)
+  }
   const { width, height } = await board(page).boundingBox()
   // The grid's two 1px borders can be included in only one dimension on mobile.
   assert.ok(width >= 8 * 24 && Math.abs(width - height) <= 2, `Unexpected board size: ${width} × ${height}`)
@@ -32,48 +34,6 @@ async function checkLayout(page) {
       return !rect.width || !rect.height || rect.left < -1 || rect.right > innerWidth + 1
     }).map(element => element.getAttribute('aria-label') || element.innerText))
   assert.deepEqual(clipped, [])
-}
-
-async function status(page, ...messages) {
-  const region = page.getByRole('region', { name: 'Game status' }).getByRole('status')
-  assert.equal(await region.getAttribute('aria-live'), 'polite')
-  assert.equal(await region.getAttribute('aria-atomic'), 'true')
-  for (const text of messages) await region.getByText(text, { exact: true }).waitFor()
-}
-
-async function checkStart(page) {
-  await status(page, 'White to move')
-  await button(page, 'e2 white pawn').waitFor()
-  await page.getByText('No moves yet').waitFor()
-}
-
-async function focused(locator) {
-  await locator.and(locator.page().locator(':focus')).waitFor()
-}
-
-async function tabTo(page, target, key = 'Tab') {
-  for (let count = 0; count < 20; count++) {
-    await page.keyboard.press(key)
-    if (await target.evaluate(el => el === document.activeElement)) return
-  }
-  assert.fail(`${key} did not reach ${target}`)
-}
-
-async function playKeys(page, moves) {
-  for (const move of moves.split(' ')) {
-    const from = move.slice(0, 2)
-    const to = move.slice(2)
-    for (const target of [from, to]) {
-      const current = await page.locator(':focus').getAttribute('data-square')
-      assert.ok(current, 'Expected keyboard focus on a board square')
-      const dx = target.charCodeAt(0) - current.charCodeAt(0)
-      const dy = Number(target[1]) - Number(current[1])
-      for (let i = 0; i < Math.abs(dx); i++) await page.keyboard.press(dx > 0 ? 'ArrowRight' : 'ArrowLeft')
-      for (let i = 0; i < Math.abs(dy); i++) await page.keyboard.press(dy > 0 ? 'ArrowUp' : 'ArrowDown')
-      await focused(square(page, target))
-      await page.keyboard.press(target === from ? 'Enter' : 'Space')
-    }
-  }
 }
 
 async function keyboardGame(page) {
@@ -127,6 +87,56 @@ async function keyboardGame(page) {
   await button(page, 'c6 black knight').waitFor()
 }
 
+async function keyboardMate(page) {
+  await tabTo(page, square(page, 'a8'))
+  await playKeys(page, 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6 h5f7')
+  await status(page, 'Checkmate — White wins!')
+  await button(page, 'Move 7: Qxf7#, h5 to f7').waitFor()
+}
+
+async function accessibility(page, profile) {
+  await page.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') })
+  async function audit(state) {
+    const { violations, incomplete } = await page.evaluate(async () => {
+      const results = await window.axe.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      })
+      return {
+        violations: results.violations.map(v => ({ rule: v.id, nodes: v.nodes.map(n => n.target) })),
+        incomplete: results.incomplete.flatMap(v => {
+          const byReason = new Map()
+          for (const node of v.nodes) {
+            const reason = [...node.any, ...node.all, ...node.none].map(c => c.message)
+              .join(' ').replace(/\s+/g, ' ') || 'Needs review'
+            const targets = byReason.get(reason) ?? []
+            targets.push(node.target.join(' '))
+            byReason.set(reason, targets)
+          }
+          return [...byReason].map(([reason, targets]) => ({ rule: v.id, reason, targets }))
+        }),
+      }
+    })
+    for (const { rule, reason, targets } of incomplete) {
+      console.log('AXE_REVIEW', profile, state, rule, reason, '(' + targets.length + ' affected, e.g. `' + targets[0] + '`)')
+      console.log('AXE_TARGETS', profile, state, rule, JSON.stringify(targets))
+    }
+    assert.deepEqual(violations, [], state + ' accessibility violations: ' + JSON.stringify(violations))
+  }
+  await audit('initial board')
+  await button(page, 'Toggle game mode').click()
+  await page.getByLabel('AI Side').waitFor()
+  await audit('AI controls')
+  await reset(page).click()
+  await focused(button(page.getByRole('dialog'), 'Reset Game'))
+  await audit('reset dialog')
+  await page.keyboard.press('Escape')
+  await focused(reset(page))
+  await button(page, 'Toggle game mode').click()
+  await play(page, 'a2a4 h7h5 a4a5 h5h4 a5a6 h4h3 a6b7 h3g2 b7a8')
+  await focused(button(page.getByRole('dialog'), 'White Queen'))
+  await audit('promotion dialog')
+}
+
 async function promotionAtHighZoom(page) {
   // Equivalent layout to a 1280 × 960 window at 400% browser zoom.
   await page.setViewportSize({ width: 320, height: 240 })
@@ -157,6 +167,7 @@ async function scholarsMate(page) {
   // Play the #58 lesson from the normal starting position.
   await square(page, 'e2').locator('[draggable=true]').dragTo(square(page, 'e4'), { steps: 8 })
   await button(page, 'e4 white pawn').waitFor()
+  await status(page, 'Black to move')
   for (const id of 'e7 e5 f1 c4 b8 c6 d1 h5 g8 f6 h5 f7'.split(' ')) {
     await square(page, id).click()
   }
@@ -165,6 +176,9 @@ async function scholarsMate(page) {
   await reset(page).click()
   await button(page.getByRole('dialog'), 'Reset Game').click()
   await checkStart(page)
+  await square(page, 'd2').click()
+  await square(page, 'd4').click()
+  await button(page, 'Move 1: d4, d2 to d4').waitFor()
 }
 
 async function touchGame(page) {
@@ -185,9 +199,14 @@ async function touchGame(page) {
   await button(page, 'e7 black pawn').waitFor()
   await button(page, 'Redo move').tap()
   await button(page, 'e5 black pawn').waitFor()
+  await status(page, 'White to move')
+  await button(page, 'Move 2: e5, e7 to e5').waitFor()
   await reset(page).tap()
   await button(page.getByRole('dialog'), 'Reset Game').tap()
   await checkStart(page)
+  await square(page, 'd2').tap()
+  await square(page, 'd4').tap()
+  await button(page, 'Move 1: d4, d2 to d4').waitFor()
 }
 
 async function run(browser, url, profile, options, scenario) {
@@ -196,14 +215,17 @@ async function run(browser, url, profile, options, scenario) {
   page.on('pageerror', error => errors.push(error.message))
   page.setDefaultTimeout(30000)
   try {
+    if (scenario.prepare) await scenario.prepare(page)
     await page.goto(url)
     await checkLayout(page)
     await checkStart(page)
-    await scenario(page)
+    await scenario(page, profile)
     assert.deepEqual(errors, [])
     console.log(`PASS ${profile} ${scenario.name}`)
   } catch (error) {
-    console.error(`FAIL ${profile} ${scenario.name}`, error, errors)
+    const moves = await page.locator('.history-row').allTextContents().catch(() => [])
+    const worker = await page.evaluate(() => window.searchEvents).catch(() => undefined)
+    console.error(`FAIL ${profile} ${scenario.name}`, error, { errors, moves, worker })
     process.exitCode = 1
   } finally {
     await page.close()
@@ -223,9 +245,10 @@ try {
       browser = await engines[name]()
       const label = `${name} ${browser.version()}`
       const desktop = { viewport: { width: 1366, height: 900 } }
-      await run(browser, url, label, desktop, keyboardGame)
-      await run(browser, url, label, desktop, promotionAtHighZoom)
-      await run(browser, url, label, desktop, scholarsMate)
+      for (const scenario of [
+        keyboardGame, keyboardMate, promotionAtHighZoom, scholarsMate, specialMoves,
+        aiAsWhite, aiAsBlack, resetDuringSearch, accessibility,
+      ]) await run(browser, url, label, desktop, scenario)
       if (name !== 'firefox') {
         const device = name === 'webkit' ? 'iPhone 13' : 'Pixel 7'
         await run(browser, url, `${label} emulated ${device}`, devices[device], touchGame)

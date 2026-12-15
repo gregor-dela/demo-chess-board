@@ -2,8 +2,29 @@
 
 [Scenariji #71](https://github.com/gregor-dela/demo-chess-board/issues/71) so del
 [izdaje #67](https://github.com/gregor-dela/demo-chess-board/issues/67).
-Ročni preizkus na istem kandidatu kot pri [#70](https://github.com/gregor-dela/demo-chess-board/issues/70)
-še čaka na izvedbo.
+[Preverjanje produkcijske gradnje](browsers.md#run-the-production-checks)
+izvede scenarije na istem commitu kot pri [#70](https://github.com/gregor-dela/demo-chess-board/issues/70).
+Spodnji ročni koraki omogočajo ponovitev na dejanski napravi.
+
+## Preizkus v brskalniku
+
+Po gradnji zaženi `npm run test:browser -- chrome firefox webkit`. Za poročilo
+z oznako commita uporabi `npm run qa:release -- chrome`. Vsak scenarij
+začne na običajni začetni postavitvi.
+
+- `scholarsMate`, `keyboardMate` in `touchGame` preverijo vlečenje, tipkovnico
+  in dotik. `specialMoves` preveri kratko rokado, en passant in promocijo v
+  skakača, vključno s polji, zapisom in igralcem na potezi.
+- `aiAsWhite` in `aiAsBlack` uporabita produkcijski Web Worker, otvoritveno
+  knjigo in iskanje na težavnosti Easy. Pri igri z belim računalnikom
+  človek odigra f6 in g5, s črnim pa e4, Ne2, f3, c4, b4 in h4. Pričakovana
+  mata sta Qh5# in Nd3#. Sprememba izbire potez v pogonu lahko zahteva novo
+  preizkusno zaporedje. Po razveljavitvi in ponovitvi primerjamo vseh 64
+  polj in zgodovino, enako tudi pri lokalnem zajemu en passant.
+- `resetDuringSearch` po a3 na težavnosti Master počaka na napredek iskanja.
+  Zadrži zadnje sporočilo delavca do potrditve ponastavitve. Preveri
+  prekinitev delavca, sprosti sporočilo in preveri začetni položaj,
+  prazno zgodovino in prvo potezo nove igre.
 
 ## Samodejni preizkusi
 

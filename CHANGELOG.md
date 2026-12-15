@@ -73,6 +73,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - hash room pins without Web Crypto
 - A second guest joins with the tournament id. The standings stay on the page when that guest opens a game.
 - hash pins with Web Crypto
+- Only an organizer can start a tournament. A poll cannot fetch a pin. A Swiss event ends when the next round cannot be paired. The in-memory queue is capped. Clocks start after both players open the board.
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)

@@ -141,6 +141,8 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - add shared play rooms with a hashed pin
 - #2: remember an unrated anonymous guest in one session (`chess.player.session`), keep the same id on return, and let the display name survive reset without a separate user id
 - keep one result for each finished room, list the latest 10 in My Games, and add a PGN download and a public replay
+- keep one result per finished room
+- remember an unrated anonymous guest
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

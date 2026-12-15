@@ -73,6 +73,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - stop principal variations at incompatible draw contexts
 - hash room pins without Web Crypto
 - hash pins with Web Crypto
+- omit seat ids from My Games
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)

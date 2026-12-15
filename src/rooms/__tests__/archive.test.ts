@@ -125,13 +125,15 @@ describe('finished games', () => {
     expect(gamesOf(service, STRANGER)).toEqual([])
     expect(games[0]).toMatchObject({
       id: IDS[0],
-      whiteId: WHITE,
-      blackId: BLACK,
       result: '0-1',
       fenStart: START_FEN,
       createdAt: new Date(FINISH).toISOString(),
       moves: [],
     })
+    expect(games[0]).not.toHaveProperty('whiteId')
+    expect(games[0]).not.toHaveProperty('blackId')
+    expect(JSON.stringify(games)).not.toContain(WHITE)
+    expect(JSON.stringify(games)).not.toContain(BLACK)
     expect(games[0].pgnText).toBe([
       '[Event "Casual game"]',
       '[Site "?"]',
@@ -239,6 +241,8 @@ describe('finished games', () => {
     const list = await handleGameHttp({ method: 'GET', url: `/api/games?playerId=${WHITE}` }, service)
     expect(list.status).toBe(200)
     expect(list.body).toEqual({ ok: true, games: [game] })
+    expect(JSON.stringify(list.body)).not.toContain(WHITE)
+    expect(JSON.stringify(list.body)).not.toContain(BLACK)
 
     const shared = await handleGameHttp({ method: 'GET', url: `/api/games/${game.id}` }, service)
     expect(shared).toEqual({

@@ -79,6 +79,28 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     dispatch({ type: 'RETRY_AI' })
   }, [bumpAiVersion, dispatch])
 
+  const startQuiz = useCallback(() => {
+    bumpAiVersion()
+    resetAIClient()
+    dispatch({ type: 'START_QUIZ' })
+  }, [bumpAiVersion, dispatch])
+
+  const revealHint = useCallback(() => {
+    dispatch({ type: 'REVEAL_HINT' })
+  }, [dispatch])
+
+  const nextQuiz = useCallback(() => {
+    bumpAiVersion()
+    resetAIClient()
+    dispatch({ type: 'NEXT_QUIZ' })
+  }, [bumpAiVersion, dispatch])
+
+  const retryQuiz = useCallback(() => {
+    bumpAiVersion()
+    resetAIClient()
+    dispatch({ type: 'RETRY_QUIZ' })
+  }, [bumpAiVersion, dispatch])
+
   return {
     gameState,
     previewMove,
@@ -99,6 +121,10 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     setPreviewMove,
     setBoardTheme,
     retryAI,
+    startQuiz,
+    revealHint,
+    nextQuiz,
+    retryQuiz,
     requestAiMove,
   }
 }

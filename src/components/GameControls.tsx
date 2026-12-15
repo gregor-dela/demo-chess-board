@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { BoardTheme, GameControlsProps, GameState } from '../types/chess'
 import ConfirmationDialog from './ConfirmationDialog'
 import { formatPrincipalVariation } from '../utils/notation'
 import { BOARD_THEMES, getBoardThemePalette } from '../utils/boardThemes'
+import CoachPanel from './CoachPanel'
 
 const PREMOVE_NOTICE_TEXT: Record<NonNullable<GameState['premoveNotice']>, string> = {
   set: 'Premove set',
@@ -67,10 +68,20 @@ const GameControls: React.FC<GameControlsProps> = ({
   onSetBoardTheme,
   onRetryAI,
   onCancelPremove,
+  onStartQuiz,
+  onRevealHint,
+  onNextQuiz,
+  onRetryQuiz,
 }) => {
   const [showResetDialog, setShowResetDialog] = useState(false)
+  const quizButtonRef = useRef<HTMLButtonElement>(null)
+  const coachWasOpen = useRef(false)
   const statusCopy = getStatusCopy(gameState)
-  const currentModeLabel = gameState.mode === 'pvai' ? 'Player vs AI' : 'Player vs Player'
+  const currentModeLabel = gameState.coach
+    ? 'Winning-move quiz'
+    : gameState.mode === 'pvai'
+      ? 'Player vs AI'
+      : 'Player vs Player'
   const aiSettings = gameState.aiSettings
 
   const openReset = () => setShowResetDialog(true)
@@ -79,6 +90,12 @@ const GameControls: React.FC<GameControlsProps> = ({
     setShowResetDialog(false)
   }
   const handleCancelReset = () => setShowResetDialog(false)
+
+  useEffect(() => {
+    const open = gameState.coach !== null
+    if (coachWasOpen.current && !open) quizButtonRef.current?.focus()
+    coachWasOpen.current = open
+  }, [gameState.coach])
 
   const difficultyLabel = (depth: number): string => {
     if (depth <= 1) return 'Easy'
@@ -224,12 +241,24 @@ const GameControls: React.FC<GameControlsProps> = ({
           <span className="control-card__title">{currentModeLabel}</span>
         </div>
         <div className="control-button-stack">
-          <button
-            onClick={onToggleMode}
-            className="control-button control-button--primary"
-          >
-            Toggle game mode
-          </button>
+          {!gameState.coach && (
+            <>
+              <button
+                onClick={onToggleMode}
+                className="control-button control-button--primary"
+              >
+                Toggle game mode
+              </button>
+              <button
+                ref={quizButtonRef}
+                type="button"
+                onClick={onStartQuiz}
+                className="control-button control-button--secondary"
+              >
+                Winning-move quiz
+              </button>
+            </>
+          )}
           <button
             onClick={onToggleOrientation}
             className="control-button control-button--secondary"
@@ -316,6 +345,14 @@ const GameControls: React.FC<GameControlsProps> = ({
           </div>
         )}
       </section>
+
+      <CoachPanel
+        gameState={gameState}
+        onRevealHint={onRevealHint}
+        onNextQuiz={onNextQuiz}
+        onRetryQuiz={onRetryQuiz}
+        onLeaveQuiz={onResetGame}
+      />
 
       <section className="control-card" aria-labelledby="history-actions-title">
         <p className="control-card__eyebrow">Timeline controls</p>

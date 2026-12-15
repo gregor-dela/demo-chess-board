@@ -1,5 +1,6 @@
 name: CI
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
   pull_request:
@@ -12,6 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node-version: [24.x, 26.x]
     steps:
@@ -26,3 +28,23 @@ jobs:
       - run: npm run typecheck:tests
       - run: npm run test:coverage
       - run: npm run build
+
+  release-qa:
+    if: github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/') || startsWith(github.head_ref, 'release/')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps firefox webkit
+      - run: google-chrome --version
+      - run: npm run qa:release -- chrome
+        env:
+          RELEASE_SHA: ${{ github.sha }}

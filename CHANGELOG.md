@@ -16,6 +16,9 @@ igra proti računalniku z belimi ali črnimi figurami.
   proti računalniku upoštevata tudi njegov odgovor.
 - Računalnik med iskanjem prikazuje globino, oceno in pričakovano nadaljevanje.
   Če se iskanje prekine z napako, ga lahko ponovite brez izgube partije.
+- Na težavnosti Easy-Medium računalnik s kraljico ali trdnjavo proti osamljenemu
+  kralju preveri še svojo naslednjo potezo. S tem se izogne remijem po pravilu
+  50 potez v [preizkušenih položajih](docs/qa/endgames.md).
 - Izbirate lahko med figurami Unicode in SVG. Ponastavitev igre ohrani
   izbrani komplet figur in barvno temo.
 - Pri veliki povečavi lahko v pogovornem oknu za promocijo dosežete vse

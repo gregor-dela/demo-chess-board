@@ -4,6 +4,7 @@ import type { EngineMove, GameState, PieceColor } from '../../types/chess'
 import { getSquareFromCoordinates } from '../../utils/board'
 import { generatePositionKey } from '../../utils/chessUtils'
 import { findKingPosition, getValidMoves, isKingInCheck } from '../../utils/moveValidation'
+import { computeBestMoveProgress, resetTranspositionTable, type ComputeBestMoveOptions } from '../ai'
 import { resetSearchGlobals, search } from '../search'
 import { monotonicNow } from '../searchLimits'
 import type { TTEntry } from '../zobrist'
@@ -94,6 +95,33 @@ export function play(start: GameState, seed: number): GameState {
     game = advance(game, move)
   }
   return game
+}
+
+export const EASY_MEDIUM = { sampleSeed: SETTINGS.sampleSeed, depth: 2, moveTimeMs: 1200, style: 'balanced' } as const
+
+export async function playEasyMedium(start: GameState, seed: number, options?: ComputeBestMoveOptions): Promise<GameState> {
+  const draw = random(seed)
+  const { depth, moveTimeMs, style } = EASY_MEDIUM
+  let game: GameState = { ...start, mode: 'pvai', aiSettings: { aiPlays: start.currentPlayer, depth, moveTimeMs, style } }
+  resetTranspositionTable()
+  try {
+    while (game.gameStatus === 'active' || game.gameStatus === 'check') {
+      if (game.moveHistory.length >= 100) throw new Error('Game still live after 100 plies')
+      if (game.currentPlayer !== start.currentPlayer) {
+        game = defend(game, draw)
+        continue
+      }
+      let last
+      for await (const progress of computeBestMoveProgress(game, depth, moveTimeMs, options)) last = progress
+      if (!last?.bestMove || last.depth !== depth || last.source !== 'search') {
+        throw new Error(`Incomplete search at ${fen(game)}`)
+      }
+      game = advance(game, last.bestMove)
+    }
+    return game
+  } finally {
+    resetTranspositionTable()
+  }
 }
 
 export function result(final: GameState, attacker: PieceColor) {

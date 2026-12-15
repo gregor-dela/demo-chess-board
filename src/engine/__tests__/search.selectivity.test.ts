@@ -2,7 +2,56 @@ import { describe, expect, test, beforeEach } from 'vitest'
 import { search, resetSearchGlobals, reductionForMove, type RepetitionContext } from '../search'
 import { zobristHash, type TTEntry } from '../zobrist'
 import type { SearchLimits, SearchTraceEvent } from '../searchLimits'
-import { NO_CASTLING_RIGHTS, position } from '../../test/chessTestUtils'
+import { NO_CASTLING_RIGHTS, parseFen, position } from '../../test/chessTestUtils'
+
+describe('selective search — lone king replies', () => {
+  beforeEach(() => {
+    resetSearchGlobals()
+  })
+
+  const queenEnding = 'k7/8/8/8/8/8/8/2Q1K3 b - - 0 1'
+
+  test.each([
+    { name: 'black lone king', fen: queenEnding, ply: 1, expected: 2 },
+    { name: 'white lone king', fen: 'k7/2r5/8/8/8/8/8/4K3 w - - 0 1', ply: 1, expected: 2 },
+    { name: 'check extends only once', fen: 'k7/8/8/8/8/8/8/R3K3 b - - 0 1', ply: 1, expected: 2 },
+    { name: 'lone king at root', fen: queenEnding, ply: 0, expected: 1 },
+    { name: 'later reply', fen: queenEnding, ply: 3, expected: 1 },
+    { name: 'attacker to move', fen: 'k7/8/8/8/8/8/8/2Q1K3 w - - 0 1', ply: 1, expected: 1 },
+    { name: 'extra pawn', fen: 'k7/8/8/8/8/8/3P4/2Q1K3 b - - 0 1', ply: 1, expected: 1 },
+  ])('searches $expected plies for $name', ({ fen, ply, expected }) => {
+    const { board, turn, rights } = parseFen(fen)
+    const tt = new Map<bigint, TTEntry>()
+    const replies: number[] = []
+    search(board, turn, rights, null, 1, -Infinity, Infinity, tt, ply, 0, undefined, {
+      now: () => 0, deadline: Infinity,
+      onNode: e => { if (e.ply === ply + 1) replies.push(e.depth) },
+    })
+    expect(new Set(replies)).toEqual(new Set([expected - 1]))
+    expect(tt.get(zobristHash(board, turn, rights, null))?.depth).toBe(expected)
+  })
+
+  test.each(['B', 'N'])('a lone minor piece (%s) remains an immediate draw', piece => {
+    const { board, turn, rights } = parseFen(`k7/8/8/8/8/8/8/2${piece}1K3 b - - 0 1`)
+    const tt = new Map<bigint, TTEntry>()
+    expect(search(board, turn, rights, null, 1, -Infinity, Infinity, tt, 1)).toEqual({ score: 0 })
+    expect(tt.size).toBe(0)
+  })
+
+  test('the next iteration reuses the extended reply within the same root', () => {
+    const { board, turn, rights } = parseFen(queenEnding)
+    const tt = new Map<bigint, TTEntry>()
+    const context: RepetitionContext = { rootToken: 1, history: {}, path: new Map() }
+    // At ply one the depth-two and depth-three iterations request one and two plies.
+    const first = search(board, turn, rights, null, 1, -Infinity, Infinity, tt, 1, 1, context)
+    const visits: number[] = []
+    const next = search(board, turn, rights, null, 2, -Infinity, Infinity, tt, 1, 1, context, {
+      now: () => 0, deadline: Infinity, onNode: e => visits.push(e.ply),
+    })
+    expect(visits).toEqual([1])
+    expect(next).toEqual(first)
+  })
+})
 
 describe('selective search — null-move isolation', () => {
   beforeEach(() => {

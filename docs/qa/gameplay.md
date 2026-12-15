@@ -46,7 +46,8 @@ barvo človeka in rezultat. Pri napaki dodaj začetni položaj, zaporedje potez,
 nastavitve računalnika ter pričakovani in opaženi izid. Rezultate in povezave na
 napake dodaj v #67. Vsako zaporedje se začne iz običajnega začetnega položaja.
 
-- [ ] **Lokalna igra.** Odigraj e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#. Za e4 uporabi
+- [ ] **Lokalna igra.** Odigraj e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#. S tipko Tab se premakni
+  na šahovnico in s puščicami na e2. Za e4 uporabi
   Enter, dvakrat puščico navzgor in preslednico. Na zaslonu na dotik tapni e7 in e5.
   Z miško povleci damo s h5 na f7. Preveri mat in zmagovalca. Če naprava nima vseh
   načinov vnosa, ponovi igro na ustrezni napravi.
@@ -60,9 +61,11 @@ napake dodaj v #67. Vsako zaporedje se začne iz običajnega začetnega položaj
 - [ ] **Igra proti računalniku z belimi.** Izberi »Toggle game mode« in pusti
   »AI Side« na »Black«. Odigraj igro do konca. Po enem od odgovorov preveri,
   da Undo odstrani zadnji par potez s plošče in iz zgodovine, Redo pa vrne isti par.
-- [ ] **Igra proti računalniku s črnimi.** V novi igri nastavi »AI Side« na »White«.
+- [ ] **Igra proti računalniku s črnimi.** Po ponastavitvi z »Toggle game mode«
+  znova vključi igro proti računalniku in nastavi »AI Side« na »White«.
   Računalnik začne. Ponovi preverjanje zgodovine in dokončaj igro.
-- [ ] **Ponastavitev.** Nastavi »AI Side« na »Black« in težavnost na »Master«.
+- [ ] **Ponastavitev.** Po ponastavitvi z »Toggle game mode« znova vključi igro
+  proti računalniku. Nastavi »AI Side« na »Black« in težavnost na »Master«.
   Odigraj a3 in med prikazom »AI is thinking« potrdi »Reset game«. Če računalnik
   odgovori pred potrditvijo, poskusi znova. Počakaj nekaj sekund. Preveri začetni
   položaj, prazno zgodovino, potezo belega in odsotnost starega odgovora.

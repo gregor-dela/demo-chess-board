@@ -222,6 +222,13 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
   })
   const inCheck = isKingInCheck(board, turn)
   if (inCheck) depth = Math.max(0, depth + 1)
+  else if (ply === 1 && depth === 1) {
+    // At depth two, a quiet king reply can hide the attacker's next mate.
+    // Checking moves already get the extra ply above.
+    const { kind, whiteMat, blackMat } = detectSimpleEndgame(board)
+    const loneKingToMove = turn === 'white' ? whiteMat < blackMat : blackMat < whiteMat
+    if (loneKingToMove && (kind === 'KQvsK' || kind === 'KRvsK')) depth++
+  }
   if (depth === 0) {
     return quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx, limits)
   }

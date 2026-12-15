@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { getPiece, NO_CASTLING_RIGHTS, parseFen, position } from '../../test/chessTestUtils'
 import { generatePositionKey } from '../../utils/chessUtils'
 import { findKingPosition, getValidMoves, isKingInCheck } from '../../utils/moveValidation'
-import { advance, defend, endgames, fen, play, result, SETTINGS } from './endgames'
+import { advance, defend, EASY_MEDIUM, endgames, fen, play, playEasyMedium, result, SETTINGS } from './endgames'
 import { proveWins } from './endgameProof'
 
 for (const piece of ['queen', 'rook'] as const) {
@@ -50,14 +50,17 @@ for (const piece of ['queen', 'rook'] as const) {
     }))
   })
 
-  test.runIf(import.meta.env.MODE === 'benchmark')(`converts every ${piece} win`, () => {
+  test.runIf(import.meta.env.MODE === 'benchmark').each([
+    { settings: SETTINGS, run: play },
+    { settings: EASY_MEDIUM, run: playEasyMedium },
+  ])(`converts every ${piece} win at depth $settings.depth`, async ({ settings, run }) => {
     const games = endgames(piece)
     const counts = { win: 0, draw: 0, loss: 0 }
     let longestWin = 0
     let totalPlies = 0
     for (const [index, start] of games.entries()) {
       const seed = Math.imul(index + 1, 0x9e3779b9) >>> 0
-      const final = play(start, seed)
+      const final = await run(start, seed)
       totalPlies += final.moveHistory.length
       const outcome = result(final, start.currentPlayer)
       counts[outcome]++
@@ -66,12 +69,12 @@ for (const piece of ['queen', 'rook'] as const) {
       } else {
         const moves = final.moveHistory.map(m => m.from + m.to).join(' ')
         console.log('ENDGAME_MISS=' + JSON.stringify({
-          piece, seed, ...SETTINGS, fen: fen(start), moves, outcome,
+          piece, seed, ...settings, fen: fen(start), moves, outcome,
           status: final.gameStatus, clock: final.halfMoveClock,
         }))
       }
     }
-    console.log('ENDGAME_RESULT=' + JSON.stringify({ piece, ...SETTINGS, ...counts, totalPlies, longestWin }))
+    console.log('ENDGAME_RESULT=' + JSON.stringify({ piece, ...settings, ...counts, totalPlies, longestWin }))
     expect(counts).toEqual({ win: 100, draw: 0, loss: 0 })
   }, 180000)
 }
@@ -125,4 +128,15 @@ test('the defender takes a hanging rook and accepts an immediate repetition draw
   expect(result(advance({ ...quiet, halfMoveClock: 99 }, move), 'white')).toBe('draw')
   expect(() => advance(quiet, { from: 'a8', to: 'a5' })).toThrow()
   expect(() => result(quiet, 'white')).toThrow()
+})
+
+test.each([
+  { piece: 'queen', game: 3, initial: '8/6k1/8/8/8/K7/8/5Q2 w - - 0 1' },
+  { piece: 'rook', game: 10, initial: '8/8/8/8/8/3k2K1/4r3/8 b - - 0 1' },
+] as const)('Easy-Medium converts seeded $piece ending $game before the 50-move draw', async ({ piece, game, initial }) => {
+  const start = endgames(piece)[game - 1]
+  expect(fen(start)).toBe(initial)
+  // Keep the regression independent of CI load. The opt-in benchmark uses the real clock.
+  const final = await playEasyMedium(start, Math.imul(game, 0x9e3779b9) >>> 0, { now: () => 0 })
+  expect(result(final, start.currentPlayer)).toBe('win')
 })

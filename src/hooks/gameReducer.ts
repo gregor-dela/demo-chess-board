@@ -3,6 +3,7 @@ import { createInitialBoard, createInitialCastlingRights, generatePositionKey } 
 import { getPieceAtSquare } from '../utils/board'
 import { getValidMoves, getPremoveMoves } from '../utils/moveValidation'
 import { DEFAULT_BOARD_THEME } from '../utils/boardThemes'
+import { staticEvalWhiteCp } from '../utils/evalDisplay'
 import {
   applyMoveToState,
   createMoveFromState,
@@ -37,7 +38,7 @@ export const seedPositionCounts = (state: GameState): GameState => {
 }
 
 // Initial game state
-export const initialGameState: GameState = seedPositionCounts({
+const seededInitialGameState: GameState = seedPositionCounts({
   board: createInitialBoard(),
   currentPlayer: 'white',
   moveHistory: [],
@@ -61,8 +62,17 @@ export const initialGameState: GameState = seedPositionCounts({
   aiError: null,
   boardTheme: DEFAULT_BOARD_THEME,
   premove: null,
-  premoveNotice: null
+  premoveNotice: null,
 })
+
+export const initialGameState: GameState = {
+  ...seededInitialGameState,
+  startEvalCp: staticEvalWhiteCp(
+    seededInitialGameState.board,
+    seededInitialGameState.currentPlayer,
+    seededInitialGameState.halfMoveClock
+  ),
+}
 
 /** Ali je aktiven premove način: v pvai, ko je na potezi AI in igra še poteka. */
 const isPremoveTurn = (state: GameState): boolean =>

@@ -162,6 +162,71 @@
     @apply flex flex-col items-stretch gap-2;
   }
 
+  .board-stage__grid-row {
+    @apply flex items-stretch gap-2;
+  }
+
+  .board-stage__board {
+    @apply flex flex-col gap-2;
+  }
+
+  .board-column {
+    @apply flex w-fit flex-col gap-3;
+  }
+
+  .eval-bar {
+    @apply flex w-14 shrink-0 flex-col items-center gap-1;
+  }
+
+  .eval-bar__track {
+    @apply flex w-2.5 shrink-0 overflow-hidden rounded-full border border-white/20;
+    height: calc(var(--square-size, 4rem) * 8);
+  }
+
+  .eval-bar__white {
+    background-color: #f8fafc;
+  }
+
+  .eval-bar__black {
+    background-color: #020617;
+  }
+
+  .eval-bar__label {
+    @apply w-full text-center text-[0.65rem] font-semibold leading-tight text-slate-100;
+  }
+
+  .eval-graph {
+    @apply w-full rounded-2xl border border-white/10 bg-slate-900/80 p-3;
+  }
+
+  .eval-graph__title {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-slate-300;
+  }
+
+  .eval-graph__plot {
+    @apply mt-2 grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1;
+  }
+
+  .eval-graph__tick {
+    @apply text-right font-mono text-xs text-slate-300;
+  }
+
+  .eval-graph__canvas {
+    @apply relative col-start-2 row-span-2 row-start-1 h-28;
+  }
+
+  .eval-graph__svg {
+    @apply pointer-events-none absolute inset-0 h-full w-full text-cyan-300;
+  }
+
+  .eval-graph__point {
+    @apply absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-950 bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200;
+  }
+
+  .eval-graph__tip {
+    @apply mt-2 font-mono text-xs text-slate-100;
+  }
+
   .board-stage__ranks {
     @apply flex flex-col;
   }

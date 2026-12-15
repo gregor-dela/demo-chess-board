@@ -1,10 +1,9 @@
 import { describe, test, expect, beforeEach } from 'vitest'
 import { search, resetSearchGlobals } from '../search'
+import { MATE } from '../mate'
 import { applyEngineMove } from '../../utils/chessUtils'
 import { BOARD_SIZE } from '../../utils/board'
 import type { Board, Square, ChessPiece, CastlingRights } from '../../types/chess'
-
-const MATE = 100000
 
 const NO_RIGHTS: CastlingRights = {
   white: { kingSide: false, queenSide: false },

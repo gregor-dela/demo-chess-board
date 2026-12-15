@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import GameControls from '../GameControls'
 import { baseGameState, createEmptyBoard, setPiece } from '../../test/chessTestUtils'
 import type { AiProgress, GameControlsProps, GameState } from '../../types/chess'
+import { scoreForMateIn } from '../../engine/mate'
 
 const noop = () => {}
 
@@ -114,6 +115,15 @@ describe('GameControls - kartica napredka AI (issue #14)', () => {
       aiProgress: searchProgress({ scoreCp: 0 }),
     })
     expect(screen.getByTestId('ai-progress')).toHaveTextContent('Eval: 0.00')
+  })
+
+  it('shows mate distance only on a search score', () => {
+    renderControls({
+      mode: 'pvai',
+      aiThinking: true,
+      aiProgress: searchProgress({ scoreCp: scoreForMateIn(3) }),
+    })
+    expect(screen.getByTestId('ai-progress')).toHaveTextContent('Eval: +M3')
   })
 
   it('prikaže napako AI z gumbom Retry AI move in sproži onRetryAI ob kliku', () => {

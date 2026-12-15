@@ -13,6 +13,7 @@ import {
 } from '../utils/board'
 import { generateAlgebraicNotation } from '../utils/notation'
 import { computeGameStatus, isEnPassantMove, getValidMoves } from '../utils/moveValidation'
+import { staticEvalWhiteCp } from '../utils/evalDisplay'
 
 /**
  * Zgradi popoln zapis poteze (Move) iz trenutnega stanja in koordinat.
@@ -131,12 +132,13 @@ const applyMoveCore = (
       ? computedStatus
       : finalStatus
   const notation = generateAlgebraicNotation(state.board, move, notationStatus)
+  const evalCp = staticEvalWhiteCp(board, opponent, newHalfMoveClock)
 
   const next: GameState = {
     ...state,
     board,
     currentPlayer: opponent,
-    moveHistory: [...state.moveHistory, { ...move, notation }],
+    moveHistory: [...state.moveHistory, { ...move, notation, evalCp }],
     redoHistory: [],
     redoGroups: [],
     selectedSquare: null,

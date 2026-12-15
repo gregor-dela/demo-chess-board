@@ -6,10 +6,13 @@ import { summarizeCaptures } from '../utils/capturedPieces'
 import { ChessBoardProps, ChessPiece, Square } from '../types/chess'
 import { getSquareColor, getCoordinatesFromSquare } from '../utils/board'
 import { getBoardThemePalette } from '../utils/boardThemes'
+import type { EvalBarModel } from '../utils/evalDisplay'
+import EvalBar from './EvalBar'
 
-const ChessBoard: React.FC<ChessBoardProps> = ({
+const ChessBoard: React.FC<ChessBoardProps & { evaluation?: EvalBarModel }> = ({
   gameState,
   previewMove,
+  evaluation,
   onSquareClick,
   onPieceDrop,
   onDeselect
@@ -123,7 +126,12 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
         </div>
 
         <div className="board-stage__main">
-          <ErrorBoundary>
+            <div className="board-stage__grid-row">
+            {evaluation && (
+              <EvalBar model={evaluation} orientation={gameState.orientation} />
+            )}
+            <div className="board-stage__board">
+            <ErrorBoundary>
             <div
               className="board-grid"
               role="group"
@@ -177,7 +185,6 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
                 })
               )}
             </div>
-
             <div className="board-stage__files" aria-hidden="true">
               {files.map(file => (
                 <div key={file} className="board-stage__label">
@@ -185,7 +192,9 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
                 </div>
               ))}
             </div>
-          </ErrorBoundary>
+            </ErrorBoundary>
+            </div>
+            </div>
         </div>
       </div>
       <CapturedPiecesBar

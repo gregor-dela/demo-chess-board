@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 import { Board, PieceColor, CastlingRights, Square } from '../../types/chess'
 import { search, quiescence, type RepetitionContext } from '../search'
+import { MATE } from '../mate'
 import { evaluate } from '../evaluation'
 import { createInitialBoard, createInitialCastlingRights } from '../../utils/chessUtils'
 import { getCoordinatesFromSquare, getSquareFromCoordinates } from '../../utils/board'
@@ -86,7 +87,7 @@ describe('quiescence horizon: terminal positions and forced evasions', () => {
     place(b, 'h8', 'king', 'black')
 
     const res = quiescence(b, 'black', NO_RIGHTS, null, -Infinity, Infinity, 0, 2)
-    expect(res.score).toBe(-(100000 - 2))
+    expect(res.score).toBe(-(MATE - 2))
   })
 
   test('checking capture with a quiet king escape searches legal evasions instead of stand-pat', () => {

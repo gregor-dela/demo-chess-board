@@ -31,6 +31,9 @@ igra proti računalniku z belimi ali črnimi figurami.
   in [brskalnikov](docs/qa/browsers.md) ter posodobili podatke Browserslist.
 - Za razvoj privzeto uporabljamo Node.js 26.x. Gradnjo in teste preverjamo
   na Node.js 24.x in 26.x. Po menjavi različice zaženite `npm ci`.
+- Pred izdajo z `npm run qa:release` preverimo produkcijsko gradnjo, igre
+  proti računalniku, dostopnost in končnice. [Poročilo](docs/qa/browsers.md)
+  poveže rezultate s preverjenim commitom in izpostavi preostale ročne korake.
 
 [Preverjanja pred objavo](https://github.com/gregor-dela/demo-chess-board/issues/67)
 

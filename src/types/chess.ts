@@ -13,6 +13,14 @@ export interface EngineMove {
 export type GameStatus = 'active' | 'check' | 'checkmate' | 'stalemate' | 'draw';
 export type BoardOrientation = 'whiteBottom' | 'blackBottom';
 export type GameMode = 'pvp' | 'pvai';
+export type MoveGrade = 'good' | 'mistake' | 'blunder';
+
+export interface CoachSession {
+  index: number;
+  hintLevel: 0 | 1 | 2 | 3;
+  grade: MoveGrade | null;
+  attempt: number;
+}
 // Barvna tema šahovnice (issue #11).
 export type BoardTheme = 'classic' | 'emerald' | 'ocean' | 'amethyst' | 'slate';
 
@@ -135,6 +143,7 @@ export interface GameState {
   premove: Premove | null;
   // Zadnji dogodek premove za aria-live najavo; null, ko ni nič novega.
   premoveNotice: PremoveNotice | null;
+  coach: CoachSession | null;
 }
 
 // Component props interfaces
@@ -168,6 +177,10 @@ export interface GameControlsProps {
   onSetBoardTheme: (theme: BoardTheme) => void;
   onRetryAI: () => void;
   onCancelPremove?: () => void;
+  onStartQuiz?: () => void;
+  onRevealHint?: () => void;
+  onNextQuiz?: () => void;
+  onRetryQuiz?: () => void;
 }
 
 
@@ -207,5 +220,9 @@ export type GameAction =
   | { type: 'SET_BOARD_THEME'; theme: BoardTheme }
   | { type: 'TOGGLE_ORIENTATION' }
   | { type: 'TOGGLE_MODE' }
-  | { type: 'SET_AI_SETTINGS'; settings: Partial<NonNullable<GameState['aiSettings']>> };
+  | { type: 'SET_AI_SETTINGS'; settings: Partial<NonNullable<GameState['aiSettings']>> }
+  | { type: 'START_QUIZ' }
+  | { type: 'NEXT_QUIZ' }
+  | { type: 'RETRY_QUIZ' }
+  | { type: 'REVEAL_HINT' };
   

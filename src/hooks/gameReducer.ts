@@ -1,7 +1,8 @@
 import { GameState, GameAction, PendingPromotion, PromotionPiece } from '../types/chess'
 import { createInitialBoard, createInitialCastlingRights, generatePositionKey } from '../utils/chessUtils'
 import { getPieceAtSquare } from '../utils/board'
-import { getValidMoves, getPremoveMoves } from '../utils/moveValidation'
+import { getValidMoves, getPremoveMoves, computeGameStatus } from '../utils/moveValidation'
+import { QUIZ_POSITIONS, gradeQuiz, loadQuiz } from '../utils/coach'
 import { DEFAULT_BOARD_THEME } from '../utils/boardThemes'
 import {
   applyMoveToState,
@@ -61,7 +62,8 @@ export const initialGameState: GameState = seedPositionCounts({
   aiError: null,
   boardTheme: DEFAULT_BOARD_THEME,
   premove: null,
-  premoveNotice: null
+  premoveNotice: null,
+  coach: null,
 })
 
 /** Ali je aktiven premove način: v pvai, ko je na potezi AI in igra še poteka. */
@@ -80,6 +82,36 @@ const isHumanPromotion = (
   getPieceAtSquare(state.board, from)?.type === 'pawn' &&
   isPromotionRank(to, color) &&
   isLegalMoveForTurn(state, { from, to, promotion })
+
+function loadCoach(state: GameState, index: number): GameState {
+  const loaded = loadQuiz(QUIZ_POSITIONS[index])
+  const gameStatus = computeGameStatus(loaded.board, loaded.turn, loaded.castlingRights, null)
+  return seedPositionCounts({
+    ...initialGameState,
+    board: loaded.board,
+    currentPlayer: loaded.turn,
+    gameStatus,
+    isInCheck: gameStatus === 'check' || gameStatus === 'checkmate',
+    castlingRights: loaded.castlingRights,
+    orientation: loaded.turn === 'white' ? 'whiteBottom' : 'blackBottom',
+    boardTheme: state.boardTheme,
+    aiSettings: state.aiSettings,
+    positionCounts: {},
+    coach: {
+      index,
+      hintLevel: 0,
+      grade: null,
+      attempt: (state.coach?.attempt ?? 0) + 1,
+    },
+  })
+}
+
+function gradeCoach(state: GameState): GameState {
+  if (!state.coach) return state
+  const grade = gradeQuiz(state.coach.index, state.moveHistory, state)
+  if (state.coach.grade === grade) return state
+  return { ...state, coach: { ...state.coach, grade } }
+}
 
 /** Počisti izbiro in njene veljavne cilje. */
 export const clearSelection = (state: GameState): GameState => ({
@@ -101,6 +133,7 @@ const advanceAiRevision = (prev: GameState, next: GameState): GameState => ({
 export const gameReducer = (state: GameState, action: GameAction): GameState => {
   switch (action.type) {
     case 'SELECT_SQUARE': {
+      if (state.coach?.grade) return clearSelection(state)
       if (state.gameStatus !== 'active' && state.gameStatus !== 'check') {
         return clearSelection(state)
       }
@@ -164,6 +197,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     }
 
     case 'MAKE_MOVE': {
+      if (state.coach?.grade) return state
       if (state.gameStatus !== 'active' && state.gameStatus !== 'check') {
         return state
       }
@@ -220,7 +254,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
 
       const move = createMoveFromState(state, from, to, undefined, action.timestamp)
       if (!move) return state
-      return advanceAiRevision(state, applyMoveToState(state, move))
+      return gradeCoach(advanceAiRevision(state, applyMoveToState(state, move)))
     }
 
     case 'AI_MOVE': {
@@ -294,6 +328,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       return { ...state, orientation: next }
     }
     case 'TOGGLE_MODE': {
+      if (state.coach) return state
       const next = (state.mode ?? 'pvp') === 'pvai' ? 'pvp' : 'pvai'
       return advanceAiRevision(state, {
         ...clearSelection(state),
@@ -316,13 +351,30 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     case 'UNDO_MOVE': {
       const next = undoTurn(state)
       if (next === state) return state
-      return advanceAiRevision(state, next)
+      return advanceAiRevision(state, gradeCoach(next))
     }
 
     case 'REDO_MOVE': {
       const next = redoTurn(state)
       if (next === state) return state
-      return advanceAiRevision(state, next)
+      return advanceAiRevision(state, gradeCoach(next))
+    }
+
+    case 'START_QUIZ':
+      return advanceAiRevision(state, loadCoach(state, 0))
+
+    case 'NEXT_QUIZ':
+      if (!state.coach) return state
+      return advanceAiRevision(state, loadCoach(state, (state.coach.index + 1) % QUIZ_POSITIONS.length))
+
+    case 'RETRY_QUIZ':
+      if (!state.coach) return state
+      return advanceAiRevision(state, loadCoach(state, state.coach.index))
+
+    case 'REVEAL_HINT': {
+      if (!state.coach || state.coach.hintLevel >= 3) return state
+      const hintLevel = (state.coach.hintLevel + 1) as 1 | 2 | 3
+      return { ...state, coach: { ...state.coach, hintLevel } }
     }
 
     case 'SET_VALID_MOVES':

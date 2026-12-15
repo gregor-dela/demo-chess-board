@@ -151,7 +151,7 @@ const coarseGrid = (raster: Raster): Grid | null => {
   let best = { score: Number.NEGATIVE_INFINITY, x: 0, y: 0, size: 0 }
   const maxSize = Math.floor(Math.min(small.width, small.height) / 8)
   for (let size = 8; size <= maxSize; size++) {
-    const step = Math.max(2, Math.floor(size / 3))
+    const step = 2
     for (let y = 0; y + size * 8 <= small.height; y += step) {
       for (let x = 0; x + size * 8 <= small.width; x += step) {
         const score = checkerScore(small, { x, y, size })
@@ -244,33 +244,74 @@ const matchSquare = (raster: Raster, x: number, y: number, size: number): Square
   return { score: best, piece: known ? color : null, known }
 }
 
-const alignedGrid = (raster: Raster, seed: Grid): { grid: Grid; squares: SquareMatch[] } | null => {
+const readKnownGrid = (
+  raster: Raster,
+  grid: Grid
+): { fit: number; squares: SquareMatch[]; unknown: boolean } | null => {
+  if (checkerScore(raster, grid) < 40) return null
+  const squares: SquareMatch[] = []
+  let fit = 0
+  let unknown = false
+  for (let rank = 0; rank < 8; rank++) {
+    for (let file = 0; file < 8; file++) {
+      const match = matchSquare(raster, grid.x + file * grid.size, grid.y + rank * grid.size, grid.size)
+      if (!match) return null
+      if (!match.known) unknown = true
+      squares.push(match)
+      fit += match.score
+    }
+  }
+  return { fit, squares, unknown }
+}
+
+const alignedGrid = (
+  raster: Raster,
+  seed: Grid
+): { grid: Grid; squares: SquareMatch[]; unknown: boolean } | null => {
   let best: { fit: number; grid: Grid; squares: SquareMatch[] } | null = null
+  let sawUnknown = false
+  const consider = (grid: Grid) => {
+    const read = readKnownGrid(raster, grid)
+    if (!read) return
+    if (read.unknown) {
+      sawUnknown = true
+      return
+    }
+    if (!best || read.fit > best.fit) best = { fit: read.fit, grid, squares: read.squares }
+  }
   for (let sizeDelta = -1; sizeDelta <= 1; sizeDelta++) {
     for (let yDelta = -4; yDelta <= 4; yDelta++) {
       for (let xDelta = -4; xDelta <= 4; xDelta++) {
-        const grid = { x: seed.x + xDelta, y: seed.y + yDelta, size: seed.size + sizeDelta }
-        if (checkerScore(raster, grid) < 40) continue
-        const squares: SquareMatch[] = []
-        let fit = 0
-        let valid = true
-        for (let rank = 0; rank < 8 && valid; rank++) {
-          for (let file = 0; file < 8; file++) {
-            const match = matchSquare(raster, grid.x + file * grid.size, grid.y + rank * grid.size, grid.size)
-            if (!match) {
-              valid = false
-              break
-            }
-            squares.push(match)
-            fit += match.score
-          }
-        }
-        if (valid && (!best || fit > best.fit)) best = { fit, grid, squares }
+        consider({ x: seed.x + xDelta, y: seed.y + yDelta, size: seed.size + sizeDelta })
       }
     }
   }
-  if (!best || best.fit < 50) return null
-  return { grid: best.grid, squares: best.squares }
+  for (let sizeDelta = -1; sizeDelta <= 1; sizeDelta++) {
+    const size = seed.size + sizeDelta
+    for (const dy of [-size, 0, size]) {
+      for (const dx of [-size, 0, size]) {
+        if (dx === 0 && dy === 0) continue
+        consider({ x: seed.x + dx, y: seed.y + dy, size })
+      }
+    }
+  }
+  if (best && best.fit >= 50) return { grid: best.grid, squares: best.squares, unknown: false }
+  if (sawUnknown) return { grid: seed, squares: [], unknown: true }
+  return null
+}
+
+const oneKingEach = (pieces: Array<Array<string | null>>): boolean => {
+  let whiteKings = 0
+  let blackKings = 0
+  for (let rank = 0; rank < 8; rank++) {
+    for (let file = 0; file < 8; file++) {
+      const piece = pieces[rank][file]
+      if (piece === 'K') whiteKings += 1
+      if (piece === 'k') blackKings += 1
+      if ((piece === 'P' || piece === 'p') && (rank === 0 || rank === 7)) return false
+    }
+  }
+  return whiteKings === 1 && blackKings === 1
 }
 
 const castling = (pieces: Array<Array<string | null>>): string => {
@@ -326,6 +367,7 @@ export const rasterToFen = (raster: Raster, options: PhotoReadOptions): PhotoRea
   if (!seed) return { ok: false, error: NO_BOARD }
   const aligned = alignedGrid(raster, seed)
   if (!aligned) return { ok: false, error: NO_BOARD }
+  if (aligned.unknown) return { ok: false, error: UNKNOWN_PIECE }
   const pieces = Array.from({ length: 8 }, () => Array<string | null>(8).fill(null))
   for (let index = 0; index < aligned.squares.length; index++) {
     const square = aligned.squares[index]
@@ -336,6 +378,7 @@ export const rasterToFen = (raster: Raster, options: PhotoReadOptions): PhotoRea
     const file = options.blackAtBottom ? 7 - imageFile : imageFile
     pieces[rank][file] = square.piece
   }
+  if (!oneKingEach(pieces)) return { ok: false, error: NO_BOARD }
   // Kralj in trdnjava na začetnih poljih obdržita pravico do rokade. Fotografija nima zgodovine potez.
   const fen = `${placement(pieces)} ${options.activeColor} ${castling(pieces)} - 0 1`
   return { ok: true, fen }

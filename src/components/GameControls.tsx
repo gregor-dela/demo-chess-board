@@ -85,9 +85,15 @@ const GameControls: React.FC<GameControlsProps> = ({
   const aiSettings = gameState.aiSettings
 
   const openReset = () => setShowResetDialog(true)
+  const clearPhotoResult = () => {
+    setPhotoError(null)
+    setPhotoFen(null)
+  }
+
   const handleConfirmReset = () => {
     onResetGame()
     setShowResetDialog(false)
+    clearPhotoResult()
   }
   const handleCancelReset = () => setShowResetDialog(false)
 
@@ -98,6 +104,7 @@ const GameControls: React.FC<GameControlsProps> = ({
       return
     }
     setPgnError(null)
+    clearPhotoResult()
     onLoadGame?.(result.game)
   }
 

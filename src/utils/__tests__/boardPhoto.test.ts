@@ -91,6 +91,37 @@ describe('rasterToFen', () => {
     })
   })
 
+  it('reads a shifted larger copy of the starting position as that position', () => {
+    const [light, dark] = THEMES.emerald
+    const source = paintBoard('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', light, dark)
+    const scale = 2
+    const originX = 4
+    const originY = 16
+    const width = originX + source.width * scale + 8
+    const height = originY + source.height * scale + 8
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let index = 0; index < data.length; index += 4) {
+      data[index] = 148
+      data[index + 1] = 148
+      data[index + 2] = 148
+      data[index + 3] = 255
+    }
+    for (let y = 0; y < source.height * scale; y++) {
+      for (let x = 0; x < source.width * scale; x++) {
+        const sourceIndex = (Math.floor(y / scale) * source.width + Math.floor(x / scale)) * 4
+        const target = ((originY + y) * width + (originX + x)) * 4
+        data[target] = source.data[sourceIndex]
+        data[target + 1] = source.data[sourceIndex + 1]
+        data[target + 2] = source.data[sourceIndex + 2]
+        data[target + 3] = 255
+      }
+    }
+    expect(rasterToFen({ width, height, data }, { activeColor: 'w', blackAtBottom: false })).toEqual({
+      ok: true,
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    })
+  })
+
   it('rejects a diagram when a square is not a known piece', () => {
     const [light, dark] = THEMES.emerald
     const raster = paintBoard('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', light, dark)

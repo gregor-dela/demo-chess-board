@@ -47,6 +47,27 @@ describe('board photo', () => {
     vi.restoreAllMocks()
   })
 
+  it('clears the loaded photo after reset and after a PGN import', async () => {
+    render(<ChessGame />)
+    const [light, dark] = THEMES.emerald
+    installDecoder(paintBoard(START, light, dark))
+    const user = userEvent.setup()
+    await upload('start.png')
+    expect(await screen.findByText(`Loaded ${START} w KQkq - 0 1`)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Reset game' }))
+    await user.click(await screen.findByRole('button', { name: 'Reset Game' }))
+    expect(screen.queryByText(/Loaded rnbqkbnr/)).not.toBeInTheDocument()
+
+    installDecoder(paintBoard(START, light, dark))
+    await upload('start-again.png')
+    expect(await screen.findByText(`Loaded ${START} w KQkq - 0 1`)).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: 'PGN' }), '1. e4 *')
+    await user.click(screen.getByRole('button', { name: 'Import PGN' }))
+    expect(screen.queryByText(/Loaded rnbqkbnr/)).not.toBeInTheDocument()
+    expect(screen.getByText('e4')).toBeInTheDocument()
+  })
+
   it('asks for a photo before one is chosen', async () => {
     const user = userEvent.setup()
     render(<ChessGame />)

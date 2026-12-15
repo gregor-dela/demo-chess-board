@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
-import { checkCandidate, browserResults, endgameResults, releaseReport } from '../qa/release-report.mjs'
+import { checkBuildOutput, checkCandidate, browserResults, endgameResults, releaseReport } from '../qa/release-report.mjs'
 
 const sha = 'a'.repeat(40)
 const candidate = {
@@ -60,4 +60,29 @@ it('keeps physical hardware, actual speech and publication open after automated 
   for (const text of [sha, '1.0.0', 'dist/index.html', 'VoiceOver', 'NVDA', 'Safari', 'Android',
     '#70', '#71', '#72', '#76', '#77', 'aiAsWhite', '700', '399,112']) expect(report).toContain(text)
   expect(report).not.toContain('undefined')
+})
+
+it('separates a synthetic PR merge from a tested branch push and publication', () => {
+  const head = 'b'.repeat(40)
+  const input = {
+    sha, version: '1.0.0', platform: 'linux', browsers: browserResults(log, browsers),
+    games: endgameResults(results), hashes: [], runUrl: 'https://example.test/ci',
+  }
+  const pr = releaseReport({ ...input, event: 'pull_request', prHead: head })
+  expect(pr).toContain('synthetic merge')
+  expect(pr).toContain(head)
+  expect(pr).toContain(sha)
+  expect(pr.split('## Remaining evidence')[0]).not.toContain('#77')
+  expect(() => releaseReport({ ...input, event: 'pull_request' })).toThrow()
+  const push = releaseReport({ ...input, event: 'push' })
+  expect(push).toContain('push')
+  expect(push).not.toContain('synthetic merge')
+  expect(push).not.toContain(head)
+})
+
+it('flags build diagnostics even when Vite exits successfully', () => {
+  expect(() => checkBuildOutput('✓ built in 1.53s\n', '')).not.toThrow()
+  expect(() => checkBuildOutput('WARNING: stale output', '')).toThrow()
+  expect(() => checkBuildOutput('', 'Browserslist: old data')).toThrow()
+  expect(() => checkBuildOutput('', '(!) Some chunks are larger than 500 kB')).toThrow()
 })

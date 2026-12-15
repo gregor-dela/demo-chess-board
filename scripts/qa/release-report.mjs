@@ -1,4 +1,11 @@
 import assert from 'node:assert/strict'
+import { stripVTControlCharacters } from 'node:util'
+
+export function checkBuildOutput(stdout, stderr) {
+  const log = stripVTControlCharacters(stdout + '\n' + stderr)
+  const warning = log.split(/\r?\n/).find(line => /\bwarn(?:ing)?s?\b|Browserslist:|\(!\)/i.test(line))
+  assert.ok(!warning, 'Production build warning: ' + warning)
+}
 
 export function checkCandidate({ sha, expectedSha, version, expectedVersion, lock, changelog, dirty }) {
   assert.match(sha, /^[0-9a-f]{40}$/)
@@ -48,17 +55,21 @@ export function endgameResults(log) {
   return games
 }
 
-export function releaseReport({ sha, version, platform, browsers, games, hashes, runUrl }) {
+export function releaseReport({ sha, version, platform, browsers, games, hashes, runUrl, event, prHead, incomplete = [] }) {
+  if (event === 'pull_request') assert.match(prHead, /^[0-9a-f]{40}$/)
   const url = 'https://github.com/gregor-dela/demo-chess-board'
   const lines = [
     '# Release verification for v' + version,
     '',
     'Tested commit [`' + sha + '`](' + url + '/commit/' + sha + ') on ' + platform + ' with Node.js ' + process.version + '.',
+    event === 'pull_request'
+      ? 'GitHub pull_request synthetic merge. PR head [`' + prHead + '`](' + url + '/commit/' + prHead + '). Verify the release branch after merging.'
+      : 'This was a ' + (event || 'local') + ' run.',
     runUrl ? '[CI run and build checks](' + runUrl + ')' : 'Local run. Confirm both Node.js CI jobs separately.',
     '',
     '## Automated results',
     '',
-    'Version, lockfile, release notes, changelog marker and production build passed (#73, #74, #77).',
+    'Version, lockfile and changelog checks passed (#74). No build warning patterns detected (#73).',
     'The engine uses a local distance table for rook endings without castling rights and regular search for queens.',
     'The endgame suite won 700 games and checked 399,112 rook positions without castling rights (#68).',
     '',
@@ -70,9 +81,10 @@ export function releaseReport({ sha, version, platform, browsers, games, hashes,
     lines.push('| ' + [g.piece, mode, g.depth, g.win, g.draw, g.loss, g.longestWin].join(' | ') + ' |')
   }
   lines.push('', '### Browser, gameplay and accessibility passes (#70, #71, #72)', '',
-    'Both Unicode and SVG promotion controls were checked at a narrow viewport (#69).',
+    'The narrow viewport test checks Unicode and SVG promotion controls. See #69 for the separate piece selector checks.',
     'The AI scenarios use the production worker. The accessibility scan covers four UI states.', '',
     ...browsers.map(row => '- ' + row),
+    ...incomplete.map(row => '- Manual axe review needed for ' + row),
     '', '## Remaining evidence for #76', '',
     '- #70 Record actual desktop Safari, iOS Safari and Android Chrome versions, touch and rotation.',
     '- #72 Record the words spoken by VoiceOver or NVDA for turns, check and mate. Confirm dialog focus with the reader enabled.',

@@ -97,12 +97,18 @@ async function keyboardMate(page) {
 async function accessibility(page) {
   await page.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') })
   async function audit(state) {
-    const violations = await page.evaluate(async () => {
+    const { violations, incomplete } = await page.evaluate(async () => {
       const results = await window.axe.run(document, {
         runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
       })
-      return results.violations.map(v => ({ rule: v.id, nodes: v.nodes.map(n => n.target) }))
+      return {
+        violations: results.violations.map(v => ({ rule: v.id, nodes: v.nodes.map(n => n.target) })),
+        incomplete: results.incomplete.map(v => v.id),
+      }
     })
+    if (incomplete.length) {
+      console.log('AXE_REVIEW ' + page.context().browser().browserType().name(), state, incomplete.join(', '))
+    }
     assert.deepEqual(violations, [], state + ' accessibility violations: ' + JSON.stringify(violations))
   }
   await audit('initial board')
@@ -207,7 +213,8 @@ async function run(browser, url, profile, options, scenario) {
     console.log(`PASS ${profile} ${scenario.name}`)
   } catch (error) {
     const moves = await page.locator('.history-row').allTextContents().catch(() => [])
-    console.error(`FAIL ${profile} ${scenario.name}`, error, { errors, moves })
+    const worker = await page.evaluate(() => window.searchEvents).catch(() => undefined)
+    console.error(`FAIL ${profile} ${scenario.name}`, error, { errors, moves, worker })
     process.exitCode = 1
   } finally {
     await page.close()

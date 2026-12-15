@@ -24,7 +24,7 @@ const EvalGraph: React.FC<EvalGraphProps> = ({ points }) => {
       <h2 id="eval-graph-title" className="eval-graph__title">Evaluation graph</h2>
       <div className="eval-graph__plot">
         <span className="eval-graph__tick">{formatAxisPawns(domain.max)}</span>
-        <div className="eval-graph__canvas">
+        <div className="eval-graph__canvas" style={{ ['--eval-points' as string]: String(Math.max(points.length, 1)) }}>
           {points.length >= 2 && (
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="eval-graph__svg">
               <polyline
@@ -45,7 +45,9 @@ const EvalGraph: React.FC<EvalGraphProps> = ({ points }) => {
               aria-label={`Evaluation ${point.moveNumber}, ${point.notation}, ${formatEvalPawns(point.evalCp)}`}
               aria-describedby={active === point.moveNumber ? 'eval-graph-tip' : undefined}
               onMouseEnter={() => setActive(point.moveNumber)}
-              onMouseLeave={() => setActive(null)}
+              onMouseLeave={(event) => {
+                if (event.currentTarget !== document.activeElement) setActive(null)
+              }}
               onFocus={() => setActive(point.moveNumber)}
               onBlur={() => setActive(null)}
             />

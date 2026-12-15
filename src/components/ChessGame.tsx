@@ -1,6 +1,7 @@
 import React from 'react'
 import ChessBoard from './ChessBoard'
 import GameControls from './GameControls'
+import PlayerIdentity from './PlayerIdentity'
 import RoomMatch from './RoomMatch'
 import RoomPanel from './RoomPanel'
 import { useChessGame } from '../hooks/useChessGame'
@@ -52,6 +53,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
         )}
       </div>
       <div className="game-layout__panel">
+        <PlayerIdentity />
         <RoomPanel
           phase={room.phase}
           now={room.clockNow}

@@ -1,28 +1,6 @@
-import { initialGameState } from '../hooks/gameReducer'
-import { applyMoveToState, createMoveFromState } from '../hooks/moveStateHelpers'
-import type { GameState } from '../types/chess'
 import type { ArchivedGame, ArchivedMove, GameResult, RoomRecord } from './types'
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-
-const GAME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-
-export function isGameId(id: string): boolean {
-  return GAME_ID.test(id)
-}
-
-export function randomGameId(sample: () => number = Math.random): string {
-  const alphabet = '0123456789abcdef'
-  const take = (count: number) => {
-    let value = ''
-    for (let index = 0; index < count; index += 1) {
-      value += alphabet[Math.abs(Math.floor(sample() * alphabet.length)) % alphabet.length]
-    }
-    return value
-  }
-  const variant = alphabet[8 + (Math.abs(Math.floor(sample() * 4)) % 4)]
-  return `${take(8)}-${take(4)}-4${take(3)}-${variant}${take(3)}-${take(12)}`
-}
 
 function tag(name: string, value: string): string {
   return `[${name} "${value}"]`
@@ -61,9 +39,10 @@ function archivedMove(move: RoomRecord['game']['moveHistory'][number]): Archived
   return { from: move.from, to: move.to }
 }
 
-export function toArchivedGame(record: RoomRecord, now: number, id: string): ArchivedGame | null {
+export function toArchivedGame(record: RoomRecord, now: number, createId: () => string): ArchivedGame | null {
   const result = resultOf(record)
   if (!result || !record.whiteId || !record.blackId) return null
+  const id = createId()
   const createdAt = new Date(now).toISOString()
   const notations = record.game.moveHistory.map((move) => fileSan(move.notation))
   const lines = [
@@ -87,25 +66,6 @@ export function toArchivedGame(record: RoomRecord, now: number, id: string): Arc
     fenStart: START_FEN,
     createdAt,
     moves: record.game.moveHistory.map(archivedMove),
-  }
-}
-
-export function replayPosition(game: Pick<ArchivedGame, 'moves'>, ply: number): GameState {
-  const target = Math.max(0, Math.min(ply, game.moves.length))
-  let state = structuredClone(initialGameState)
-  for (let index = 0; index < target; index += 1) {
-    const move = game.moves[index]
-    if (!move) throw new Error('Archived move is missing')
-    const record = createMoveFromState(state, move.from, move.to, move.promotion, new Date(0))
-    if (!record) throw new Error('Archived move is not legal')
-    state = applyMoveToState(state, record)
-  }
-  return {
-    ...state,
-    selectedSquare: null,
-    validMoves: [],
-    pendingPromotion: null,
-    orientation: 'whiteBottom',
   }
 }
 

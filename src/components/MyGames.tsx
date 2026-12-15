@@ -23,7 +23,7 @@ const MyGames: React.FC<MyGamesProps> = ({ client = defaultClient, storage }) =>
     setError(null)
     void client.list(player.id).then((result) => {
       if (cancelled) return
-      if (!result.ok || !('games' in result)) {
+      if (!result.ok) {
         setError('My games are unavailable.')
         return
       }

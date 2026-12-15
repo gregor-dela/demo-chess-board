@@ -30,6 +30,7 @@ function storage() {
   return {
     getItem: (key: string) => saved.get(key) ?? null,
     setItem: (key: string, value: string) => { saved.set(key, value) },
+    removeItem: (key: string) => { saved.delete(key) },
   }
 }
 

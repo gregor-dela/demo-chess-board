@@ -35,6 +35,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - remove unused defender generation
 - remove rook file coordinate arrays
 - order tactical replies and count horizon visits once
+- keep the room URL check from loading move replay, and separate the game list from the public read
 
 ### Popravljeno
 - CS-010 – `quiescence()` zdaj upošteva 50-potezno pravilo (ob `halfMoveClock >= 100` vrne remi, score 0) in pravilno propagira števec navzdol (zajem ali poteza kmeta ga resetira na 0)

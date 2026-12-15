@@ -88,7 +88,8 @@ export interface ArchivedGame {
 
 export type SharedGame = Omit<ArchivedGame, 'whiteId' | 'blackId'>
 
-export type GameResponse =
-  | { ok: true; games: ArchivedGame[] }
-  | { ok: true; game: SharedGame }
-  | { ok: false; error: 'bad_request' | 'not_found' }
+export type GameFailure = { ok: false; error: 'bad_request' | 'not_found' }
+
+export type GameListResponse = { ok: true; games: ArchivedGame[] } | GameFailure
+
+export type GameReadResponse = { ok: true; game: SharedGame } | GameFailure

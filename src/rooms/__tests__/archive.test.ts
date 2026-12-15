@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getPieceAtSquare } from '../../utils/board'
-import { pgnDownload, replayPosition, toArchivedGame } from '../archive'
+import { pgnDownload, toArchivedGame } from '../archive'
+import { replayPosition } from '../replay'
 import { createRoomRecord } from '../rules'
 import { handleGameHttp } from '../http'
 import { parseAppPage } from '../route'
@@ -78,9 +79,26 @@ async function play(
 
 function gamesOf(service: RoomService, playerId: string) {
   const listed = service.listGames(playerId)
-  expect(listed.ok).toBe(true)
-  if (!listed.ok || !('games' in listed)) throw new Error('expected a game list')
+  if (!listed.ok) throw new Error('expected a game list')
   return listed.games
+}
+
+function sharedOf(game: {
+  id: string
+  result: string
+  pgnText: string
+  fenStart: string
+  createdAt: string
+  moves: ReadonlyArray<{ from: string; to: string; promotion?: string }>
+}) {
+  return {
+    id: game.id,
+    result: game.result,
+    pgnText: game.pgnText,
+    fenStart: game.fenStart,
+    createdAt: game.createdAt,
+    moves: game.moves,
+  }
 }
 
 describe('finished games', () => {
@@ -127,7 +145,7 @@ describe('finished games', () => {
       '0-1',
       '',
     ].join('\n'))
-    expect(service.readGame(games[0].id)).toEqual({ ok: true, game: games[0] })
+    expect(service.readGame(games[0].id)).toEqual({ ok: true, game: sharedOf(games[0]) })
     const end = replayPosition(games[0], games[0].moves.length)
     expect(getPieceAtSquare(end.board, 'e2')).toMatchObject({ type: 'pawn', color: 'white' })
     expect(end.gameStatus).toBe('active')
@@ -254,7 +272,7 @@ describe('finished games', () => {
     await service.read({ code: 'abc23k', playerId: WHITE, now: FINISH })
     const [game] = gamesOf(service, WHITE)
     expect(parseAppPage(`http://localhost:3000/game/${game.id}`)).toEqual({ page: 'replay', id: game.id })
-    expect(service.readGame(game.id)).toEqual({ ok: true, game })
+    expect(service.readGame(game.id)).toEqual({ ok: true, game: sharedOf(game) })
   })
 
   it('records a draw as a half result without a timeout mark', () => {
@@ -263,7 +281,7 @@ describe('finished games', () => {
     record.blackId = BLACK
     record.status = 'draw'
     record.resultReason = 'stalemate'
-    const game = toArchivedGame(record, FINISH, IDS[12])
+    const game = toArchivedGame(record, FINISH, () => IDS[12])
     expect(game?.result).toBe('1/2-1/2')
     expect(game?.pgnText).toContain('[Result "1/2-1/2"]')
     expect(game?.pgnText).toContain('\n\n1/2-1/2\n')

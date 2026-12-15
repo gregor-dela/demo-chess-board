@@ -80,6 +80,25 @@ npm run dev
 - `npm test` - Run tests
 - `npm run test:coverage` - Run tests with coverage (text, lcov, html reports in coverage/)
 - `npm run bench:chess` - Run the opt-in [search benchmarks](docs/benchmarks/chess-search.md) with one worker
+- `npm run lichess:bot` - Run this engine as a Lichess bot for one rapid or classical game
+
+## Lichess bot
+
+The bot is a separate process. It uses the same search as the board. It plays one standard rapid or classical game, then exits. Bullet, blitz, and other variants are declined.
+
+Create a Lichess account that you can turn into a bot. On https://lichess.org/account/oauth/token create a token with the `bot:play` scope. Upgrade that account with `POST https://lichess.org/api/bot/account/upgrade` and the token. The upgrade is permanent.
+
+Put the token and the account id in the environment. Do not commit them, and do not put them in a file in this repository.
+
+```bash
+export LICHESS_TOKEN='paste-the-token-here'
+export LICHESS_BOT_ID='your-bot-username'
+npm run lichess:bot
+```
+
+`LICHESS_TOKEN` is the bot token. `LICHESS_BOT_ID` is the Lichess account id, the username in lowercase. From another account, challenge this bot to a standard rapid or classical game.
+
+Before each move, the process keeps 200 ms for the request and 100 ms of margin out of the remaining clock. After a move it uses the measured request time instead of 200 ms. In check, the search limit is reduced so the engine's longer check budget still fits in that clock. The whole turn, including the request, is compared with the clock that remained when the position arrived. If the event stream drops, the process connects again. A rejected move is sent again when that position is still current. The process keeps playing while Lichess says the game is going, including when a draw can be claimed. It stops when Lichess ends the game, or on checkmate, stalemate, or insufficient material. Requests use the header `User-Agent: demo-chess-board` and are not followed across redirects. The process exits 0 when the game finishes, and 1 otherwise. Optional `LICHESS_BASE_URL` replaces https://lichess.org. The token is sent to that host.
 
 ## Testing and Coverage
 

@@ -43,6 +43,14 @@ const computeTimeBudget = (state: GameState, moveTimeMs: number): number => {
   return budget
 }
 
+/** Največji `moveTimeMs`, pri katerem `computeTimeBudget` ne preseže trde ure. */
+export function moveTimeWithinCap(state: GameState, capMs: number): number {
+  if (capMs <= 0) return 0
+  const scaled = computeTimeBudget(state, capMs)
+  if (scaled <= capMs) return capMs
+  return Math.floor((capMs * capMs) / scaled)
+}
+
 /** Ob prekoračitvi velikosti TT odstrani približno polovico vnosov (CS-008). */
 const pruneTranspositionTable = (tt: Map<bigint, TTEntry>): void => {
   if (tt.size <= TT_MAX_SIZE) return

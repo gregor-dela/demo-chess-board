@@ -21,6 +21,8 @@ export default defineConfig({
         // Vstopna točka Web Workerja se v jsdom ne izvede (ni WorkerGlobalScope);
         // njeno logiko pokriva aiProtocol/aiClient.
         'src/engine/aiWorker.ts',
+        // Process entry. The bot behavior is covered through runLichessBot.
+        'src/lichess/cli.ts',
         'src/types/**',
         'src/test/**',
         'src/**/__tests__/**',

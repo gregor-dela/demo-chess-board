@@ -1,9 +1,15 @@
 import type { PromotionPiece, Square } from '../types/chess'
-import type { PlayerProfile } from '../ratings/glicko2'
 import type { RoomService } from './service'
 import type { RoomErrorCode, RoomResponse } from './types'
 
-export type LeaderboardResponse = { ok: true; players: PlayerProfile[] }
+export interface PublicStanding {
+  displayName: string
+  rating: number
+  rd: number
+  gamesPlayed: number
+}
+
+export type LeaderboardResponse = { ok: true; players: PublicStanding[] }
 
 const STATUS: Record<RoomErrorCode, number> = {
   bad_request: 400,
@@ -62,7 +68,18 @@ export async function handleRoomHttp(
 
   if (parts.length === 3 && parts[2] === 'leaderboard') {
     if (method !== 'GET') return refused(405, 'bad_request')
-    return { status: 200, body: { ok: true, players: service.leaderboard() } }
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        players: service.leaderboard().map((player) => ({
+          displayName: player.displayName,
+          rating: player.rating,
+          rd: player.rd,
+          gamesPlayed: player.gamesPlayed,
+        })),
+      },
+    }
   }
 
   const code = parts[2] ?? ''

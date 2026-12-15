@@ -127,10 +127,12 @@ describe('room http', () => {
     expect(listed.body).toMatchObject({
       ok: true,
       players: [
-        expect.objectContaining({ id: 'bea', displayName: 'Bea', gamesPlayed: 1, won: 1 }),
-        expect.objectContaining({ id: 'ada', displayName: 'Ada', gamesPlayed: 1, lost: 1 }),
+        expect.objectContaining({ displayName: 'Bea', gamesPlayed: 1 }),
+        expect.objectContaining({ displayName: 'Ada', gamesPlayed: 1 }),
       ],
     })
+    expect(JSON.stringify(listed.body)).not.toContain('ada')
+    expect(JSON.stringify(listed.body)).not.toContain('bea')
     expect((await handleRoomHttp({ method: 'POST', url: '/api/rooms/leaderboard', body: {} }, service, 0)).status).toBe(405)
   })
 })

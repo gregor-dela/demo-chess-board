@@ -76,6 +76,9 @@ describe('room ratings', () => {
     expect(once.find((player) => player.id === 'bea')).toMatchObject({ gamesPlayed: 1, won: 0, lost: 1, draw: 0 })
     expect(once[0].rating).toBeGreaterThan(once[1].rating)
 
+    await service.join({ code: first, pin: PIN, playerId: 'ada', now: 8_000, anonymous: false, displayName: 'Hacker' })
+    expect(service.leaderboard().find((player) => player.id === 'ada')?.displayName).toBe('Ada')
+
     viewOf(await service.read({ code: first, playerId: 'ada', now: 5_000 }))
     viewOf(await service.join({ code: first, pin: PIN, playerId: 'bea', now: 6_000, anonymous: false, displayName: 'Bea' }))
     const late = await service.move({

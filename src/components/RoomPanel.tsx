@@ -12,7 +12,7 @@ interface RoomPanelProps {
   shareUrl?: string | null
   pin?: string | null
   view?: RoomView | null
-  leaderboard?: Array<SeatRating & { id: string; displayName: string }>
+  leaderboard?: Array<SeatRating & { displayName: string }>
   onCreate: () => void
   onTakeSeat: () => void
   onSubmitPin: (pin: string) => void
@@ -103,7 +103,7 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
         <div className="mt-4 flex flex-col gap-2 text-sm text-slate-200">
           <p>{view.you ? `You play ${view.you}.` : 'Taking a seat.'}</p>
           {view.status === 'waiting' ? <p>Waiting for the other player.</p> : null}
-          {view.moves.length === 0 ? (
+          {(view.status === 'waiting' || view.status === 'playing') && view.moves.length === 0 ? (
             <>
               <p>White {seatLine(view.whiteRating)}</p>
               <p>Black {seatLine(view.blackRating)}</p>
@@ -121,8 +121,8 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
       ) : null}
       {leaderboard.length > 0 ? (
         <ol aria-label="Leaderboard">
-          {leaderboard.map((player) => (
-            <li key={player.id}>{player.displayName} {formatRating(player.rating, player.rd)}</li>
+          {leaderboard.map((player, index) => (
+            <li key={`${player.displayName}-${index}`}>{player.displayName} {formatRating(player.rating, player.rd)}</li>
           ))}
         </ol>
       ) : null}

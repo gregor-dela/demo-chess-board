@@ -2,7 +2,6 @@ import type { PromotionPiece, Square } from '../types/chess'
 import type { RoomErrorCode, RoomResponse } from './types'
 
 export interface LeaderboardRow {
-  id: string
   displayName: string
   rating: number
   rd: number
@@ -46,10 +45,10 @@ function readLeaderboard(payload: unknown): LeaderboardResult {
   const players: LeaderboardRow[] = []
   for (const item of body.players) {
     if (!item || typeof item !== 'object') continue
-    const row = item as { id?: unknown; displayName?: unknown; rating?: unknown; rd?: unknown }
-    if (typeof row.id !== 'string' || typeof row.displayName !== 'string') continue
+    const row = item as { displayName?: unknown; rating?: unknown; rd?: unknown }
+    if (typeof row.displayName !== 'string') continue
     if (typeof row.rating !== 'number' || typeof row.rd !== 'number') continue
-    players.push({ id: row.id, displayName: row.displayName, rating: row.rating, rd: row.rd })
+    players.push({ displayName: row.displayName, rating: row.rating, rd: row.rd })
   }
   return { ok: true, players }
 }

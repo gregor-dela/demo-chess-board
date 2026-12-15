@@ -163,7 +163,7 @@ describe('RoomPanel', () => {
   })
 
   it('shows each seat rating before the first move and lists the top players', () => {
-    render(
+    const { rerender } = render(
       <RoomPanel
         phase="match"
         now={0}
@@ -181,8 +181,8 @@ describe('RoomPanel', () => {
           blackRating: null,
         })}
         leaderboard={[
-          { id: 'ada', displayName: 'Ada', rating: 1600.4, rd: 200.2 },
-          { id: 'bea', displayName: 'Bea', rating: 1400, rd: 180 },
+          { displayName: 'Ada', rating: 1600.4, rd: 200.2 },
+          { displayName: 'Bea', rating: 1400, rd: 180 },
         ]}
       />,
     )
@@ -192,5 +192,26 @@ describe('RoomPanel', () => {
     const board = screen.getByRole('list', { name: 'Leaderboard' })
     expect(board).toHaveTextContent('Ada 1600 [200]')
     expect(board).toHaveTextContent('Bea 1400 [180]')
+
+    rerender(
+      <RoomPanel
+        phase="match"
+        now={1_000}
+        error={null}
+        onCreate={vi.fn()}
+        onTakeSeat={vi.fn()}
+        onSubmitPin={vi.fn()}
+        view={view({
+          moves: [],
+          status: 'black_wins',
+          resultReason: 'timeout',
+          whiteRating: { rating: 1338, rd: 290 },
+          blackRating: { rating: 1662, rd: 290 },
+        })}
+      />,
+    )
+    expect(screen.getByText('Time is up.')).toBeInTheDocument()
+    expect(screen.queryByText('White 1338 [290]')).not.toBeInTheDocument()
+    expect(screen.queryByText('Black 1662 [290]')).not.toBeInTheDocument()
   })
 })

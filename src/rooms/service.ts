@@ -39,8 +39,8 @@ function rememberPlayer(
   displayName: string,
 ): PlayerProfile {
   const existing = profiles.get(playerId)
-  if (!existing) return newProfile(playerId, displayName)
-  return existing.displayName === displayName ? existing : { ...existing, displayName }
+  if (existing) return existing
+  return newProfile(playerId, displayName)
 }
 
 function rateRecord(

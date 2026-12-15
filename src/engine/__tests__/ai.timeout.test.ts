@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
-import { computeBestMoveProgress, resetTranspositionTable } from '../ai'
+import { computeBestMoveProgress, moveTimeWithinCap, resetTranspositionTable } from '../ai'
 import { search, quiescence, resetSearchGlobals, type RepetitionContext } from '../search'
 import { SearchInterruptedError, type SearchLimits } from '../searchLimits'
 import { gameReducer, initialGameState } from '../../hooks/gameReducer'
@@ -253,5 +253,21 @@ describe('AI search deadline and interruption (Task 12)', () => {
     const bookMove = await openingBook.getBookMove(afterE4)
     expect(bookMove).toEqual({ from: 'e7', to: 'e5' })
     expect(okFetch).toHaveBeenCalled()
+  })
+
+  it('keeps the in-check search budget inside a hard clock cap', async () => {
+    const checked = playMoves([
+      ['e2', 'e4'],
+      ['f7', 'f6'],
+      ['d1', 'h5'],
+    ])
+    expect(checked.gameStatus).toBe('check')
+    const cap = 1000
+    const input = moveTimeWithinCap(checked, cap)
+    expect(input).toBeLessThan(cap)
+    const progress: AiProgress[] = []
+    for await (const step of computeBestMoveProgress(checked, 1, input)) progress.push(step)
+    expect(progress.length).toBeGreaterThan(0)
+    expect(progress.every(step => step.timeBudgetMs <= cap)).toBe(true)
   })
 })

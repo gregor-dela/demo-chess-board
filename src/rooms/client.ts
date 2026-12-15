@@ -2,7 +2,7 @@ import type { PromotionPiece, Square } from '../types/chess'
 import type { RoomResponse } from './types'
 
 export interface RoomClient {
-  create(input: { timeControlMs?: number }): Promise<RoomResponse>
+  create(input: { timeControlMs?: number; correspondence?: boolean }): Promise<RoomResponse>
   join(input: { code: string; pin: string; playerId: string }): Promise<RoomResponse>
   read(input: { code: string; playerId: string }): Promise<RoomResponse>
   move(input: {

@@ -11,7 +11,7 @@ interface RoomPanelProps {
   shareUrl?: string | null
   pin?: string | null
   view?: RoomView | null
-  onCreate: () => void
+  onCreate: (options?: { correspondence?: boolean }) => void
   onTakeSeat: () => void
   onSubmitPin: (pin: string) => void
 }
@@ -49,10 +49,18 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
           <button
             type="button"
             className="control-button control-button--primary"
-            onClick={onCreate}
+            onClick={() => onCreate()}
             disabled={phase === 'creating'}
           >
             {phase === 'creating' ? 'Creating room…' : 'Create room'}
+          </button>
+          <button
+            type="button"
+            className="control-button"
+            onClick={() => onCreate({ correspondence: true })}
+            disabled={phase === 'creating'}
+          >
+            Correspondence, 1 day
           </button>
         </div>
       ) : null}
@@ -97,8 +105,9 @@ const RoomPanel: React.FC<RoomPanelProps> = ({
           <p>{view.you ? `You play ${view.you}.` : 'Taking a seat.'}</p>
           {view.status === 'waiting' ? <p>Waiting for the other player.</p> : null}
           {result ? <p>{result}</p> : null}
-          <p>White {formatClock(sideRemaining(view.clocks, 'white', active, now))}</p>
-          <p>Black {formatClock(sideRemaining(view.clocks, 'black', active, now))}</p>
+          {view.clocks.perMove ? <p>1 day per move</p> : null}
+          <p>White {formatClock(sideRemaining(view.clocks, 'white', active, now), view.clocks.perMove)}</p>
+          <p>Black {formatClock(sideRemaining(view.clocks, 'black', active, now), view.clocks.perMove)}</p>
           <ol aria-label="Room moves">
             {view.moves.map((move, index) => (
               <li key={`${move.from}${move.to}${index}`}>{move.notation}</li>

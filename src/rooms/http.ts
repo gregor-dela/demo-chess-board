@@ -49,9 +49,12 @@ export async function handleRoomHttp(
     if (method !== 'POST') return refused(405, 'bad_request')
     if (request.body !== undefined && !isObject(request.body)) return refused(400, 'bad_request')
     const body = isObject(request.body) ? request.body : {}
+    if ('correspondence' in body && typeof body.correspondence !== 'boolean') return refused(400, 'bad_request')
     if ('timeControlMs' in body && typeof body.timeControlMs !== 'number') return refused(400, 'bad_request')
+    const correspondence = body.correspondence === true
     const response = await service.create({
       now,
+      ...(correspondence ? { correspondence: true } : {}),
       ...(typeof body.timeControlMs === 'number' ? { timeControlMs: body.timeControlMs } : {}),
     })
     return { status: statusFor(response), body: response }
@@ -63,6 +66,22 @@ export async function handleRoomHttp(
     const response = await service.read({
       code,
       playerId: url.searchParams.get('playerId') ?? '',
+      now,
+    })
+    return { status: statusFor(response), body: response }
+  }
+
+  if (parts.length === 4 && parts[3] === 'clock') {
+    if (method !== 'POST') return refused(405, 'bad_request')
+    if (!isObject(request.body)) return refused(400, 'bad_request')
+    const body = request.body
+    if (typeof body.playerId !== 'string' || typeof body.revision !== 'number' || !Number.isInteger(body.revision)) {
+      return refused(400, 'bad_request')
+    }
+    const response = await service.expire({
+      code,
+      playerId: body.playerId,
+      revision: body.revision,
       now,
     })
     return { status: statusFor(response), body: response }

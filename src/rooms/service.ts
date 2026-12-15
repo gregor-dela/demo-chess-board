@@ -7,6 +7,7 @@ import type { RoomResponse } from './types'
 
 const CODE_ATTEMPTS = 8
 const MAX_TIME_CONTROL_MS = 24 * 60 * 60 * 1000
+export const CORRESPONDENCE_MOVE_MS = 24 * 60 * 60 * 1000
 export const DEFAULT_TIME_CONTROL_MS = 5 * 60 * 1000
 
 export function normalizeTimeControl(value: number | undefined): number | null {
@@ -29,8 +30,9 @@ export class RoomService {
     private readonly random: { pin?: () => string; code?: () => string } = {},
   ) {}
 
-  async create(input: { now: number; timeControlMs?: number }): Promise<RoomResponse> {
-    const timeControlMs = normalizeTimeControl(input.timeControlMs)
+  async create(input: { now: number; timeControlMs?: number; correspondence?: boolean }): Promise<RoomResponse> {
+    const correspondence = input.correspondence === true
+    const timeControlMs = correspondence ? CORRESPONDENCE_MOVE_MS : normalizeTimeControl(input.timeControlMs)
     if (timeControlMs === null) return { ok: false, error: 'bad_request' }
     const pin = this.random.pin ? this.random.pin() : randomPin()
     if (!isRoomPin(pin)) return { ok: false, error: 'bad_request' }
@@ -41,7 +43,7 @@ export class RoomService {
       if (!isRoomCode(code)) continue
       const created = await this.store.transact(code, (current) => {
         if (current) return { result: null as null }
-        const record = createRoomRecord({ code, pinHash, timeControlMs })
+        const record = createRoomRecord({ code, pinHash, timeControlMs, perMove: correspondence })
         return { record, result: record }
       })
       if (created) {
@@ -81,6 +83,33 @@ export class RoomService {
     return this.store.transact<RoomResponse>(input.code, (current) => {
       if (!current) return { result: { ok: false, error: 'not_found' } }
       if (!seatOf(current, input.playerId)) return { result: { ok: false, error: 'not_seated' } }
+      const settled = settleClock(current, input.now)
+      return {
+        record: settled.changed ? settled.record : undefined,
+        result: {
+          ok: true,
+          outcome: settled.changed ? 'timeout' : 'unchanged',
+          view: toRoomView(settled.record, input.playerId),
+        },
+      }
+    })
+  }
+
+  expire(input: { code: string; playerId: string; revision: number; now: number }): Promise<RoomResponse> {
+    if (!isRoomCode(input.code) || !isPlayerId(input.playerId)) {
+      return Promise.resolve({ ok: false, error: 'bad_request' })
+    }
+    if (!Number.isInteger(input.revision) || input.revision < 0) {
+      return Promise.resolve({ ok: false, error: 'bad_request' })
+    }
+    return this.store.transact<RoomResponse>(input.code, (current) => {
+      if (!current) return { result: { ok: false, error: 'not_found' } }
+      if (!seatOf(current, input.playerId)) return { result: { ok: false, error: 'not_seated' } }
+      if (input.revision !== current.revision) {
+        return {
+          result: { ok: true, outcome: 'unchanged', view: toRoomView(current, input.playerId) },
+        }
+      }
       const settled = settleClock(current, input.now)
       return {
         record: settled.changed ? settled.record : undefined,

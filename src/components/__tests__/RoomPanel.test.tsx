@@ -23,7 +23,7 @@ function view(overrides: Partial<RoomView> = {}): RoomView {
       notation: 'e4',
       piece: { type: 'pawn', color: 'white' },
     }],
-    clocks: { whiteMs: 300_000, blackMs: 300_000, turnStartedAt: 1_000 },
+    clocks: { whiteMs: 300_000, blackMs: 300_000, turnStartedAt: 1_000, perMove: false },
     resultReason: null,
     ...overrides,
   }
@@ -39,6 +39,8 @@ describe('RoomPanel', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Create room' }))
     expect(onCreate).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Correspondence, 1 day' }))
+    expect(onCreate).toHaveBeenLastCalledWith({ correspondence: true })
 
     rerender(
       <RoomPanel
@@ -106,6 +108,24 @@ describe('RoomPanel', () => {
     )
     expect(screen.getByText('White 5:00')).toBeInTheDocument()
     expect(screen.getByText('Black 4:00')).toBeInTheDocument()
+
+    rerender(
+      <RoomPanel
+        phase="match"
+        now={0}
+        view={view({
+          currentPlayer: 'white',
+          clocks: { whiteMs: 86_400_000, blackMs: 86_400_000, turnStartedAt: 0, perMove: true },
+        })}
+        error={null}
+        onCreate={vi.fn()}
+        onTakeSeat={vi.fn()}
+        onSubmitPin={onSubmitPin}
+      />,
+    )
+    expect(screen.getByText('1 day per move')).toBeInTheDocument()
+    expect(screen.getByText('White 1 day')).toBeInTheDocument()
+    expect(screen.getByText('Black 1 day')).toBeInTheDocument()
     expect(screen.getByText('e4')).toBeInTheDocument()
 
     rerender(

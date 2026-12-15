@@ -15,7 +15,7 @@ describe('room edges', () => {
     expect(formatClock(-20)).toBe('0:00')
     expect(formatClock(Number.NaN)).toBe('0:00')
 
-    const clocks = { whiteMs: 5_000, blackMs: 4_000, turnStartedAt: 1_000 }
+    const clocks = { whiteMs: 5_000, blackMs: 4_000, turnStartedAt: 1_000, perMove: false }
     expect(sideRemaining(clocks, 'white', 'white', 2_500)).toBe(3_500)
     expect(sideRemaining(clocks, 'black', 'white', 2_500)).toBe(4_000)
     expect(sideRemaining(clocks, 'white', null, 2_500)).toBe(5_000)

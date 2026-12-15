@@ -19,7 +19,7 @@ function view(overrides: Partial<RoomView> = {}): RoomView {
     enPassantTarget: null,
     halfMoveClock: 0,
     moves: [],
-    clocks: { whiteMs: 60_000, blackMs: 60_000, turnStartedAt: 0 },
+    clocks: { whiteMs: 60_000, blackMs: 60_000, turnStartedAt: 0, perMove: false },
     resultReason: null,
     ...overrides,
   }
@@ -61,6 +61,9 @@ describe('useRoomSession', () => {
     const memory = storage()
     const { result } = renderHook(() => useRoomSession({ ...options, storage: memory, client: api }))
     await act(async () => { await result.current.create() })
+    expect(api.create).toHaveBeenCalledWith({})
+    await act(async () => { await result.current.create({ correspondence: true }) })
+    expect(api.create).toHaveBeenLastCalledWith({ correspondence: true })
     expect(result.current.shareUrl).toBe('http://localhost:3000/game/abc234?pin=372159')
     await act(async () => { await result.current.takeSeat() })
     expect(result.current.view?.you).toBe('white')

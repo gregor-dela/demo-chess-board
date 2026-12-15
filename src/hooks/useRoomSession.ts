@@ -86,10 +86,10 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
     return () => clearInterval(timer)
   }, [phase, view?.status, now, tickMs])
 
-  const create = async () => {
+  const create = async (input?: { correspondence?: boolean }) => {
     setPhase('creating')
     setError(null)
-    const result = await client.create({})
+    const result = await client.create(input?.correspondence ? { correspondence: true } : {})
     if (result.ok && result.outcome === 'created') {
       setShareUrl(roomShareUrl(origin, result.view.code, result.pin))
       setPin(result.pin)

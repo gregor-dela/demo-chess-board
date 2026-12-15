@@ -30,6 +30,7 @@ export interface RoomClock {
   whiteMs: number
   blackMs: number
   turnStartedAt: number | null
+  perMove: boolean
 }
 
 export interface RoomView {

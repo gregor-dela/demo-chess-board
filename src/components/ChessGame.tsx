@@ -60,7 +60,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
           shareUrl={room.shareUrl}
           pin={room.pin}
           view={room.view}
-          onCreate={() => { void room.create() }}
+          onCreate={(options) => { void room.create(options) }}
           onTakeSeat={() => { void room.takeSeat() }}
           onSubmitPin={(pin) => { void room.submitPin(pin) }}
         />

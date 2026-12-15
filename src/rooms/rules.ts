@@ -14,7 +14,12 @@ export interface MoveCommand {
   expectedRevision: number
 }
 
-export function createRoomRecord(input: { code: string; pinHash: string; timeControlMs: number }): RoomRecord {
+export function createRoomRecord(input: {
+  code: string
+  pinHash: string
+  timeControlMs: number
+  perMove: boolean
+}): RoomRecord {
   return {
     code: input.code,
     pinHash: input.pinHash,
@@ -28,6 +33,7 @@ export function createRoomRecord(input: { code: string; pinHash: string; timeCon
       whiteMs: input.timeControlMs,
       blackMs: input.timeControlMs,
       turnStartedAt: null,
+      perMove: input.perMove,
     },
     game: structuredClone(initialGameState),
   }
@@ -94,6 +100,7 @@ function withTimeout(record: RoomRecord, side: PieceColor): RoomRecord {
     resultReason: outcome.reason,
     revision: record.revision + 1,
     clocks: {
+      ...record.clocks,
       whiteMs: side === 'white' ? 0 : record.clocks.whiteMs,
       blackMs: side === 'black' ? 0 : record.clocks.blackMs,
       turnStartedAt: null,
@@ -183,6 +190,7 @@ export function submitMove(
   const side = record.game.currentPlayer
   const started = record.clocks.turnStartedAt ?? now
   const elapsed = now - started
+  const spent = record.clocks.perMove ? 0 : elapsed
   const outcome = outcomeOf(nextGame, null)
   const ended = outcome.status !== 'playing'
   const next: RoomRecord = {
@@ -197,8 +205,9 @@ export function submitMove(
       ...(command.promotion ? { promotion: command.promotion } : {}),
     },
     clocks: {
-      whiteMs: side === 'white' ? record.clocks.whiteMs - elapsed : record.clocks.whiteMs,
-      blackMs: side === 'black' ? record.clocks.blackMs - elapsed : record.clocks.blackMs,
+      ...record.clocks,
+      whiteMs: side === 'white' ? record.clocks.whiteMs - spent : record.clocks.whiteMs,
+      blackMs: side === 'black' ? record.clocks.blackMs - spent : record.clocks.blackMs,
       turnStartedAt: ended ? null : now,
     },
   }

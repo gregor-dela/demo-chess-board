@@ -49,17 +49,10 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
 
   // Focus management and key handling
   useEffect(() => {
-    if (!isOpen) return
+    // The portal can mount after the opening render. A timer can race that commit in WebKit.
+    if (!isOpen || !mounted || !shouldRender) return
     prevFocused.current = (document.activeElement as HTMLElement) ?? null
-
-    // Focus the confirm button first for immediate action; fallback to dialog
-    const t = window.setTimeout(() => {
-      if (confirmBtnRef.current) {
-        confirmBtnRef.current.focus()
-      } else if (dialogRef.current) {
-        dialogRef.current.focus()
-      }
-    }, 0)
+    confirmBtnRef.current?.focus()
 
     // Prevent background scroll
     const originalOverflow = document.body.style.overflow
@@ -95,13 +88,12 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
     document.addEventListener('keydown', handleKeyDown)
 
     return () => {
-      window.clearTimeout(t)
       document.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = originalOverflow
       // Restore focus
       if (prevFocused.current) prevFocused.current.focus()
     }
-  }, [isOpen])
+  }, [isOpen, mounted, shouldRender])
 
   const handleBackdropClick: React.MouseEventHandler<HTMLDivElement> = (e) => {
     if (e.target === overlayRef.current) {

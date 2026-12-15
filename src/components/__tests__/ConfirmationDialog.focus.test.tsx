@@ -2,12 +2,12 @@ import { useState, useRef } from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import ConfirmationDialog from '../ConfirmationDialog'
 
-function Wrapper() {
-  const [open, setOpen] = useState(true)
+function Wrapper({ initiallyOpen = true } = {}) {
+  const [open, setOpen] = useState(initiallyOpen)
   const beforeBtnRef = useRef<HTMLButtonElement | null>(null)
   return (
     <div>
-      <button ref={beforeBtnRef} aria-label="before">Before</button>
+      <button ref={beforeBtnRef} aria-label="before" onClick={() => setOpen(true)}>Before</button>
       <ConfirmationDialog
         isOpen={open}
         title="Title"
@@ -21,6 +21,17 @@ function Wrapper() {
 }
 
 describe('ConfirmationDialog focus and body scroll handling', () => {
+  it('moves focus into the mounted portal without waiting for a transition timer', () => {
+    render(<Wrapper initiallyOpen={false} />)
+    const opener = screen.getByRole('button', { name: 'before' })
+    opener.focus()
+    fireEvent.click(opener)
+
+    expect(screen.getByRole('button', { name: 'Confirm' })).toHaveFocus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(opener).toHaveFocus()
+  })
+
   it('traps focus within dialog and restores body overflow on close', async () => {
     render(<Wrapper />)
 

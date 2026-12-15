@@ -5,7 +5,7 @@ import { isGameId } from './gameId'
 import { hashPin, isRoomPin, randomPin, verifyPin } from './pin'
 import { claimSeat, createRoomRecord, seatOf, settleClock, submitMove, toRoomView } from './rules'
 import { RoomStore } from './store'
-import type { GameListResponse, GameReadResponse, RoomRecord, RoomResponse, SharedGame } from './types'
+import type { ArchivedGame, GameListResponse, GameReadResponse, RoomRecord, RoomResponse, SharedGame } from './types'
 
 const CODE_ATTEMPTS = 8
 const MAX_TIME_CONTROL_MS = 24 * 60 * 60 * 1000
@@ -27,6 +27,17 @@ function isPromotion(value: PromotionPiece | undefined): boolean {
 
 const LATEST_GAMES = 10
 
+function sharedGame(game: ArchivedGame): SharedGame {
+  return {
+    id: game.id,
+    result: game.result,
+    pgnText: game.pgnText,
+    fenStart: game.fenStart,
+    createdAt: game.createdAt,
+    moves: game.moves,
+  }
+}
+
 export class RoomService {
   constructor(
     private readonly store: RoomStore,
@@ -47,21 +58,13 @@ export class RoomService {
 
   listGames(playerId: string): GameListResponse {
     if (!isPlayerId(playerId)) return { ok: false, error: 'bad_request' }
-    return { ok: true, games: this.store.listGames(playerId, LATEST_GAMES) }
+    return { ok: true, games: this.store.listGames(playerId, LATEST_GAMES).map(sharedGame) }
   }
 
   readGame(id: string): GameReadResponse {
     const stored = isGameId(id) ? this.store.getGame(id) : undefined
     if (!stored) return { ok: false, error: 'not_found' }
-    const game: SharedGame = {
-      id: stored.id,
-      result: stored.result,
-      pgnText: stored.pgnText,
-      fenStart: stored.fenStart,
-      createdAt: stored.createdAt,
-      moves: stored.moves,
-    }
-    return { ok: true, game }
+    return { ok: true, game: sharedGame(stored) }
   }
 
   async create(input: { now: number; timeControlMs?: number }): Promise<RoomResponse> {

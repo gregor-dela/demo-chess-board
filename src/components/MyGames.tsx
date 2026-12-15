@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { usePlayerIdentity } from '../hooks/usePlayerIdentity'
 import { pgnDownload } from '../rooms/archive'
 import { createFetchGameClient, type GameClient } from '../rooms/client'
-import type { ArchivedGame } from '../rooms/types'
+import type { SharedGame } from '../rooms/types'
 import type { PlayerStorage } from '../utils/playerIdentity'
 
 const defaultClient = createFetchGameClient()
@@ -14,7 +14,7 @@ interface MyGamesProps {
 
 const MyGames: React.FC<MyGamesProps> = ({ client = defaultClient, storage }) => {
   const { player } = usePlayerIdentity(storage)
-  const [games, setGames] = useState<ArchivedGame[] | null>(null)
+  const [games, setGames] = useState<SharedGame[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {

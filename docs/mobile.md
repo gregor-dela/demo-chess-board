@@ -33,6 +33,8 @@ Do not commit these. Keep them on the machine that signs the store binary.
 
 ## Build
 
+On a Mac, install CocoaPods before `npx cap sync`. Without it, sync skips `pod install` and the Xcode project cannot link the iOS dependencies.
+
 ```bash
 npm ci
 npm run build

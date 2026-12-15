@@ -29,6 +29,16 @@ export interface CastlingRights {
   black: { kingSide: boolean; queenSide: boolean };
 }
 
+// Oznaka kakovosti poteze. Ni del SAN zapisa.
+export type MoveAnnotation =
+  | 'book'
+  | 'brilliant'
+  | 'best'
+  | 'good'
+  | 'inaccuracy'
+  | 'mistake'
+  | 'blunder';
+
 // Move interface
 export interface Move {
   from: Square;
@@ -50,6 +60,8 @@ export interface Move {
   // Draw tracking
   prevHalfMoveClock?: number;
   prevPositionCounts?: Record<string, number>;
+  // null: ocenjeno, brez oznake. undefined: še neocenjeno.
+  annotation?: MoveAnnotation | null;
 }
 
 // Board state (8x8 array)
@@ -207,5 +219,6 @@ export type GameAction =
   | { type: 'SET_BOARD_THEME'; theme: BoardTheme }
   | { type: 'TOGGLE_ORIENTATION' }
   | { type: 'TOGGLE_MODE' }
-  | { type: 'SET_AI_SETTINGS'; settings: Partial<NonNullable<GameState['aiSettings']>> };
+  | { type: 'SET_AI_SETTINGS'; settings: Partial<NonNullable<GameState['aiSettings']>> }
+  | { type: 'SET_MOVE_ANNOTATION'; index: number; from: Square; to: Square; annotation: MoveAnnotation | null };
   

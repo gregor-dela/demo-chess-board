@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { BoardTheme, GameControlsProps, GameState } from '../types/chess'
 import ConfirmationDialog from './ConfirmationDialog'
+import { moveAnnotationLabel } from '../engine/moveAnnotation'
 import { formatPrincipalVariation } from '../utils/notation'
 import { BOARD_THEMES, getBoardThemePalette } from '../utils/boardThemes'
 
@@ -349,19 +350,31 @@ const GameControls: React.FC<GameControlsProps> = ({
               // Predogled poteze (issue #13): ob hoveru ali fokusu vrstice se
               // izvorno in ciljno polje označita na plošči; ob izgubi fokusa/hoverja se počisti.
               const preview = { from: move.from, to: move.to }
+              const annotation = move.annotation ? moveAnnotationLabel(move.annotation) : null
+              const ariaLabel = annotation
+                ? `Move ${index + 1}: ${move.notation}, ${move.from} to ${move.to}, ${annotation.name}`
+                : `Move ${index + 1}: ${move.notation}, ${move.from} to ${move.to}`
               return (
                 <button
                   key={`${move.from}-${move.to}-${index}`}
                   type="button"
                   className="history-row"
-                  aria-label={`Move ${index + 1}: ${move.notation}, ${move.from} to ${move.to}`}
+                  aria-label={ariaLabel}
                   onMouseEnter={() => onPreviewMove(preview)}
                   onMouseLeave={() => onPreviewMove(null)}
                   onFocus={() => onPreviewMove(preview)}
                   onBlur={() => onPreviewMove(null)}
                 >
                   <span className="history-row__index">{index + 1}.</span>
-                  <span className="history-row__notation">{move.notation}</span>
+                  <span className="history-row__notation">
+                    <span>{move.notation}</span>
+                    {annotation ? (
+                      <span className="history-row__annotation">
+                        <span aria-hidden="true">{annotation.glyph}</span>
+                        <span>{annotation.name}</span>
+                      </span>
+                    ) : null}
+                  </span>
                   <span className="history-row__path">
                     {move.from} → {move.to}
                   </span>

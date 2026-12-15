@@ -1,3 +1,4 @@
+import shippedBook from '../../public/opening-book.json'
 import { EngineMove, GameState, Square } from '../types/chess'
 import { applyEngineMove, createInitialBoard, createInitialCastlingRights, generatePositionKey } from '../utils/chessUtils'
 import { getPieceAtSquare } from '../utils/board'
@@ -179,33 +180,49 @@ function matchesBookPosition(state: GameState, played: LineMove[], limits?: Sear
     generatePositionKey(state.board, state.currentPlayer, state.castlingRights, state.enPassantTarget)
 }
 
+const shippedLines = parseJsonLines(shippedBook as { lines?: RawBookLine[] })
+
+function activeBookLines(): BookLine[] {
+  if (jsonLines && jsonLines.length > 0) return jsonLines
+  return shippedLines.length > 0 ? shippedLines : lines
+}
+
+function bookContinuation(line: BookLine, played: LineMove[]): LineMove | null {
+  if (played.length >= line.moves.length) return null
+  for (let i = 0; i < played.length; i++) {
+    if (played[i].from !== line.moves[i].from || played[i].to !== line.moves[i].to) return null
+  }
+  return line.moves[played.length]
+}
+
+/** Ali odigrana poteza nadaljuje knjižno linijo na tej poziciji, ne glede na barvo AI. */
+export function isOpeningBookMove(state: GameState, move: EngineMove): boolean {
+  const played: LineMove[] = state.moveHistory.map(m => ({ from: m.from, to: m.to }))
+  const continues = activeBookLines().some(line => {
+    const next = bookContinuation(line, played)
+    return !!next && next.from === move.from && next.to === move.to && (next.promotion ?? null) === (move.promotion ?? null)
+  })
+  if (!continues) return false
+  return matchesBookPosition(state, played)
+}
+
 export async function getBookMove(state: GameState, limits?: SearchLimits): Promise<EngineMove | null> {
   checkLimits(limits)
   await ensureJsonLoaded(limits)
   checkLimits(limits)
 
   const played: LineMove[] = state.moveHistory.map(m => ({ from: m.from, to: m.to }))
-  const source: BookLine[] = (jsonLines && jsonLines.length > 0)
-    ? jsonLines
-    : lines
+  const source: BookLine[] = activeBookLines()
   const candidates: Array<{ next: LineMove, weight: number }> = []
   for (const line of source) {
-    let ok = true
-    for (let i = 0; i < played.length && i < line.moves.length; i++) {
-      const a = played[i]
-      const b = line.moves[i]
-      if (a.from !== b.from || a.to !== b.to) { ok = false; break }
-    }
-    if (!ok) continue
-    if (played.length < line.moves.length) {
-      const next = line.moves[played.length]
-      const aiColor = state.aiSettings?.aiPlays ?? 'black'
-      const aiStyle = state.aiSettings?.style ?? 'balanced'
-      const moveIndexColor = played.length % 2 === 0 ? 'white' : 'black'
-      if (moveIndexColor !== aiColor || moveIndexColor !== state.currentPlayer) continue
-      const weight = line.style === aiStyle ? 3 : line.style === 'balanced' ? 2 : 1
-      candidates.push({ next, weight })
-    }
+    const next = bookContinuation(line, played)
+    if (!next) continue
+    const aiColor = state.aiSettings?.aiPlays ?? 'black'
+    const aiStyle = state.aiSettings?.style ?? 'balanced'
+    const moveIndexColor = played.length % 2 === 0 ? 'white' : 'black'
+    if (moveIndexColor !== aiColor || moveIndexColor !== state.currentPlayer) continue
+    const weight = line.style === aiStyle ? 3 : line.style === 'balanced' ? 2 : 1
+    candidates.push({ next, weight })
   }
   if (candidates.length === 0 || !matchesBookPosition(state, played, limits)) return null
   candidates.sort((a, b) => b.weight - a.weight)

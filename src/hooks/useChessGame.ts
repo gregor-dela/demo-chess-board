@@ -6,12 +6,13 @@ import { useGameState } from './useGameState'
 import { usePieceHandlers } from './usePieceHandlers'
 import { useUndoRedo } from './useUndoRedo'
 import { useAIManager } from './useAIManager'
+import { useMoveAnnotator } from './useMoveAnnotator'
 
 export { initialGameState }
 
 /**
- * Kompozicija štirih specializiranih hookov (SRP):
- * `useGameState`, `usePieceHandlers`, `useUndoRedo`, `useAIManager`.
+ * Kompozicija specializiranih hookov (SRP):
+ * `useGameState`, `usePieceHandlers`, `useUndoRedo`, `useAIManager`, `useMoveAnnotator`.
  * Tu ostanejo le še tanki `dispatch` ovoji za akcije, ki ne sodijo v nobenega od njih.
  */
 export const useChessGame = (initialState: GameState = initialGameState) => {
@@ -19,6 +20,7 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
   const { requestAiMove, bumpAiVersion } = useAIManager(gameState, dispatch)
   const { handleSquareClick, handlePieceDrop, handleDeselect } = usePieceHandlers(dispatch)
   const { undoMove, redoMove, canUndo, canRedo } = useUndoRedo(gameState, dispatch, bumpAiVersion)
+  useMoveAnnotator(gameState, dispatch)
 
   // Predogled poteze iz zgodovine (issue #13) je čisto UI stanje: hranimo ga ločeno
   // od `gameState`, da hover/fokus vrstice v zgodovini ne sproži re-renderja celotnega

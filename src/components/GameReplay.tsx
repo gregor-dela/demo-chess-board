@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { pgnDownload, replayPosition } from '../rooms/archive'
+import { pgnDownload } from '../rooms/archive'
+import { replayPosition } from '../rooms/replay'
 import { createFetchGameClient, type GameClient } from '../rooms/client'
 import type { SharedGame } from '../rooms/types'
 import ChessBoard from './ChessBoard'
@@ -22,7 +23,7 @@ const GameReplay: React.FC<GameReplayProps> = ({ gameId, client = defaultClient 
     setMissing(false)
     void client.read(gameId).then((result) => {
       if (cancelled) return
-      if (!result.ok || !('game' in result)) {
+      if (!result.ok) {
         setMissing(true)
         return
       }

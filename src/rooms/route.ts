@@ -1,4 +1,4 @@
-import { isGameId } from './archive'
+import { isGameId } from './gameId'
 import { isRoomCode } from './code'
 import { isRoomPin } from './pin'
 

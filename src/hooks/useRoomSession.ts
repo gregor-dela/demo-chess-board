@@ -9,23 +9,11 @@ import type { RoomPhase } from '../components/RoomPanel'
 
 const defaultClient = createFetchRoomClient()
 
-type RoomStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>
-
-function asPlayerStorage(storage: RoomStorage): PlayerStorage {
-  return {
-    getItem: (key) => storage.getItem(key),
-    setItem: (key, value) => storage.setItem(key, value),
-    removeItem: (key) => {
-      storage.removeItem?.(key)
-    },
-  }
-}
-
 interface RoomSessionOptions {
   client?: RoomClient
   href?: string
   origin?: string
-  storage?: RoomStorage
+  storage?: PlayerStorage
   now?: () => number
   pollMs?: number
   tickMs?: number
@@ -44,7 +32,7 @@ export function useRoomSession(options: RoomSessionOptions = {}) {
   const pollMs = options.pollMs ?? 1000
   const tickMs = options.tickMs ?? 250
   const playerId = useMemo(
-    () => loadOrCreatePlayer(asPlayerStorage(storage), () => crypto.randomUUID()).id,
+    () => loadOrCreatePlayer(storage, () => crypto.randomUUID()).id,
     [storage],
   )
   const route = useMemo(() => parseRoomRoute(href), [href])

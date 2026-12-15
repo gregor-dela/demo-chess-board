@@ -46,7 +46,7 @@ async function mate() {
     revision = response.view.revision
   }
   const listed = service.listGames(WHITE)
-  if (!listed.ok || !('games' in listed) || !listed.games[0]) throw new Error('missing game')
+  if (!listed.ok || !listed.games[0]) throw new Error('missing game')
   return listed.games[0]
 }
 

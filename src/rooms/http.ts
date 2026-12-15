@@ -1,7 +1,7 @@
 import type { PromotionPiece, Square } from '../types/chess'
 import { decodePathPart } from './route'
 import type { RoomService } from './service'
-import type { GameResponse, RoomErrorCode, RoomResponse, SharedGame } from './types'
+import type { GameListResponse, GameReadResponse, RoomErrorCode, RoomResponse } from './types'
 
 const STATUS: Record<RoomErrorCode, number> = {
   bad_request: 400,
@@ -101,26 +101,15 @@ export async function handleRoomHttp(
   return refused(404, 'not_found')
 }
 
-function gameStatus(body: GameResponse): number {
+function gameStatus(body: GameListResponse | GameReadResponse): number {
   if (body.ok) return 200
   return body.error === 'bad_request' ? 400 : 404
-}
-
-function sharedGame(game: SharedGame): SharedGame {
-  return {
-    id: game.id,
-    result: game.result,
-    pgnText: game.pgnText,
-    fenStart: game.fenStart,
-    createdAt: game.createdAt,
-    moves: game.moves,
-  }
 }
 
 export async function handleGameHttp(
   request: { method?: string; url: string; body?: unknown },
   service: RoomService,
-): Promise<{ status: number; body: GameResponse }> {
+): Promise<{ status: number; body: GameListResponse | GameReadResponse }> {
   const method = (request.method ?? 'GET').toUpperCase()
   let url: URL
   try {
@@ -141,8 +130,7 @@ export async function handleGameHttp(
     const id = decodePathPart(parts[2] ?? '')
     if (!id) return { status: 404, body: { ok: false, error: 'not_found' } }
     const body = service.readGame(id)
-    if (!body.ok || !('game' in body)) return { status: gameStatus(body), body }
-    return { status: 200, body: { ok: true, game: sharedGame(body.game) } }
+    return { status: gameStatus(body), body }
   }
   return { status: 404, body: { ok: false, error: 'not_found' } }
 }

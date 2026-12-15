@@ -1,5 +1,5 @@
 import type { PromotionPiece, Square } from '../types/chess'
-import type { GameResponse, RoomResponse } from './types'
+import type { GameListResponse, GameReadResponse, RoomResponse } from './types'
 
 export interface RoomClient {
   create(input: { timeControlMs?: number }): Promise<RoomResponse>
@@ -60,27 +60,36 @@ export function createFetchRoomClient(fetchImpl?: typeof fetch): RoomClient {
 }
 
 export interface GameClient {
-  list(playerId: string): Promise<GameResponse>
-  read(id: string): Promise<GameResponse>
+  list(playerId: string): Promise<GameListResponse>
+  read(id: string): Promise<GameReadResponse>
+}
+
+function refused(): { ok: false; error: 'bad_request' } {
+  return { ok: false, error: 'bad_request' }
 }
 
 export function createFetchGameClient(fetchImpl?: typeof fetch): GameClient {
-  const send = async (url: string): Promise<GameResponse> => {
+  const send = async (url: string): Promise<unknown> => {
     const sendFetch = fetchImpl ?? fetch
     try {
       const response = await sendFetch(url)
-      const payload: unknown = await response.json()
-      if (!payload || typeof payload !== 'object' || !('ok' in payload) || typeof payload.ok !== 'boolean') {
-        return { ok: false, error: 'bad_request' }
-      }
-      return payload as GameResponse
+      return await response.json()
     } catch {
-      return { ok: false, error: 'bad_request' }
+      return refused()
     }
   }
 
+  const readPayload = (payload: unknown): payload is { ok: boolean } =>
+    !!payload && typeof payload === 'object' && 'ok' in payload && typeof payload.ok === 'boolean'
+
   return {
-    list: (playerId) => send(`/api/games?${new URLSearchParams({ playerId })}`),
-    read: (id) => send(`/api/games/${encodeURIComponent(id)}`),
+    list: async (playerId) => {
+      const payload = await send(`/api/games?${new URLSearchParams({ playerId })}`)
+      return readPayload(payload) ? payload as GameListResponse : refused()
+    },
+    read: async (id) => {
+      const payload = await send(`/api/games/${encodeURIComponent(id)}`)
+      return readPayload(payload) ? payload as GameReadResponse : refused()
+    },
   }
 }

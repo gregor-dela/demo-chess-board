@@ -52,6 +52,10 @@
 - Variacija, ničelna poteza, druga partija v isti datoteki, neveljavna poteza ali rezultat, ki ne ustreza poziciji, se zavrnejo, preden se trenutna partija zamenja.
 - `LOAD_GAME` zamenja ploščo in zgodovino, obdrži temo, orientacijo in način igre. Undo in redo hodita po uvoženi partiji. Začetni FEN se ohrani, če partija ni začela iz standardne postavitve.
 
+## Fotografija plošče
+- `rasterToFen` (`src/utils/boardPhoto.ts`) prebere pokončno sliko plošče v FEN s šestimi polji. Klicatelj poda stran na potezi in ali je črni na dnu slike. Rokada ostane, če kralj in trdnjava stojita na začetnih poljih. En passant je prazen, števca sta 0 in 1.
+- Naložena pozicija gre skozi `importPgn` in `LOAD_GAME`. Status, začetni FEN in prazna zgodovina so isti kot pri PGN datoteki, ki začne iz tega FEN.
+
 ## Notacija potez (SAN)
 - Simboli figur, razločevanje izvora, oznaka zajema, destinacija, promocija, en passant, indikatorji šah/mat (`src/utils/chessUtils.ts:317`).
 - Rokiranje: `O-O` / `O-O-O` (`src/utils/chessUtils.ts:274`).

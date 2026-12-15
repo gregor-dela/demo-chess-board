@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { BoardTheme, GameControlsProps, GameState } from '../types/chess'
 import ConfirmationDialog from './ConfirmationDialog'
 import { formatPrincipalVariation } from '../utils/notation'
 import { BOARD_THEMES, getBoardThemePalette } from '../utils/boardThemes'
 import { exportPgn, importPgn } from '../utils/pgn'
+import { fenFromImageFile } from '../utils/boardPhoto'
 
 const PREMOVE_NOTICE_TEXT: Record<NonNullable<GameState['premoveNotice']>, string> = {
   set: 'Premove set',
@@ -73,14 +74,26 @@ const GameControls: React.FC<GameControlsProps> = ({
   const [showResetDialog, setShowResetDialog] = useState(false)
   const [pgnText, setPgnText] = useState('')
   const [pgnError, setPgnError] = useState<string | null>(null)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [photoFen, setPhotoFen] = useState<string | null>(null)
+  const [photoSide, setPhotoSide] = useState<'w' | 'b'>('w')
+  const [photoBlackAtBottom, setPhotoBlackAtBottom] = useState(false)
+  const photoRequest = useRef(0)
   const statusCopy = getStatusCopy(gameState)
   const currentModeLabel = gameState.mode === 'pvai' ? 'Player vs AI' : 'Player vs Player'
   const aiSettings = gameState.aiSettings
 
   const openReset = () => setShowResetDialog(true)
+  const clearPhotoResult = () => {
+    setPhotoError(null)
+    setPhotoFen(null)
+  }
+
   const handleConfirmReset = () => {
     onResetGame()
     setShowResetDialog(false)
+    clearPhotoResult()
   }
   const handleCancelReset = () => setShowResetDialog(false)
 
@@ -91,6 +104,7 @@ const GameControls: React.FC<GameControlsProps> = ({
       return
     }
     setPgnError(null)
+    clearPhotoResult()
     onLoadGame?.(result.game)
   }
 
@@ -113,6 +127,37 @@ const GameControls: React.FC<GameControlsProps> = ({
     }
     reader.onerror = () => setPgnError('The PGN file could not be read.')
     reader.readAsText(file)
+  }
+
+  const handlePhotoFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setPhotoFile(file)
+    setPhotoError(null)
+  }
+
+  const handleLoadPhoto = () => {
+    if (!photoFile) {
+      setPhotoError('Choose a board photo first.')
+      return
+    }
+    const options = { activeColor: photoSide, blackAtBottom: photoBlackAtBottom }
+    const request = ++photoRequest.current
+    void fenFromImageFile(photoFile, options).then((result) => {
+      if (request !== photoRequest.current) return
+      if (!result.ok) {
+        setPhotoError(result.error)
+        return
+      }
+      const loaded = importPgn(`[FEN "${result.fen}"]\n\n*`)
+      if (!loaded.ok) {
+        setPhotoError(loaded.error)
+        return
+      }
+      setPhotoError(null)
+      setPhotoFen(result.fen)
+      onLoadGame?.(loaded.game)
+    })
   }
 
   const difficultyLabel = (depth: number): string => {
@@ -451,6 +496,53 @@ const GameControls: React.FC<GameControlsProps> = ({
             className="mt-2 block w-full text-sm text-slate-100"
           />
         </label>
+      </section>
+
+      <section className="control-card" aria-labelledby="photo-title">
+        <p className="control-card__eyebrow">Position</p>
+        <h2 id="photo-title" className="control-section-title">Board photo</h2>
+        <p>Read a straight-on board. A photo does not show whose turn it is.</p>
+        <label htmlFor="photo-file" className="mt-3 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-200">
+          Board photo
+          <input
+            id="photo-file"
+            type="file"
+            accept="image/*"
+            onChange={handlePhotoFile}
+            className="mt-2 block w-full text-sm text-slate-100"
+          />
+        </label>
+        <label htmlFor="photo-side" className="mt-3 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-200">
+          Side to move
+        </label>
+        <select
+          id="photo-side"
+          value={photoSide}
+          onChange={(event) => setPhotoSide(event.target.value === 'b' ? 'b' : 'w')}
+          className="mt-2 w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+        >
+          <option value="w">White</option>
+          <option value="b">Black</option>
+        </select>
+        <label className="mt-3 flex items-center gap-2 text-sm text-slate-100">
+          <input
+            type="checkbox"
+            checked={photoBlackAtBottom}
+            onChange={(event) => setPhotoBlackAtBottom(event.target.checked)}
+          />
+          Black at the bottom
+        </label>
+        {photoError && (
+          <p role="alert" className="mt-2 text-sm text-rose-200">{photoError}</p>
+        )}
+        {photoFen && !photoError && (
+          <p role="status" className="mt-2 text-sm text-slate-200">Loaded {photoFen}</p>
+        )}
+        <div className="control-button-stack">
+          <button type="button" onClick={handleLoadPhoto} className="control-button control-button--primary">
+            Load photo
+          </button>
+        </div>
       </section>
 
       <section className="control-card control-card--danger">

@@ -70,6 +70,8 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - verify the opening position before using a book line
 - align board keyboard controls and clear stale premove feedback
 - stop principal variations at incompatible draw contexts
+- a one-square shift of a board photo is not loaded as a different position, and reset or PGN import clears the loaded photo
+- an unidentified piece on a found board stays an unidentified piece
 
 ### Testi
 - #7: uvoz in izvoz PGN, vključno s Fool's mate, Scholar's mate, en passant, podpromocijo, dvoumno potezo, črnim na potezi in zavrnitvijo variacije (`pgn.test.ts`, `fen.test.ts`, `gameReducer.pgn.test.ts`, `GameControls.pgn.test.tsx`)
@@ -130,6 +132,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - type-check chess fixtures and correct stale assertions
 - establish legal move and search benchmarks
 - benchmark full Kiwipete search and document review results
+- the checkmate status test matches the full winner sentence, because the photo controls also say Black
 
 ### Dodano
 - #7: uvoz in izvoz PGN — glavna linija, rezultat (`1-0`, `0-1`, `1/2-1/2`, `*`) in replay z undo/redo; besedilo ali datoteka `.pgn` naloži partijo, izvoz jo zapiše v polje, prenos pa shrani `game.pgn`
@@ -142,6 +145,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
 - import and export PGN games
+- #7: a straight-on board photo loads as a FEN starting position. The player chooses the side to move and whether black is at the bottom
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

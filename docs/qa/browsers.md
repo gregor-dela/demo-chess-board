@@ -70,7 +70,7 @@ each add a touch scenario, giving 29 checks for a three-engine run.
 
 The [1.0 candidate `842b7e8`](https://github.com/gregor-dela/demo-chess-board/issues/70#issuecomment-7738326133)
 passed all 29 scenarios on Fedora 44 with Chrome 158.0.8127.107, Firefox 159.0
-and WebKit 27.2. The two touch scenarios used emulation. The
+(Playwright build 1572) and WebKit 27.2. The two touch scenarios used emulation. The
 [release job](https://github.com/gregor-dela/demo-chess-board/actions/runs/49562425317/job/152606780784)
 also passed on this commit.
 
@@ -78,8 +78,7 @@ also passed on this commit.
 
 The [combined candidate e4630d0](https://github.com/gregor-dela/demo-chess-board/issues/67#issuecomment-7733719150)
 passed all eleven scenarios, including three high-zoom checks. Its production build
-had no Browserslist warning. For later revisions, record new results against the
-tested commit in [#67](https://github.com/gregor-dela/demo-chess-board/issues/67).
+had no Browserslist warning.
 
 ### Earlier run on 660cc4b
 

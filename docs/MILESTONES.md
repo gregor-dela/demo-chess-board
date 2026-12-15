@@ -70,7 +70,11 @@ Za potrditev spletne igre odigramo partijo na dveh računalnikih v različnih om
 
 ## Nadaljnje zamisli
 
-[Prejšnji načrt](https://github.com/gregor-dela/demo-chess-board/blob/842b7e8d9de9032791d6048b6de5947bd92a594b/docs/MILESTONES.md) predlaga tudi moderiran klepet, urejanje začetnega položaja, uvoz partij s povezav Lichess in Chess.com ter svetlo in temno temo vmesnika. Pred vključitvijo v izdajo pri vsaki zamisli preverimo obseg povezanih nalog.
+[Prejšnji načrt](https://github.com/gregor-dela/demo-chess-board/blob/842b7e8d9de9032791d6048b6de5947bd92a594b/docs/MILESTONES.md) vključuje še nekaj predlogov. Pred vključitvijo v izdajo pri vsakem preverimo obseg povezanih nalog.
+
+- Pri spletni igri so predlagani premor, predaja, ponudba remija in moderiran klepet.
+- Za analizo sta predlagana urejanje začetnega položaja in uvoz partij s povezav na Lichess in Chess.com.
+- Za platformo so predlagani komentarji turnirjev ter svetla in temna tema vmesnika.
 
 ## Zaključeni MVP
 

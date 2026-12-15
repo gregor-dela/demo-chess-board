@@ -50,6 +50,8 @@ export interface Move {
   // Draw tracking
   prevHalfMoveClock?: number;
   prevPositionCounts?: Record<string, number>;
+  // Statična ocena po potezi, v centipawnih z vidika belih.
+  evalCp?: number;
 }
 
 // Board state (8x8 array)
@@ -135,6 +137,8 @@ export interface GameState {
   premove: Premove | null;
   // Zadnji dogodek premove za aria-live najavo; null, ko ni nič novega.
   premoveNotice: PremoveNotice | null;
+  // Statična ocena začetne pozicije, v centipawnih z vidika belih.
+  startEvalCp?: number;
 }
 
 // Component props interfaces

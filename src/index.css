@@ -42,6 +42,7 @@
   }
 
   .game-layout__board {
+    container-type: inline-size;
     @apply flex justify-center lg:justify-start;
   }
 
@@ -150,7 +151,7 @@
   }
 
   .board-stage {
-    --square-size: clamp(1.5rem, calc((100vw - 8rem) / 8), 4rem);
+    --square-size: clamp(1.5rem, calc((100cqi - 10.5rem) / 8), 4rem);
     @apply flex flex-col shrink-0 w-fit rounded-[2rem] border border-white/10 bg-slate-950/80 p-3 shadow-2xl shadow-black/40 backdrop-blur gap-2;
   }
 
@@ -160,6 +161,82 @@
 
   .board-stage__main {
     @apply flex flex-col items-stretch gap-2;
+  }
+
+  .board-stage__grid-row {
+    @apply flex items-stretch gap-2;
+  }
+
+  .board-stage__board {
+    @apply flex flex-col gap-2;
+  }
+
+  .board-column {
+    @apply flex w-full min-w-0 flex-col gap-3;
+  }
+
+  .eval-bar {
+    @apply flex w-14 shrink-0 flex-col items-center gap-1;
+  }
+
+  .eval-bar__track {
+    @apply flex w-2.5 shrink-0 overflow-hidden rounded-full border border-white/20;
+    height: calc(var(--square-size, 4rem) * 8);
+  }
+
+  .eval-bar__white {
+    background-color: #f8fafc;
+  }
+
+  .eval-bar__black {
+    background-color: #020617;
+  }
+
+  .eval-bar__label {
+    @apply w-full text-center text-[0.65rem] font-semibold leading-tight text-slate-100;
+  }
+
+  .eval-graph {
+    @apply w-full rounded-2xl border border-white/10 bg-slate-900/80 p-3;
+  }
+
+  .eval-graph__title {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-slate-300;
+  }
+
+  .eval-graph__plot {
+    @apply relative mt-2 grid grid-cols-[2.5rem_minmax(0,1fr)] items-stretch gap-x-2 py-2;
+  }
+
+  .eval-graph__tick {
+    @apply text-right font-mono text-xs text-slate-300;
+  }
+
+  .eval-graph__tick:first-child {
+    align-self: start;
+    transform: translateY(-50%);
+  }
+
+  .eval-graph__tick:last-child {
+    align-self: end;
+    transform: translateY(50%);
+  }
+
+  .eval-graph__canvas {
+    @apply relative col-start-2 row-span-2 row-start-1 h-28;
+  }
+
+  .eval-graph__svg {
+    @apply pointer-events-none absolute inset-0 h-full w-full text-cyan-300;
+  }
+
+  .eval-graph__point {
+    @apply absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-slate-950 bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200;
+    width: min(0.75rem, calc(100% / var(--eval-points, 1)));
+  }
+
+  .eval-graph__tip {
+    @apply mt-2 font-mono text-xs text-slate-100;
   }
 
   .board-stage__ranks {
@@ -182,12 +259,14 @@
   }
 
   .board-grid {
-    @apply grid grid-cols-8 shrink-0 overflow-hidden rounded-[1.25rem] border border-white/10 bg-slate-950 shadow-[0_20px_60px_rgba(15,23,42,0.45)];
+    @apply grid shrink-0 overflow-hidden rounded-[1.25rem] border border-white/10 bg-slate-950 shadow-[0_20px_60px_rgba(15,23,42,0.45)];
+    grid-template-columns: repeat(8, var(--square-size, 4rem));
+    width: calc(var(--square-size, 4rem) * 8);
   }
 
   .chess-square {
-    @apply relative flex cursor-pointer items-center justify-center transition duration-200 ease-out hover:brightness-110 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950;
-    width: var(--square-size, 4rem);
+    @apply relative flex cursor-pointer items-center justify-center overflow-hidden transition duration-200 ease-out hover:brightness-110 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950;
+    width: 100%;
     height: var(--square-size, 4rem);
   }
 

@@ -3,6 +3,7 @@ import { BoardTheme, GameControlsProps, GameState } from '../types/chess'
 import ConfirmationDialog from './ConfirmationDialog'
 import { formatPrincipalVariation } from '../utils/notation'
 import { BOARD_THEMES, getBoardThemePalette } from '../utils/boardThemes'
+import { formatEvalPawns } from '../utils/evalDisplay'
 
 const PREMOVE_NOTICE_TEXT: Record<NonNullable<GameState['premoveNotice']>, string> = {
   set: 'Premove set',
@@ -93,13 +94,6 @@ const GameControls: React.FC<GameControlsProps> = ({
     if (style === 'aggressive') return 'Aggressive'
     if (style === 'positional') return 'Positional'
     return 'Balanced'
-  }
-
-  // Ocena v centipawnih -> znak + dve decimalki (npr. +0.42, -1.05, 0.00).
-  const formatEvalCp = (cp: number): string => {
-    if (cp === 0) return '0.00'
-    const value = (cp / 100).toFixed(2)
-    return cp > 0 ? `+${value}` : value
   }
 
   const formatSeconds = (ms: number): string => `${(ms / 1000).toFixed(1)}s`
@@ -205,7 +199,7 @@ const GameControls: React.FC<GameControlsProps> = ({
                 <p className="control-card__title">
                   Search depth: {aiProgress.depth} / {aiProgress.maxDepth}
                 </p>
-                <p>Eval: {formatEvalCp(aiProgress.scoreCp)}</p>
+                <p>Eval: {formatEvalPawns(aiProgress.scoreCp)}</p>
                 <p>PV line: {pvLine || '—'}</p>
               </>
             )}

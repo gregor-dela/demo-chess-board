@@ -5,6 +5,7 @@ import { applyEngineMove, generatePositionKey, type EngineMoveResult } from '../
 import { cloneBoard, getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
 import { zobristHash, TTBound, TTEntry } from './zobrist'
 import { checkLimits, type SearchLimits } from './searchLimits'
+import { MATE, MATE_THRESHOLD } from './mate'
 
 
 function isViennaGambitPattern(board: Board): boolean {
@@ -79,8 +80,6 @@ export function captureOrderScore(victim: ChessPiece, mover: ChessPiece): number
   return 1000 + pieceValues[victim.type] - pieceValues[mover.type]
 }
 
-const MATE = 100000
-const MATE_THRESHOLD = 90000
 const INF = 1000000000
 let killers: Record<number, EngineMove[]> = {}
 let history: Map<string, number> = new Map()

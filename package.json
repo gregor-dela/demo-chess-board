@@ -16,14 +16,20 @@
     "bench:chess": "vitest run --mode benchmark --environment node --minWorkers=1 --maxWorkers=1 --testTimeout=180000 search.benchmark.test.ts",
     "prepare": "husky install",
     "changelog:update": "node scripts/changelog.mjs update",
-    "changelog:check": "node scripts/changelog.mjs check"
+    "changelog:check": "node scripts/changelog.mjs check",
+    "mobile:sync": "npm run build && cap sync"
   },
   "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/ios": "^6.2.4",
+    "@capacitor/push-notifications": "^6.0.5",
     "playwright": "^1.65.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^6.2.4",
     "@testing-library/jest-dom": "^6.8.0",
     "@testing-library/react": "^14.3.1",
     "@testing-library/user-event": "^14.5.2",

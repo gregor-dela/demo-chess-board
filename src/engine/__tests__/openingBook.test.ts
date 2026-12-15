@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, test, vi } from 'vitest'
 import shippedBook from '../../../public/opening-book.json'
+import { computeBestMoveProgress, resetTranspositionTable } from '../ai'
 import { getBookMove, resetOpeningBookCache } from '../openingBook'
 import { gameReducer, initialGameState } from '../../hooks/gameReducer'
 import { createEmptyBoard, setPiece } from '../../test/chessTestUtils'
@@ -23,6 +24,7 @@ function playFromStart(moves: Array<[Square, Square]>, style: 'balanced' | 'aggr
 describe('openingBook', () => {
   beforeEach(() => {
     resetOpeningBookCache()
+    resetTranspositionTable()
   })
 
   afterEach(() => {
@@ -33,6 +35,32 @@ describe('openingBook', () => {
     const s = playFromStart([['e2', 'e4']], 'balanced')
     const m = await getBookMove(s)
     expect(m).toEqual({ from: 'e7', to: 'e5' })
+  })
+
+  test('a failed opening-book fetch still answers 1. e4 with 1...e5 from the built-in lines', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'))
+    const s = playFromStart([['e2', 'e4']], 'balanced')
+    await expect(getBookMove(s)).resolves.toEqual({ from: 'e7', to: 'e5' })
+  })
+
+  test('a failed opening-book fetch answers 1. a3 from search', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'))
+    const s = playFromStart([['a2', 'a3']], 'balanced')
+    await expect(getBookMove(s)).resolves.toBeNull()
+
+    const progress = []
+    for await (const event of computeBestMoveProgress(s, 2, 1200)) progress.push(event)
+    const last = progress[progress.length - 1]
+    expect(last?.source).toBe('search')
+    expect(last?.bestMove).toBeTruthy()
+    const legal = getValidMoves(
+      s.board,
+      last!.bestMove!.from,
+      s.currentPlayer,
+      s.castlingRights,
+      s.enPassantTarget,
+    )
+    expect(legal).toContain(last!.bestMove!.to)
   })
 
   test('a legal book move is ignored when the position differs from the opening', async () => {

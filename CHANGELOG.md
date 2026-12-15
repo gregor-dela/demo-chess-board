@@ -70,6 +70,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - verify the opening position before using a book line
 - align board keyboard controls and clear stale premove feedback
 - stop principal variations at incompatible draw contexts
+- expect the real Android application id
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)
@@ -136,6 +137,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - handle premove set/cancel/clear in game reducer
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
+- add iOS and Android shells for offline play. A failed opening-book fetch uses the built-in lines, and a room notice is one sentence. Signing keys and push files stay out of git.
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

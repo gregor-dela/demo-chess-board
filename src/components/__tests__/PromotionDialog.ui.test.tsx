@@ -62,7 +62,7 @@ describe('PromotionDialog UI', () => {
 
     // Dialog appears
     const dialog = await screen.findByRole('dialog', { name: /promote pawn/i })
-    expect(dialog).toBeInTheDocument()
+    expect(dialog).toHaveClass('max-h-full', 'overflow-y-auto')
 
     // Confirm default queen via Confirm button
     const confirm = within(dialog).getByRole('button', { name: /confirm/i })

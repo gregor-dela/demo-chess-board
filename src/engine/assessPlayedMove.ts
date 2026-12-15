@@ -1,6 +1,6 @@
 import type { EngineMove, GameState, MoveAnnotation, PieceColor } from '../types/chess'
 import { applyEngineMove } from '../utils/chessUtils'
-import { computeGameStatus } from '../utils/moveValidation'
+import { computeGameStatus, isKingInCheck } from '../utils/moveValidation'
 import { classifyMoveAnnotation } from './moveAnnotation'
 import { isOpeningBookMove } from './openingBook'
 import { search, withIsolatedSearchGlobals, type RepetitionContext } from './search'
@@ -69,12 +69,14 @@ export function assessPlayedMove(
     let playedScore = best.score
     if (!playedIsBest) {
       const nextClock = applied.captured || applied.moved.type === 'pawn' ? 0 : clock + 1
+      // V šahu iskanje korena podaljša globino za eno plast, zato otroci tečejo pri `depth`, ne pri `depth - 1`.
+      const replyDepth = isKingInCheck(state.board, state.currentPlayer) ? depth : Math.max(0, depth - 1)
       const reply = search(
         applied.board,
         opponent,
         applied.nextRights,
         applied.nextEnPassant,
-        Math.max(0, depth - 1),
+        replyDepth,
         -Infinity,
         Infinity,
         new Map(),

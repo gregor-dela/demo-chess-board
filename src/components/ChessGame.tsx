@@ -1,6 +1,7 @@
 import React from 'react'
 import ChessBoard from './ChessBoard'
 import GameControls from './GameControls'
+import PlayerIdentity from './PlayerIdentity'
 import { useChessGame } from '../hooks/useChessGame'
 
 import PromotionDialog from './PromotionDialog'
@@ -43,6 +44,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
         />
       </div>
       <div className="game-layout__panel">
+        <PlayerIdentity />
         <GameControls
           gameState={gameState}
           onResetGame={resetGame}

@@ -46,7 +46,7 @@
   }
 
   .game-layout__panel {
-    @apply w-full lg:sticky lg:top-8;
+    @apply flex w-full flex-col gap-4 lg:sticky lg:top-8;
   }
 
   .control-panel {

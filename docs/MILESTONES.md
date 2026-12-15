@@ -37,7 +37,9 @@ _Vsebuje predhodne opravke: CODE_SMELLS (popravki), UX izboljšave, refactor eng
 
 [Mejnik 1.0](https://github.com/gregor-dela/demo-chess-board/milestone/2) zajema igro v dvoje na isti napravi in igro proti računalniku. Spletne sobe, uporabniški računi in ratingi sodijo v [1.1](https://github.com/gregor-dela/demo-chess-board/milestone/3).
 
-Igralec lahko izbira stran, težavnost in slog računalnika. Med igro lahko zamenja temo šahovnice, pregleda zgodovino potez in spremlja iskanje računalnika. Končnice s kraljico ali trdnjavo trenutno ocenjuje hevristika. O potrebi po bazi končnic se odločimo na podlagi ponovljivih preizkusov obeh končnic.
+Igralec lahko izbira stran, težavnost in slog računalnika. Med igro lahko zamenja temo šahovnice in komplet figur, pregleda zgodovino potez in spremlja iskanje računalnika.
+
+V 1.0 vključujemo figure Unicode in SVG. Za končnice ohranjamo sedanjo hevristiko. V [preizkusu končnic](qa/endgames.md) je računalnik proti opisani obrambi zmagal v vseh 100 partijah s kraljico in vseh 100 s trdnjavo. Bazo končnic v aplikaciji odložimo. [Naloga #9](https://github.com/gregor-dela/demo-chess-board/issues/9) ostaja izhodišče za morebitno nadaljnje delo.
 
 ### Preverjanja pred objavo
 
@@ -45,10 +47,10 @@ V [#67](https://github.com/gregor-dela/demo-chess-board/issues/67) zbiramo dokaz
 
 | Področje | Merilo | Naloga |
 | --- | --- | --- |
-| Končnice | Izmeriti izid 100 dobljenih položajev s kraljico in 100 s trdnjavo za obe barvi. Ponoviti in odpraviti izgubljene zmage. | [#68](https://github.com/gregor-dela/demo-chess-board/issues/68) |
-| Videz figur | Omogočiti dostopno izbiro med Unicode in SVG neodvisno od teme ali povezati dogovorjeno prestavitev. | [#69](https://github.com/gregor-dela/demo-chess-board/issues/69) |
-| Brskalniki | Preveriti namizne Chrome, Firefox in Safari, Safari na iOS ter Chrome na Androidu. Zapisati različice in naprave. | [#70](https://github.com/gregor-dela/demo-chess-board/issues/70) |
-| Igranje | Preveriti oba načina, posebne poteze, zgodovino in ponastavitev med iskanjem. | [#71](https://github.com/gregor-dela/demo-chess-board/issues/71) |
+| Končnice | Na kandidatu ponoviti vseh 200 partij in preveriti morebitne izgubljene zmage. | [#68](https://github.com/gregor-dela/demo-chess-board/issues/68) |
+| Videz figur | Preklop med Unicode in SVG s tipkovnico ohrani položaj, igralca na potezi in temo. | [#69](https://github.com/gregor-dela/demo-chess-board/issues/69) |
+| Brskalniki | Preveriti namizne Chrome, Firefox in Safari, Safari na iOS ter Chrome na Androidu. Zapisati [različice in naprave](qa/browsers.md). | [#70](https://github.com/gregor-dela/demo-chess-board/issues/70) |
+| Igranje | Preveriti [oba načina, posebne poteze, zgodovino in ponastavitev med iskanjem](qa/gameplay.md). | [#71](https://github.com/gregor-dela/demo-chess-board/issues/71) |
 | Dostopnost | Z VoiceOver ali NVDA potrditi napoved igralca na potezi, šaha in mata ter vrnitev fokusa po dialogih. | [#72](https://github.com/gregor-dela/demo-chess-board/issues/72) |
 | Gradnja | Po čisti namestitvi zgraditi aplikacijo brez opozoril. | [#73](https://github.com/gregor-dela/demo-chess-board/issues/73) |
 | Metapodatki | Uskladiti različico paketa, zaklep odvisnosti in [dnevnik sprememb](../CHANGELOG.md). | [#74](https://github.com/gregor-dela/demo-chess-board/issues/74) |

@@ -29,6 +29,10 @@ browser at a time in fresh contexts and closes the browsers and server on exit.
 A missing requested browser, failed assertion or uncaught page exception fails the run.
 All cases start in local two-player mode and check the initial position, 64 squares,
 board dimensions and horizontally unclipped controls. Scrolling vertically is expected.
+The combined candidate adds a promotion check at 320 × 240 CSS pixels for each
+desktop engine. This reproduces the layout of a 1280 × 960 viewport at 400% zoom.
+It checks that Shift+Tab brings Confirm and Cancel fully into view for both piece
+sets. Repeat with actual browser zoom during the manual run.
 
 ## Automated results · 15 December 2026
 

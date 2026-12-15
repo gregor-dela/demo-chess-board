@@ -14,6 +14,13 @@ Vse partije so se končale z matom. Izgubljenih zmag in remijev po pravilu
 50 potez ni bilo. Preizkus je trajal 82,69 s. Tudi pri ponovitvi so bili enaki
 izidi in skupno število polpotez v vsaki skupini (KQK 1542, KRK 2548).
 
+Na skupni veji v commitu `515929b32ee3aa1c2d352ff5b8faf75c85c93de8` smo
+preizkus ponovili z Node.js 20.20.2 in [optimizacijo razvrščanja potez iz
+#46](https://github.com/gregor-dela/demo-chess-board/pull/46). Vseh 200 partij
+se je znova končalo z zmago. Število polpotez in najdaljši partiji so ostali
+enaki. Izvajanje datoteke s testi je trajalo 83,51 s, zato meritev ostaja
+ločena od običajnega zagona testov.
+
 Za [izdajo 1.0](https://github.com/gregor-dela/demo-chess-board/issues/67)
 **obdržimo sedanjo hevristiko in odložimo vključitev baze končnic v aplikacijo**.
 Rezultat velja za opisani vzorec in obrambo. Optimalna obramba,

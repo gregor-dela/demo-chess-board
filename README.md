@@ -8,7 +8,8 @@ A fully functional chess game built with React, TypeScript, and Tailwind CSS. Fe
 
 - **Complete Chess Implementation**: All standard chess pieces with proper movement rules
 - **Drag & Drop Interface**: Intuitive piece movement using mouse drag and drop with immediately responsive selection (a mouse press on your piece selects it and reveals its legal moves right away); touch-friendly tap-to-select and tap-to-move
-- **Keyboard-Only Play**: Navigate squares with Tab/Shift+Tab; press Enter/Space to select a piece and to confirm a move
+- **Keyboard play** — Tab into the board, navigate with the arrow keys and press Enter or Space to select a piece and move it.
+- **Piece sets** — Use the Piece set menu to switch between Unicode (default) and SVG. Changing pieces keeps your position and board theme. A new game keeps both appearance settings.
 - **Accessible UI**: Chess board announced to assistive tech (board role=group; squares role=button with accessible names like "e2 white pawn"); live game status announcements via role=status; focus-visible outlines and disabled states
 - **Move Validation**: Comprehensive validation for all piece types, with illegal moves filtered so your king is never left in check:
   - Pawn moves

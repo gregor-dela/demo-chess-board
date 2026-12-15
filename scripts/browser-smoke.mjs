@@ -127,6 +127,32 @@ async function keyboardGame(page) {
   await button(page, 'c6 black knight').waitFor()
 }
 
+async function promotionAtHighZoom(page) {
+  // Equivalent layout to a 1280 × 960 window at 400% browser zoom.
+  await page.setViewportSize({ width: 320, height: 240 })
+  for (const pieceSet of ['unicode', 'svg']) {
+    await page.getByRole('combobox', { name: 'Piece set' }).selectOption(pieceSet)
+    if (pieceSet === 'unicode') {
+      for (const id of 'a2 a4 h7 h5 a4 a5 h5 h4 a5 a6 h4 h3 a6 b7 h3 g2'.split(' ')) {
+        await square(page, id).click()
+      }
+    }
+    await square(page, 'b7').click()
+    await square(page, 'a8').click()
+    const dialog = page.getByRole('dialog', { name: 'Promote Pawn' })
+    await focused(button(dialog, 'White Queen'))
+    for (const name of ['Confirm queen', 'Cancel']) {
+      await page.keyboard.press('Shift+Tab')
+      const control = button(dialog, name)
+      await focused(control)
+      const rect = await control.boundingBox()
+      assert.ok(rect.y >= 0 && rect.y + rect.height <= 240, `${pieceSet} ${name} clipped at y=${rect.y}`)
+    }
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+  }
+}
+
 async function scholarsMate(page) {
   // Play the #58 lesson from the normal starting position.
   await square(page, 'e2').locator('[draggable=true]').dragTo(square(page, 'e4'), { steps: 8 })
@@ -198,6 +224,7 @@ try {
       const label = `${name} ${browser.version()}`
       const desktop = { viewport: { width: 1366, height: 900 } }
       await run(browser, url, label, desktop, keyboardGame)
+      await run(browser, url, label, desktop, promotionAtHighZoom)
       await run(browser, url, label, desktop, scholarsMate)
       if (name !== 'firefox') {
         const device = name === 'webkit' ? 'iPhone 13' : 'Pixel 7'

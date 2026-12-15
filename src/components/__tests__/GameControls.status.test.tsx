@@ -26,8 +26,7 @@ describe('GameControls status rendering and move history', () => {
     // Checkmate — winner is opposite of currentPlayer label
     gs = baseGameState({ gameStatus: 'checkmate', currentPlayer: 'white' })
     rerender(<GameControls gameState={gs} {...noopProps} />)
-    expect(screen.getByText(/Checkmate —/)).toBeInTheDocument()
-    expect(screen.getByText(/Black/)).toBeInTheDocument()
+    expect(screen.getByText(/Checkmate — Black wins!/)).toBeInTheDocument()
 
     // Stalemate
     gs = baseGameState({ gameStatus: 'stalemate' })

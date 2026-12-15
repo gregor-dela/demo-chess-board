@@ -75,6 +75,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - stop principal variations at incompatible draw contexts
 - use the shipped book and count a repeated position
 - rebuild earlier positions by undoing the history
+- score a check escape at the same depth as the best move
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)

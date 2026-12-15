@@ -6,36 +6,55 @@ Release tracker [#67](https://github.com/gregor-dela/demo-chess-board/issues/67)
 on the release candidate. **Manual verification is still open.** Use the steps below
 to repeat the checks after integrating changes.
 
-## Run the production smoke checks
+## Run the production checks
 
-Follow the [Node.js setup instructions](../../README.md#getting-started).
-From the repository root, record the application revision and rebuild before each run.
+Use a clean checkout with full Git history and [Node.js 26](../../README.md#getting-started).
+Run the following from the repository root.
 
 ```sh
-git rev-parse HEAD
-node -v
-npm -v
 npm ci
-npm run build
-npx playwright install chromium firefox webkit
-node scripts/browser-smoke.mjs
+npx playwright install --with-deps chromium firefox webkit
+npm run qa:release
 ```
 
-[The runner](../../scripts/browser-smoke.mjs) accepts a space-separated subset of
-`chrome` (installed Google Chrome), `chromium`, `firefox` and `webkit`.
-For example, on a host with Chrome and Playwright's Firefox and WebKit, run
-`node scripts/browser-smoke.mjs chrome firefox webkit`. Install the corresponding
-Playwright browsers and their host dependencies first.
+With Google Chrome installed, use `npm run qa:release -- chrome` to replace
+Chromium with Chrome. For pre-publication verification, set `RELEASE_SHA` to
+the full approved commit from #67 and `RELEASE_VERSION=1.0.0` before running
+the command. A mismatch fails before the build. The report checks versions,
+release notes and the changelog marker, builds the app, runs browser and
+[endgame checks](endgames.md), then compares the build checksums again.
+It writes `qa-results.local/readiness.md` and invalidates the previous result
+at the start of each run. Keep the report with the tested SHA.
 
-It serves the existing `dist` on an OS-assigned loopback port, runs one headless
-browser at a time in fresh contexts and closes the browsers and server on exit.
-A missing requested browser, failed assertion or uncaught page exception fails the run.
-All cases start in local two-player mode and check the initial position, 64 squares,
-board dimensions and horizontally unclipped controls. Scrolling vertically is expected.
-The combined candidate adds a promotion check at 320 × 240 CSS pixels for each
-desktop engine. This reproduces the layout of a 1280 × 960 viewport at 400% zoom.
-It checks that Shift+Tab brings Confirm and Cancel fully into view for both piece
-sets. Repeat with actual browser zoom during the manual run.
+[CI](../../.github/workflows/ci.yml) runs this job on PRs into or from
+`release/**`, pushes to `main` and manual workflow runs after the Node 24 and 26
+jobs succeed. The Actions summary identifies the checked-out commit. For PRs
+this is GitHub's test merge. Rerun on the actual candidate before tagging.
+A local run needs separate evidence for both CI jobs. This command has no
+publication step.
+
+For faster iteration, run `npm run build` then `npm run test:browser -- chrome firefox webkit`.
+The [runner](../../scripts/browser-smoke.mjs) accepts any subset of `chrome`,
+`chromium`, `firefox` and `webkit`. It serves the existing `dist` on a loopback
+port and uses a fresh browser context per scenario. Uncaught page errors,
+missing browsers and failed assertions fail the run. Failures include the
+scenario, browser and move history where available.
+
+### What the report covers
+
+Each desktop engine runs nine scenarios. Chromium or Chrome and WebKit
+each add a touch scenario, giving 29 checks for a three-engine run.
+
+- Board dimensions, rank and file labels, controls, reset and continued play.
+  The mobile profiles test taps, viewport changes and undo/redo.
+- Keyboard turn, check and mate status in the polite, atomic live region.
+  Reset and promotion exercise focus, tab wrapping, Escape and confirmation.
+  Both piece sets are checked at 320 × 240 CSS pixels, equivalent in layout
+  to a 1280 × 960 window at 400% zoom.
+- axe-core checks WCAG 2.0 and 2.1 A/AA rules on the initial board, AI
+  controls and both dialogs. Inspect actual speech with the script below.
+- [Gameplay](gameplay.md) includes checkmate with either AI color, history,
+  special moves and a delayed worker completion during reset.
 
 ## Automated results · 15 December 2026
 

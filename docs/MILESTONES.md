@@ -43,11 +43,11 @@ V 1.0 vključujemo figure Unicode in SVG. Za končnico s trdnjavo proti osamljen
 
 ### Preverjanja pred objavo
 
-V [#67](https://github.com/gregor-dela/demo-chess-board/issues/67) zbiramo dokaze za isti commit. Pri spremembi kandidata ponovimo prizadeta preverjanja in CI.
+V [#67](https://github.com/gregor-dela/demo-chess-board/issues/67) zbiramo dokaze za isti commit. Pri spremembi kandidata ponovimo prizadeta preverjanja in CI. [Poročilo](qa/browsers.md#run-the-production-checks) združi rezultate igranja, brskalnikov in končnic. Na dejanskih napravah preverimo še Safari, iOS in Android ter poslušamo napovedi bralnika zaslona.
 
 | Področje | Merilo | Naloga |
 | --- | --- | --- |
-| Končnice | Ponoviti po 100 partij s kraljico in trdnjavo na Easy-Medium, Medium in pri neposrednem iskanju na globini 3 ter 100 s trdnjavo proti najdaljši obrambi. Zabeležiti in odpraviti izgubljene zmage. | [#68](https://github.com/gregor-dela/demo-chess-board/issues/68) |
+| Končnice | Ponoviti po 100 partij s kraljico in trdnjavo na Easy-Medium, Medium in pri neposrednem iskanju na globini 3 ter 100 s trdnjavo proti najdaljši obrambi. Preveriti še 399.112 položajev s trdnjavo brez pravic do rokade. Zabeležiti in odpraviti izgubljene zmage. | [#68](https://github.com/gregor-dela/demo-chess-board/issues/68) |
 | Videz figur | Preklop med Unicode in SVG s tipkovnico ohrani položaj, igralca na potezi in temo. | [#69](https://github.com/gregor-dela/demo-chess-board/issues/69) |
 | Brskalniki | Preveriti namizne Chrome, Firefox in Safari, Safari na iOS ter Chrome na Androidu. Zapisati [različice in naprave](qa/browsers.md). | [#70](https://github.com/gregor-dela/demo-chess-board/issues/70) |
 | Igranje | Preveriti [oba načina, posebne poteze, zgodovino in ponastavitev med iskanjem](qa/gameplay.md). | [#71](https://github.com/gregor-dela/demo-chess-board/issues/71) |

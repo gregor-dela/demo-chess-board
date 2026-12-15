@@ -89,6 +89,10 @@ npm run test:coverage
 npm run build
 ```
 
+Za preverjanje kandidata sledi [navodilom za izdajo](docs/qa/browsers.md#run-the-production-checks).
+Po namestitvi brskalnikov ukaz `npm run qa:release` ustvari poročilo
+`qa-results.local/readiness.md`. Samo končnice preveriš z `npm run test:endgames`.
+
 Smernice za nove teste
 - [ ] Testi naj bodo samostojni, berljivi in zgovorno poimenovani
 - [ ] UI testi: uporabljajte @testing-library/react in user-event; preverjajte A11y z jest-axe, kjer je smiselno

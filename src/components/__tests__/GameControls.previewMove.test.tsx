@@ -32,6 +32,7 @@ const renderControls = (moveHistory: Move[], onPreviewMove = vi.fn()) => {
     onSetAiSettings: vi.fn(),
     onPreviewMove,
     onSetBoardTheme: vi.fn(),
+    onSetPieceSet: () => {},
     onRetryAI: vi.fn(),
   }
   return { ...render(<GameControls {...props} />), onPreviewMove }

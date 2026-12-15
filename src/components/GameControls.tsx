@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { BoardTheme, GameControlsProps, GameState } from '../types/chess'
+import { BoardTheme, GameControlsProps, GameState, PieceSet } from '../types/chess'
 import ConfirmationDialog from './ConfirmationDialog'
 import { formatPrincipalVariation } from '../utils/notation'
 import { BOARD_THEMES, getBoardThemePalette } from '../utils/boardThemes'
@@ -65,6 +65,7 @@ const GameControls: React.FC<GameControlsProps> = ({
   onSetAiSettings,
   onPreviewMove,
   onSetBoardTheme,
+  onSetPieceSet,
   onRetryAI,
   onCancelPremove,
 }) => {
@@ -254,6 +255,21 @@ const GameControls: React.FC<GameControlsProps> = ({
                 {theme.label}
               </option>
             ))}
+          </select>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-1">
+          <label htmlFor="piece-set" className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+            Piece set
+          </label>
+          <select
+            id="piece-set"
+            value={gameState.pieceSet}
+            onChange={(e) => onSetPieceSet(e.target.value as PieceSet)}
+            className="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+          >
+            <option value="unicode">Unicode</option>
+            <option value="svg">SVG</option>
           </select>
         </div>
 

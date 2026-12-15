@@ -1,12 +1,13 @@
 import React from 'react'
 import ChessPieceComponent from './ChessPiece'
-import { ChessPiece, Square } from '../types/chess'
+import { ChessPiece, PieceSet, Square } from '../types/chess'
 import { isValidSquare, isValidDragData } from '../utils/board'
-import { getPieceSymbol } from '../utils/chessUtils'
+import PieceGlyph from './PieceGlyph'
 
 interface ChessSquareProps {
   square: Square
   piece: ChessPiece | null
+  pieceSet?: PieceSet
   isSelected: boolean
   isValidMove: boolean
   squareColor: 'light' | 'dark'
@@ -27,6 +28,7 @@ interface ChessSquareProps {
 const ChessSquare: React.FC<ChessSquareProps> = ({
   square,
   piece,
+  pieceSet,
   isSelected,
   isValidMove,
   squareColor,
@@ -156,6 +158,7 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
       {piece && (
         <ChessPieceComponent
           piece={piece}
+          pieceSet={pieceSet}
           square={square}
           isSelected={isSelected}
           isValidMove={isValidMove}
@@ -169,7 +172,7 @@ const ChessSquare: React.FC<ChessSquareProps> = ({
           data-testid={`premove-ghost-${square}`}
           className={`chess-piece-ghost ${ghostPiece.color === 'black' ? 'chess-piece-ghost--black' : ''}`}
         >
-          {getPieceSymbol(ghostPiece.type, ghostPiece.color)}
+          <PieceGlyph pieceSet={pieceSet} type={ghostPiece.type} color={ghostPiece.color} />
         </span>
       )}
     </div>

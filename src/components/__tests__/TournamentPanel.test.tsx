@@ -15,13 +15,12 @@ function view(overrides: Partial<TournamentView> = {}): TournamentView {
     registered: 1,
     rounds: 0,
     currentRound: 0,
-    standings: [{ rank: 1, playerId: 'a', displayName: 'Ada', points: 0, buchholz: 0 }],
+    standings: [{ rank: 1, displayName: 'Ada', points: 0, buchholz: 0 }],
     pairings: [],
     byes: [],
     you: {
       registered: true,
       color: null,
-      opponentId: null,
       opponentName: null,
       roomCode: null,
       pin: null,
@@ -40,6 +39,7 @@ describe('TournamentPanel', () => {
         error={null}
         busy={false}
         onCreate={onCreate}
+        onFind={() => {}}
         onRegister={() => {}}
         onStart={() => {}}
         onOpenGame={() => {}}
@@ -61,13 +61,11 @@ describe('TournamentPanel', () => {
           rounds: 1,
           currentRound: 1,
           standings: [
-            { rank: 1, playerId: 'b', displayName: 'Bea', points: 1, buchholz: 0 },
-            { rank: 2, playerId: 'a', displayName: 'Ada', points: 0.5, buchholz: 0.5 },
+            { rank: 1, displayName: 'Bea', points: 1, buchholz: 0 },
+            { rank: 2, displayName: 'Ada', points: 0.5, buchholz: 0.5 },
           ],
           pairings: [{
             round: 1,
-            whiteId: 'a',
-            blackId: 'b',
             whiteName: 'Ada',
             blackName: 'Bea',
             roomCode: 'abc234',
@@ -76,7 +74,6 @@ describe('TournamentPanel', () => {
           you: {
             registered: true,
             color: 'white',
-            opponentId: 'b',
             opponentName: 'Bea',
             roomCode: 'abc234',
             pin: '123456',
@@ -86,6 +83,7 @@ describe('TournamentPanel', () => {
         error="The games could not be opened. Try again."
         busy={false}
         onCreate={() => {}}
+        onFind={() => {}}
         onRegister={() => {}}
         onStart={() => {}}
         onOpenGame={onOpenGame}
@@ -108,6 +106,7 @@ describe('TournamentPanel', () => {
         error={null}
         busy={false}
         onCreate={() => {}}
+        onFind={() => {}}
         onRegister={() => {}}
         onStart={onStart}
         onOpenGame={() => {}}
@@ -125,7 +124,6 @@ describe('TournamentPanel', () => {
           you: {
             registered: true,
             color: null,
-            opponentId: null,
             opponentName: null,
             roomCode: null,
             pin: null,
@@ -135,6 +133,7 @@ describe('TournamentPanel', () => {
         error={null}
         busy={false}
         onCreate={() => {}}
+        onFind={() => {}}
         onRegister={() => {}}
         onStart={() => {}}
         onOpenGame={() => {}}
@@ -147,6 +146,7 @@ describe('TournamentPanel', () => {
         error={null}
         busy={false}
         onCreate={() => {}}
+        onFind={() => {}}
         onRegister={() => {}}
         onStart={() => {}}
         onOpenGame={() => {}}

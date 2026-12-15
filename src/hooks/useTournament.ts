@@ -46,11 +46,16 @@ export function useTournament(options: TournamentOptions = {}) {
   }
 
   useEffect(() => {
-    if (!tournamentId || tournamentStatus !== 'running') return
+    if (!tournamentId || tournamentStatus === 'done' || tournamentStatus === null) return
     const timer = window.setInterval(() => {
       const player = loadOrCreatePlayer(storage, () => crypto.randomUUID())
       void client.read({ id: tournamentId, playerId: player.id }).then((result) => {
-        if (result.ok) setTournament(result.tournament)
+        if (result.ok) {
+          setTournament(result.tournament)
+          setError(null)
+          return
+        }
+        setError(tournamentErrorMessage(result.error))
       })
     }, pollMs)
     return () => window.clearInterval(timer)
@@ -78,5 +83,14 @@ export function useTournament(options: TournamentOptions = {}) {
     setBusy(false)
   }
 
-  return { tournament, error, busy, create, register, start }
+  const find = async (id: string) => {
+    const trimmed = id.trim()
+    if (!trimmed) return
+    setBusy(true)
+    const player = loadOrCreatePlayer(storage, () => crypto.randomUUID())
+    apply(await client.read({ id: trimmed, playerId: player.id }))
+    setBusy(false)
+  }
+
+  return { tournament, error, busy, create, register, start, find }
 }

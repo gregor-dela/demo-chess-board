@@ -8,7 +8,6 @@ import TournamentPanel from './TournamentPanel'
 import { useChessGame } from '../hooks/useChessGame'
 import { useRoomSession } from '../hooks/useRoomSession'
 import { useTournament } from '../hooks/useTournament'
-import { roomShareUrl } from '../rooms/route'
 
 import PromotionDialog from './PromotionDialog'
 import type { GameState } from '../types/chess'
@@ -65,9 +64,8 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
           onCreate={(input) => { void tournament.create(input) }}
           onRegister={() => { void tournament.register() }}
           onStart={() => { void tournament.start() }}
-          onOpenGame={(code, pin) => {
-            window.location.assign(roomShareUrl(window.location.origin, code, pin))
-          }}
+          onFind={(id) => { void tournament.find(id) }}
+          onOpenGame={(code, pin) => { void room.open(code, pin) }}
         />
         <RoomPanel
           phase={room.phase}

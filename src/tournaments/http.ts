@@ -62,7 +62,7 @@ export async function handleTournamentHttp(
     if (typeof request.body.playerId !== 'string' || typeof request.body.displayName !== 'string') {
       return refused(400, 'bad_request')
     }
-    const response = director.register({
+    const response = await director.register({
       id,
       playerId: request.body.playerId,
       displayName: request.body.displayName,

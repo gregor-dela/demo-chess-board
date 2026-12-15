@@ -20,8 +20,6 @@ export type TournamentError = 'bad_request' | 'not_found' | 'full' | 'conflict' 
 
 export interface TournamentPairingView {
   round: number
-  whiteId: string
-  blackId: string
   whiteName: string
   blackName: string
   roomCode: string
@@ -40,17 +38,15 @@ export interface TournamentView {
   currentRound: number
   standings: {
     rank: number
-    playerId: string
     displayName: string
     points: number
     buchholz: number
   }[]
   pairings: TournamentPairingView[]
-  byes: { round: number; playerId: string; displayName: string }[]
+  byes: { round: number; displayName: string }[]
   you: {
     registered: boolean
     color: 'white' | 'black' | null
-    opponentId: string | null
     opponentName: string | null
     roomCode: string | null
     pin: string | null
@@ -112,16 +108,24 @@ function maxRounds(count: number): number {
 }
 
 function nameOf(names: ReadonlyMap<string, string>, id: string): string {
-  return names.get(id) ?? id
+  return names.get(id) ?? ''
 }
 
 export class TournamentDirector {
   private readonly tournaments = new Map<string, Tournament>()
+  private readonly tails = new Map<string, Promise<void>>()
 
   constructor(
     private readonly rooms: RoomService,
     private readonly createId: () => string = () => crypto.randomUUID(),
   ) {}
+
+  private queued(id: string, run: () => Promise<TournamentResponse>): Promise<TournamentResponse> {
+    const previous = this.tails.get(id) ?? Promise.resolve()
+    const next = previous.then(run, run)
+    this.tails.set(id, next.then(() => undefined, () => undefined))
+    return next
+  }
 
   create(input: { format: string; timeControl: string; rounds?: number }): TournamentResponse {
     if (!isFormat(input.format) || !isTimeControl(input.timeControl)) return { ok: false, error: 'bad_request' }
@@ -147,38 +151,44 @@ export class TournamentDirector {
     return { ok: true, tournament: this.toView(tournament, '') }
   }
 
-  register(input: { id: string; playerId: string; displayName: string }): TournamentResponse {
-    const tournament = this.tournaments.get(input.id)
-    if (!tournament) return { ok: false, error: 'not_found' }
-    if (tournament.status !== 'registration') return { ok: false, error: 'conflict' }
-    const guest = guestFrom(input.playerId, input.displayName)
-    if (!guest) return { ok: false, error: 'bad_request' }
-    if (tournament.players.some((player) => player.id === guest.id)) return { ok: false, error: 'conflict' }
-    if (tournament.players.length >= OPEN_TOURNAMENT_CAPACITY) return { ok: false, error: 'full' }
-    tournament.players.push({ id: guest.id, displayName: guest.displayName, seed: tournament.players.length })
-    return { ok: true, tournament: this.toView(tournament, guest.id) }
+  register(input: { id: string; playerId: string; displayName: string }): Promise<TournamentResponse> {
+    return this.queued(input.id, async () => {
+      const tournament = this.tournaments.get(input.id)
+      if (!tournament) return { ok: false, error: 'not_found' }
+      if (tournament.status !== 'registration') return { ok: false, error: 'conflict' }
+      const guest = guestFrom(input.playerId, input.displayName)
+      if (!guest) return { ok: false, error: 'bad_request' }
+      if (tournament.players.some((player) => player.id === guest.id)) return { ok: false, error: 'conflict' }
+      if (tournament.players.length >= OPEN_TOURNAMENT_CAPACITY) return { ok: false, error: 'full' }
+      tournament.players.push({ id: guest.id, displayName: guest.displayName, seed: tournament.players.length })
+      return { ok: true, tournament: this.toView(tournament, guest.id) }
+    })
   }
 
-  async start(input: { id: string; now: number; playerId?: string }): Promise<TournamentResponse> {
-    const tournament = this.tournaments.get(input.id)
-    if (!tournament) return { ok: false, error: 'not_found' }
-    if (tournament.status !== 'registration') return { ok: false, error: 'conflict' }
-    const limit = maxRounds(tournament.players.length)
-    const rounds = tournament.format === 'round_robin' ? limit : tournament.rounds
-    if (rounds < 1 || rounds > limit) return { ok: false, error: 'bad_request' }
-    const opened = await this.openRound(tournament, 1, input.now)
-    if (!opened) return { ok: false, error: 'unavailable' }
-    tournament.rounds = rounds
-    tournament.status = 'running'
-    return { ok: true, tournament: this.toView(tournament, input.playerId ?? '') }
+  start(input: { id: string; now: number; playerId?: string }): Promise<TournamentResponse> {
+    return this.queued(input.id, async () => {
+      const tournament = this.tournaments.get(input.id)
+      if (!tournament) return { ok: false, error: 'not_found' }
+      if (tournament.status !== 'registration') return { ok: false, error: 'conflict' }
+      const limit = maxRounds(tournament.players.length)
+      const rounds = tournament.format === 'round_robin' ? limit : tournament.rounds
+      if (rounds < 1 || rounds > limit) return { ok: false, error: 'bad_request' }
+      const opened = await this.openRound(tournament, 1, input.now)
+      if (!opened) return { ok: false, error: 'unavailable' }
+      tournament.rounds = rounds
+      tournament.status = 'running'
+      return { ok: true, tournament: this.toView(tournament, input.playerId ?? '') }
+    })
   }
 
-  async read(input: { id: string; playerId: string; now: number }): Promise<TournamentResponse> {
-    const tournament = this.tournaments.get(input.id)
-    if (!tournament) return { ok: false, error: 'not_found' }
-    if (!guestFrom(input.playerId, 'Guest')) return { ok: false, error: 'bad_request' }
-    await this.sync(tournament, input.now)
-    return { ok: true, tournament: this.toView(tournament, input.playerId) }
+  read(input: { id: string; playerId: string; now: number }): Promise<TournamentResponse> {
+    if (!guestFrom(input.playerId, 'Guest')) return Promise.resolve({ ok: false, error: 'bad_request' })
+    return this.queued(input.id, async () => {
+      const tournament = this.tournaments.get(input.id)
+      if (!tournament) return { ok: false, error: 'not_found' }
+      await this.sync(tournament, input.now)
+      return { ok: true, tournament: this.toView(tournament, input.playerId) }
+    })
   }
 
   private swissPlayers(tournament: Tournament): SwissPlayer[] {
@@ -209,6 +219,7 @@ export class TournamentDirector {
   }
 
   private async openRound(tournament: Tournament, round: number, now: number): Promise<boolean> {
+    if (tournament.matches.some((match) => match.round === round)) return true
     const pairing = this.pairingFor(tournament, round)
     if (!pairing) return false
     const matches: Match[] = []
@@ -290,7 +301,6 @@ export class TournamentDirector {
       currentRound: tournament.currentRound,
       standings: rows.map((row) => ({
         rank: row.rank,
-        playerId: row.playerId,
         displayName: nameOf(names, row.playerId),
         points: row.points,
         buchholz: row.buchholz,
@@ -299,8 +309,6 @@ export class TournamentDirector {
         .filter((match) => match.round === tournament.currentRound)
         .map((match) => ({
           round: match.round,
-          whiteId: match.whiteId,
-          blackId: match.blackId,
           whiteName: nameOf(names, match.whiteId),
           blackName: nameOf(names, match.blackId),
           roomCode: match.roomCode,
@@ -308,11 +316,10 @@ export class TournamentDirector {
         })),
       byes: tournament.byes
         .filter((bye) => bye.round === tournament.currentRound)
-        .map((bye) => ({ round: bye.round, playerId: bye.playerId, displayName: nameOf(names, bye.playerId) })),
+        .map((bye) => ({ round: bye.round, displayName: nameOf(names, bye.playerId) })),
       you: {
         registered: tournament.players.some((player) => player.id === playerId),
         color: mine ? (mine.whiteId === playerId ? 'white' : 'black') : null,
-        opponentId,
         opponentName: opponentId ? nameOf(names, opponentId) : null,
         roomCode: mine?.roomCode ?? null,
         pin: mine?.pin ?? null,

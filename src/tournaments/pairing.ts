@@ -46,21 +46,18 @@ function fold(players: readonly SwissPlayer[]): PairingGame[] {
   return games
 }
 
-function search(
-  remaining: readonly SwissPlayer[],
-  played: ReadonlyMap<string, ReadonlySet<string>>,
-  games: PairingGame[],
-): PairingGame[] | null {
-  const [player, ...rest] = remaining
+const SEARCH_BUDGET = 20_000
+
+function search(pool: readonly SwissPlayer[], games: PairingGame[], budget: { left: number }): PairingGame[] | null {
+  const player = pool[0]
   if (!player) return games
-  for (let index = 0; index < rest.length; index += 1) {
-    const opponent = rest[index]
-    if (!opponent || played.get(player.id)?.has(opponent.id)) continue
-    const found = search(
-      rest.filter((_, candidate) => candidate !== index),
-      played,
-      [...games, orient(player, opponent, games.length)],
-    )
+  for (let index = 1; index < pool.length; index += 1) {
+    if (budget.left <= 0) return null
+    budget.left -= 1
+    const opponent = pool[index]
+    if (!opponent || player.opponents.includes(opponent.id)) continue
+    const rest = pool.filter((_, candidate) => candidate !== 0 && candidate !== index)
+    const found = search(rest, [...games, orient(player, opponent, games.length)], budget)
     if (found) return found
   }
   return null
@@ -82,9 +79,7 @@ export function swissRound(players: readonly SwissPlayer[]): PairingRound | null
     ordered.splice(index, 1)
   }
   const untouched = players.every((entry) => entry.opponents.length === 0 && entry.byes === 0)
-  const games = untouched
-    ? fold(ordered)
-    : search(ordered, new Map(ordered.map((entry) => [entry.id, new Set(entry.opponents)])), [])
+  const games = untouched ? fold(ordered) : search(ordered, [], { left: SEARCH_BUDGET })
   if (!games) return null
   return { games, byeId }
 }

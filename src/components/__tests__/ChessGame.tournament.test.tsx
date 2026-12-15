@@ -34,11 +34,19 @@ describe('ChessGame tournament', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start tournament' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The tournament request was not valid.')
 
+    const id = (screen.getByLabelText('Tournament id') as HTMLInputElement).value
     const second = renamePlayer(createAnonymousPlayer('00000000-0000-4000-8000-00000000000b'), 'Bea')
     if (!second) throw new Error('fixture')
-    director.register({ id: 'open1', playerId: second.id, displayName: second.displayName })
+    const joined = await handleTournamentHttp({
+      method: 'POST',
+      url: `/api/tournaments/${id}/register`,
+      body: { playerId: second.id, displayName: second.displayName },
+    }, director, 1_000)
+    expect(joined.status).toBe(200)
     fireEvent.click(screen.getByRole('button', { name: 'Start tournament' }))
     expect(await screen.findByText(/You play/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Open your game' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open your game' }))
+    expect(await screen.findByText(/White \d+:\d+/)).toBeInTheDocument()
+    expect(screen.getByText('Standings')).toBeInTheDocument()
   })
 })

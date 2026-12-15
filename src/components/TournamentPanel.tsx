@@ -12,6 +12,7 @@ interface TournamentPanelProps {
   error: string | null
   busy: boolean
   onCreate: (input: TournamentDraft) => void
+  onFind: (id: string) => void
   onRegister: () => void
   onStart: () => void
   onOpenGame: (code: string, pin: string) => void
@@ -26,6 +27,7 @@ const TournamentPanel: React.FC<TournamentPanelProps> = ({
   error,
   busy,
   onCreate,
+  onFind,
   onRegister,
   onStart,
   onOpenGame,
@@ -33,6 +35,7 @@ const TournamentPanel: React.FC<TournamentPanelProps> = ({
   const [format, setFormat] = useState<TournamentFormat>('round_robin')
   const [timeControl, setTimeControl] = useState<TimeControlId>('blitz')
   const [rounds, setRounds] = useState('5')
+  const [existingId, setExistingId] = useState('')
   const you = tournament?.you
   const roomCode = you?.roomCode
   const pin = you?.pin
@@ -91,11 +94,22 @@ const TournamentPanel: React.FC<TournamentPanelProps> = ({
           <button type="submit" className="control-button control-button--primary" disabled={busy}>
             Open tournament
           </button>
+          <label htmlFor="existing-tournament">Tournament id</label>
+          <input
+            id="existing-tournament"
+            value={existingId}
+            onChange={(event) => setExistingId(event.target.value)}
+          />
+          <button type="button" className="control-button control-button--secondary" disabled={busy || existingId.trim() === ''} onClick={() => onFind(existingId)}>
+            Find tournament
+          </button>
         </form>
       ) : null}
 
       {tournament ? (
         <div className="mt-4 flex flex-col gap-3 text-sm text-slate-200">
+          <label htmlFor="tournament-id">Tournament id</label>
+          <input id="tournament-id" readOnly value={tournament.id} />
           <p role="status">
             {tournament.status === 'registration'
               ? `${tournament.registered} / ${tournament.capacity} registered`
@@ -132,7 +146,7 @@ const TournamentPanel: React.FC<TournamentPanelProps> = ({
             </thead>
             <tbody>
               {tournament.standings.map((row) => (
-                <tr key={row.playerId}>
+                <tr key={`${row.rank}-${row.displayName}`}>
                   <td>{row.rank}</td>
                   <td>{row.displayName}</td>
                   <td>{points(row.points)}</td>

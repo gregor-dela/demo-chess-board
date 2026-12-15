@@ -34,7 +34,6 @@ function table(overrides: Partial<TournamentView> = {}): TournamentView {
     you: {
       registered: false,
       color: null,
-      opponentId: null,
       opponentName: null,
       roomCode: null,
       pin: null,
@@ -55,7 +54,7 @@ describe('useTournament', () => {
       status: 'running',
       rounds: 1,
       currentRound: 1,
-      standings: [{ rank: 1, playerId: named.id, displayName: 'Ada', points: 0, buchholz: 0 }],
+      standings: [{ rank: 1, displayName: 'Ada', points: 0, buchholz: 0 }],
     })
     const api: TournamentClient = {
       create: vi.fn(async () => ({ ok: true as const, tournament: running })),
@@ -65,7 +64,7 @@ describe('useTournament', () => {
         ok: true as const,
         tournament: {
           ...running,
-          standings: [{ rank: 1, playerId: named.id, displayName: 'Ada', points: 1, buchholz: 0 }],
+          standings: [{ rank: 1, displayName: 'Ada', points: 1, buchholz: 0 }],
         },
       })),
     }
@@ -78,6 +77,25 @@ describe('useTournament', () => {
     await act(async () => { await result.current.start() })
     expect(result.current.error).toBe('The tournament request was not valid.')
     vi.useRealTimers()
+  })
+
+  it('loads an existing tournament by id for a second guest', async () => {
+    const storage = memory()
+    const named = renamePlayer(createAnonymousPlayer('00000000-0000-4000-8000-00000000000b'), 'Bea')
+    if (!named) throw new Error('fixture')
+    savePlayer(storage, named)
+    const api: TournamentClient = {
+      create: vi.fn(),
+      register: vi.fn(),
+      start: vi.fn(),
+      read: vi.fn(async () => ({ ok: true as const, tournament: table({ registered: 1, standings: [{ rank: 1, displayName: 'Ada', points: 0, buchholz: 0 }] }) })),
+    }
+    const { result } = renderHook(() => useTournament({ client: api, storage, pollMs: 1000 }))
+    await act(async () => { await result.current.find('  open1  ') })
+    expect(api.read).toHaveBeenCalledWith({ id: 'open1', playerId: named.id })
+    expect(result.current.tournament?.id).toBe('open1')
+    await act(async () => { await result.current.find('   ') })
+    expect(api.read).toHaveBeenCalledTimes(1)
   })
 
   it('reaches the director through fetch and reports an offline server', async () => {

@@ -197,5 +197,8 @@ describe('useRoomSession', () => {
     }))
     await waitFor(() => expect(result.current.phase).toBe('match'))
     expect(api.join).toHaveBeenCalledWith({ code: 'abc234', pin: '372159', playerId: named.id })
+    await act(async () => { await result.current.open('abc234', '654321') })
+    expect(api.join).toHaveBeenCalledWith({ code: 'abc234', pin: '654321', playerId: named.id })
+    expect(result.current.phase).toBe('match')
   })
 })

@@ -12,19 +12,16 @@ export const MOVE_ANNOTATION_THRESHOLDS = {
 
 const PAWN_CP = 100
 const MATE_SCORE_CP = 90000
-const BRILLIANT_IMPROVEMENT_CP = 200
 
 export interface MoveAnnotationInput {
-  source: 'book' | 'fallback' | 'search'
-  /** Centipawni z vidika strani na potezi. Pri book/fallback se ne uporabijo. */
+  source: 'book' | 'search'
+  /** Centipawni z vidika strani na potezi. Pri knjižni potezi se ne uporabijo. */
   bestScoreCp?: number
   playedScoreCp?: number
   /** Ali je odigrana poteza najboljša. Brez tega polja Brilliant počaka. */
   playedIsBest?: boolean
   /** Poteza takoj matira nasprotnika. */
   deliveredMate?: boolean
-  /** Iskalna ocena odigrane poteze minus statična ocena pozicije pred potezo. */
-  improvementCp?: number
 }
 
 export interface MoveAnnotationPresentation {
@@ -61,17 +58,8 @@ const classifyMateScores = (
   return 'best'
 }
 
-const classifyPawnLoss = (input: MoveAnnotationInput, best: number, played: number): MoveAnnotation => {
+const classifyPawnLoss = (best: number, played: number): MoveAnnotation => {
   const pawnLoss = Math.max(0, (best - played) / PAWN_CP)
-  const ranked = input.playedIsBest !== undefined
-  if (
-    ranked &&
-    input.playedIsBest === false &&
-    pawnLoss < MOVE_ANNOTATION_THRESHOLDS.best &&
-    (input.improvementCp ?? 0) >= BRILLIANT_IMPROVEMENT_CP
-  ) {
-    return 'brilliant'
-  }
   if (pawnLoss < MOVE_ANNOTATION_THRESHOLDS.best) return 'best'
   if (pawnLoss < MOVE_ANNOTATION_THRESHOLDS.good) return 'good'
   if (pawnLoss < MOVE_ANNOTATION_THRESHOLDS.inaccuracy) return 'inaccuracy'
@@ -81,7 +69,6 @@ const classifyPawnLoss = (input: MoveAnnotationInput, best: number, played: numb
 
 export function classifyMoveAnnotation(input: MoveAnnotationInput): MoveAnnotation | null {
   if (input.source === 'book') return 'book'
-  if (input.source === 'fallback') return null
   if (input.deliveredMate) return 'brilliant'
 
   const best = input.bestScoreCp
@@ -91,7 +78,7 @@ export function classifyMoveAnnotation(input: MoveAnnotationInput): MoveAnnotati
   if (isMateScore(best) || isMateScore(played)) {
     return classifyMateScores(best, played, input.playedIsBest)
   }
-  return classifyPawnLoss(input, best, played)
+  return classifyPawnLoss(best, played)
 }
 
 export function moveAnnotationLabel(annotation: MoveAnnotation): MoveAnnotationPresentation {

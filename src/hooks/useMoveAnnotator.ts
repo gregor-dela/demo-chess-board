@@ -1,7 +1,7 @@
 import { Dispatch, useEffect, useRef } from 'react'
 import { assessPlayedMove } from '../engine/assessPlayedMove'
 import type { GameAction, GameState, Move, PromotionPiece } from '../types/chess'
-import { applyMoveToState } from './moveStateHelpers'
+import { undoMoveInState } from './moveStateHelpers'
 
 const promotionOf = (move: Move): PromotionPiece | undefined =>
   move.promotion === 'queen' || move.promotion === 'rook' || move.promotion === 'bishop' || move.promotion === 'knight'
@@ -10,35 +10,25 @@ const promotionOf = (move: Move): PromotionPiece | undefined =>
 
 /**
  * Po novi potezi zapiše oznako na zapis poteze.
- * Osnova je zadnje stanje, v katerem so vse poteze v zgodovini že označene.
+ * Stanje pred potezo dobi tako, da zgodovino od konca razveljavi.
  */
 export function useMoveAnnotator(gameState: GameState, dispatch: Dispatch<GameAction>): void {
-  const baseRef = useRef(gameState)
+  const moveHistory = gameState.moveHistory
+  const stateRef = useRef(gameState)
+  stateRef.current = gameState
 
   useEffect(() => {
-    const base = baseRef.current
-
-    if (gameState.moveHistory.length < base.moveHistory.length) {
-      baseRef.current = gameState
-      return
-    }
-
-    const addedStart = base.moveHistory.length
-    const added = gameState.moveHistory.slice(addedStart)
-    let cursor = base
+    let cursor = stateRef.current
     const jobs: Array<{ index: number; move: Move; state: GameState }> = []
-    for (let offset = 0; offset < added.length; offset++) {
-      const move = added[offset]
+    for (let index = moveHistory.length - 1; index >= 0; index--) {
+      const move = cursor.moveHistory[cursor.moveHistory.length - 1]
+      const before = undoMoveInState(cursor, move)
       if (move.annotation === undefined) {
-        jobs.push({ index: addedStart + offset, move, state: cursor })
+        jobs.push({ index, move, state: before })
       }
-      cursor = applyMoveToState(cursor, move, false)
+      cursor = before
     }
-
-    if (jobs.length === 0) {
-      baseRef.current = gameState
-      return
-    }
+    if (jobs.length === 0) return
 
     let cancelled = false
     const timer = setTimeout(() => {
@@ -64,5 +54,5 @@ export function useMoveAnnotator(gameState: GameState, dispatch: Dispatch<GameAc
       cancelled = true
       clearTimeout(timer)
     }
-  }, [gameState, dispatch])
+  }, [moveHistory, dispatch])
 }

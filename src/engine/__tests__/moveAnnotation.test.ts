@@ -16,15 +16,6 @@ describe('classifyMoveAnnotation', () => {
     })).toBe('book')
   })
 
-  test('fallback replies store a placeholder score and are left out of the loss', () => {
-    expect(classifyMoveAnnotation({
-      source: 'fallback',
-      bestScoreCp: 0,
-      playedScoreCp: -900,
-      playedIsBest: false,
-    })).toBeNull()
-  })
-
   test('a played move within 0.1 pawns of the best move is Best', () => {
     expect(classifyMoveAnnotation({
       source: 'search',
@@ -117,23 +108,12 @@ describe('classifyMoveAnnotation', () => {
     })).toBe('brilliant')
   })
 
-  test('a near-best move that improves the position by at least 2.0 pawns and is not top-1 is Brilliant', () => {
-    expect(classifyMoveAnnotation({
-      source: 'search',
-      bestScoreCp: 250,
-      playedScoreCp: 245,
-      playedIsBest: false,
-      improvementCp: 200,
-    })).toBe('brilliant')
-  })
-
-  test('the same near-best improvement is Best when the move is top-1', () => {
+  test('the engine first choice is Best', () => {
     expect(classifyMoveAnnotation({
       source: 'search',
       bestScoreCp: 250,
       playedScoreCp: 250,
       playedIsBest: true,
-      improvementCp: 400,
     })).toBe('best')
   })
 
@@ -142,7 +122,6 @@ describe('classifyMoveAnnotation', () => {
       source: 'search',
       bestScoreCp: 250,
       playedScoreCp: 245,
-      improvementCp: 400,
     })).toBe('best')
   })
 

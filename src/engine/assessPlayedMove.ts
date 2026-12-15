@@ -28,7 +28,7 @@ export function assessPlayedMove(
   depth = ANNOTATION_DEPTH
 ): MoveAnnotation | null {
   if (state.gameStatus !== 'active' && state.gameStatus !== 'check') return null
-  if (isOpeningBookMove(state, move)) return 'book'
+  if (isOpeningBookMove(state, move)) return classifyMoveAnnotation({ source: 'book' })
 
   const applied = applyEngineMove(
     state.board,
@@ -42,7 +42,7 @@ export function assessPlayedMove(
 
   const opponent = opponentOf(state.currentPlayer)
   if (computeGameStatus(applied.board, opponent, applied.nextRights, applied.nextEnPassant) === 'checkmate') {
-    return 'brilliant'
+    return classifyMoveAnnotation({ source: 'search', deliveredMate: true })
   }
 
   return withIsolatedSearchGlobals(() => {
@@ -84,7 +84,6 @@ export function assessPlayedMove(
       )
       playedScore = -reply.score
     }
-    // Izboljšave ne merimo proti statični oceni. Ta razlika ni dobiček poteze.
     return classifyMoveAnnotation({
       source: 'search',
       bestScoreCp: best.score,

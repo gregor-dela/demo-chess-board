@@ -174,11 +174,7 @@ const applyMoveCore = (
 }
 
 /** Izvede potezo na stanju (kot MAKE_MOVE / COMPLETE_PROMOTION). */
-export const applyMoveToState = (
-  state: GameState,
-  move: Move,
-  executePremove = true
-): GameState => applyMoveCore(state, move, { executePremove })
+export const applyMoveToState = (state: GameState, move: Move): GameState => applyMoveCore(state, move)
 
 /**
  * Inverz apply: restori vse vrednosti iz `move.prevXxx` in premakne potezo v redo zgodovino.

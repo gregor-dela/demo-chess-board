@@ -142,6 +142,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
 - import and export PGN games
+- #7: a straight-on board photo loads as a FEN starting position. The player chooses the side to move and whether black is at the bottom
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

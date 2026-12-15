@@ -117,4 +117,27 @@ export class RoomService {
       }
     })
   }
+
+  holdClock(code: string): Promise<boolean> {
+    if (!isRoomCode(code)) return Promise.resolve(false)
+    return this.store.transact(code, (current) => {
+      if (!current || current.status !== 'playing') return { result: false }
+      return {
+        record: { ...current, clocks: { ...current.clocks, turnStartedAt: null } },
+        result: true,
+      }
+    })
+  }
+
+  releaseClock(code: string, now: number): Promise<boolean> {
+    if (!isRoomCode(code)) return Promise.resolve(false)
+    return this.store.transact(code, (current) => {
+      if (!current || current.status !== 'playing' || current.clocks.turnStartedAt !== null) return { result: false }
+      if (current.whiteId === null || current.blackId === null) return { result: false }
+      return {
+        record: { ...current, clocks: { ...current.clocks, turnStartedAt: now } },
+        result: true,
+      }
+    })
+  }
 }

@@ -3,14 +3,15 @@ import type { TournamentError, TournamentFormat, TournamentResponse, TournamentV
 export type TournamentClientError = TournamentError | 'offline'
 
 export type TournamentClientResponse =
-  | { ok: true; tournament: TournamentView }
+  | { ok: true; tournament: TournamentView; token?: string }
   | { ok: false; error: TournamentClientError }
 
 export interface TournamentClient {
-  create(input: { format: TournamentFormat; timeControl: TimeControlId; rounds?: number }): Promise<TournamentClientResponse>
+  create(input: { format: TournamentFormat; timeControl: TimeControlId; rounds?: number; playerId: string }): Promise<TournamentClientResponse>
   register(input: { id: string; playerId: string; displayName: string }): Promise<TournamentClientResponse>
-  start(input: { id: string; playerId: string }): Promise<TournamentClientResponse>
-  read(input: { id: string; playerId: string }): Promise<TournamentClientResponse>
+  start(input: { id: string; token: string }): Promise<TournamentClientResponse>
+  read(input: { id: string; token?: string }): Promise<TournamentClientResponse>
+  arrive(input: { id: string; token: string }): Promise<TournamentClientResponse>
 }
 
 const MESSAGES: Record<TournamentClientError, string> = {
@@ -18,6 +19,7 @@ const MESSAGES: Record<TournamentClientError, string> = {
   full: 'Open Tournament is full.',
   conflict: 'That entry was not accepted.',
   bad_request: 'The tournament request was not valid.',
+  forbidden: 'Only an organizer can start this tournament.',
   unavailable: 'The games could not be opened. Try again.',
   offline: 'The tournament server could not be reached.',
 }
@@ -43,12 +45,15 @@ async function readResponse(response: Response): Promise<TournamentClientRespons
 }
 
 export function createFetchTournamentClient(fetchImpl?: typeof fetch): TournamentClient {
-  const send = async (method: string, url: string, body?: unknown): Promise<TournamentClientResponse> => {
+  const send = async (method: string, url: string, body?: unknown, token?: string): Promise<TournamentClientResponse> => {
     const sendFetch = fetchImpl ?? fetch
+    const headers: Record<string, string> = {}
+    if (body !== undefined) headers['content-type'] = 'application/json'
+    if (token) headers.authorization = `Bearer ${token}`
     try {
       const response = await sendFetch(url, {
         method,
-        headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+        headers: Object.keys(headers).length > 0 ? headers : undefined,
         body: body === undefined ? undefined : JSON.stringify(body),
       })
       return readResponse(response)
@@ -63,9 +68,8 @@ export function createFetchTournamentClient(fetchImpl?: typeof fetch): Tournamen
       playerId: input.playerId,
       displayName: input.displayName,
     }),
-    start: (input) => send('POST', `/api/tournaments/${encodeURIComponent(input.id)}/start`, {
-      playerId: input.playerId,
-    }),
-    read: (input) => send('GET', `/api/tournaments/${encodeURIComponent(input.id)}?${new URLSearchParams({ playerId: input.playerId })}`),
+    start: (input) => send('POST', `/api/tournaments/${encodeURIComponent(input.id)}/start`, undefined, input.token),
+    read: (input) => send('GET', `/api/tournaments/${encodeURIComponent(input.id)}`, undefined, input.token),
+    arrive: (input) => send('POST', `/api/tournaments/${encodeURIComponent(input.id)}/arrive`, undefined, input.token),
   }
 }

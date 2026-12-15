@@ -27,7 +27,7 @@ async function readJsonBody(req: AsyncIterable<Uint8Array | string>): Promise<un
 
 function roomsApiPlugin() {
   const handle = async (
-    req: { method?: string; url?: string } & AsyncIterable<Uint8Array | string>,
+    req: { method?: string; url?: string; headers?: Record<string, string | string[] | undefined> } & AsyncIterable<Uint8Array | string>,
     res: { statusCode: number; setHeader: (name: string, value: string) => void; end: (body: string) => void },
     next: () => void,
   ) => {
@@ -39,7 +39,7 @@ function roomsApiPlugin() {
     try {
       const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readJsonBody(req)
       const result = url.startsWith('/api/tournaments')
-        ? await handleTournamentHttp({ method: req.method, url, body }, tournaments, Date.now())
+        ? await handleTournamentHttp({ method: req.method, url, body, headers: req.headers }, tournaments, Date.now())
         : await handleRoomHttp({ method: req.method, url, body }, roomService, Date.now())
       res.statusCode = result.status
       res.setHeader('content-type', 'application/json; charset=utf-8')

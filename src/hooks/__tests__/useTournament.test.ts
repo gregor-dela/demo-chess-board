@@ -57,9 +57,10 @@ describe('useTournament', () => {
       standings: [{ rank: 1, displayName: 'Ada', points: 0, buchholz: 0 }],
     })
     const api: TournamentClient = {
-      create: vi.fn(async () => ({ ok: true as const, tournament: running })),
+      create: vi.fn(async () => ({ ok: true as const, tournament: running, token: 'secret' })),
       register: vi.fn(async () => ({ ok: true as const, tournament: { ...running, you: { ...running.you, registered: true } } })),
       start: vi.fn(async () => ({ ok: false as const, error: 'bad_request' as const })),
+      arrive: vi.fn(async () => ({ ok: true as const, tournament: running })),
       read: vi.fn(async () => ({
         ok: true as const,
         tournament: {
@@ -88,11 +89,12 @@ describe('useTournament', () => {
       create: vi.fn(),
       register: vi.fn(),
       start: vi.fn(),
+      arrive: vi.fn(),
       read: vi.fn(async () => ({ ok: true as const, tournament: table({ registered: 1, standings: [{ rank: 1, displayName: 'Ada', points: 0, buchholz: 0 }] }) })),
     }
     const { result } = renderHook(() => useTournament({ client: api, storage, pollMs: 1000 }))
     await act(async () => { await result.current.find('  open1  ') })
-    expect(api.read).toHaveBeenCalledWith({ id: 'open1', playerId: named.id })
+    expect(api.read).toHaveBeenCalledWith({ id: 'open1' })
     expect(result.current.tournament?.id).toBe('open1')
     await act(async () => { await result.current.find('   ') })
     expect(api.read).toHaveBeenCalledTimes(1)
@@ -109,17 +111,17 @@ describe('useTournament', () => {
       }, director, 1_000)
       return new Response(JSON.stringify(result.body), { status: result.status })
     })
-    const created = await client.create({ format: 'round_robin', timeControl: 'blitz' })
+    const created = await client.create({ format: 'round_robin', timeControl: 'blitz', playerId: '00000000-0000-4000-8000-00000000000a' })
     expect(created.ok && created.tournament.name).toBe('Open Tournament')
 
     const offline = createFetchTournamentClient(() => Promise.reject(new Error('down')))
-    expect(await offline.create({ format: 'round_robin', timeControl: 'blitz' })).toEqual({ ok: false, error: 'offline' })
+    expect(await offline.create({ format: 'round_robin', timeControl: 'blitz', playerId: '00000000-0000-4000-8000-00000000000a' })).toEqual({ ok: false, error: 'offline' })
     const broken = createFetchTournamentClient(async () => new Response('nope', { status: 200 }))
-    expect(await broken.read({ id: 'open1', playerId: '00000000-0000-4000-8000-00000000000a' })).toEqual({
+    expect(await broken.read({ id: 'open1' })).toEqual({
       ok: false,
       error: 'bad_request',
     })
     const empty = createFetchTournamentClient(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }))
-    expect(await empty.create({ format: 'swiss', timeControl: 'rapid', rounds: 5 })).toEqual({ ok: false, error: 'bad_request' })
+    expect(await empty.create({ format: 'swiss', timeControl: 'rapid', rounds: 5, playerId: '00000000-0000-4000-8000-00000000000a' })).toEqual({ ok: false, error: 'bad_request' })
   })
 })

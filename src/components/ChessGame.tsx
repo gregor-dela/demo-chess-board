@@ -65,7 +65,9 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
           onRegister={() => { void tournament.register() }}
           onStart={() => { void tournament.start() }}
           onFind={(id) => { void tournament.find(id) }}
-          onOpenGame={(code, pin) => { void room.open(code, pin) }}
+          onOpenGame={(code, pin) => {
+            void tournament.arrive().then(() => room.open(code, pin))
+          }}
         />
         <RoomPanel
           phase={room.phase}

@@ -31,6 +31,7 @@ export function useTournament(options: TournamentOptions = {}) {
   const storage = options.storage ?? browserStorage()
   const pollMs = options.pollMs ?? 1000
   const [tournament, setTournament] = useState<TournamentView | null>(null)
+  const [token, setToken] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const tournamentId = tournament?.id ?? null
@@ -39,6 +40,7 @@ export function useTournament(options: TournamentOptions = {}) {
   const apply = (result: TournamentClientResponse) => {
     if (result.ok) {
       setTournament(result.tournament)
+      if (result.token) setToken(result.token)
       setError(null)
       return
     }
@@ -48,8 +50,7 @@ export function useTournament(options: TournamentOptions = {}) {
   useEffect(() => {
     if (!tournamentId || tournamentStatus === 'done' || tournamentStatus === null) return
     const timer = window.setInterval(() => {
-      const player = loadOrCreatePlayer(storage, () => crypto.randomUUID())
-      void client.read({ id: tournamentId, playerId: player.id }).then((result) => {
+      void client.read({ id: tournamentId, ...(token ? { token } : {}) }).then((result) => {
         if (result.ok) {
           setTournament(result.tournament)
           setError(null)
@@ -59,11 +60,12 @@ export function useTournament(options: TournamentOptions = {}) {
       })
     }, pollMs)
     return () => window.clearInterval(timer)
-  }, [client, pollMs, storage, tournamentId, tournamentStatus])
+  }, [client, pollMs, token, tournamentId, tournamentStatus])
 
   const create = async (input: TournamentDraft) => {
     setBusy(true)
-    apply(await client.create(input))
+    const player = loadOrCreatePlayer(storage, () => crypto.randomUUID())
+    apply(await client.create({ ...input, playerId: player.id }))
     setBusy(false)
   }
 
@@ -76,10 +78,12 @@ export function useTournament(options: TournamentOptions = {}) {
   }
 
   const start = async () => {
-    if (!tournamentId) return
+    if (!tournamentId || !token) {
+      setError(tournamentErrorMessage('forbidden'))
+      return
+    }
     setBusy(true)
-    const player = loadOrCreatePlayer(storage, () => crypto.randomUUID())
-    apply(await client.start({ id: tournamentId, playerId: player.id }))
+    apply(await client.start({ id: tournamentId, token }))
     setBusy(false)
   }
 
@@ -87,10 +91,14 @@ export function useTournament(options: TournamentOptions = {}) {
     const trimmed = id.trim()
     if (!trimmed) return
     setBusy(true)
-    const player = loadOrCreatePlayer(storage, () => crypto.randomUUID())
-    apply(await client.read({ id: trimmed, playerId: player.id }))
+    apply(await client.read({ id: trimmed, ...(token ? { token } : {}) }))
     setBusy(false)
   }
 
-  return { tournament, error, busy, create, register, start, find }
+  const arrive = async () => {
+    if (!tournamentId || !token) return
+    apply(await client.arrive({ id: tournamentId, token }))
+  }
+
+  return { tournament, error, busy, create, register, start, find, arrive }
 }

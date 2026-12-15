@@ -39,12 +39,14 @@ describe('tournament director', () => {
     const { rooms, director } = setup()
     const ada = guest(1, '  Ada  ')
     const bea = guest(2, 'Bea')
-    const created = director.create({ format: 'round_robin', timeControl: 'blitz' })
+    const created = director.create({ playerId: guest(90, 'Organizer').playerId, format: 'round_robin', timeControl: 'blitz' })
     expect(created.ok && created.tournament.name).toBe('Open Tournament')
     if (!created.ok) return
-    expect((await director.register({ id: created.tournament.id, ...ada })).ok).toBe(true)
-    expect((await director.register({ id: created.tournament.id, ...bea })).ok).toBe(true)
-    const started = await director.start({ id: created.tournament.id, now: 1_000, playerId: ada.playerId })
+    const adaJoined = await director.register({ id: created.tournament.id, ...ada })
+    const beaJoined = await director.register({ id: created.tournament.id, ...bea })
+    if (!adaJoined.ok || !adaJoined.token || !beaJoined.ok || !beaJoined.token) throw new Error('register')
+    if (!created.token) throw new Error('token')
+    const started = await director.start({ id: created.tournament.id, now: 1_000, token: created.token })
     expect(started.ok).toBe(true)
     if (!started.ok) return
     expect(started.tournament.rounds).toBe(1)
@@ -59,10 +61,10 @@ describe('tournament director', () => {
     expect(seated.view.clocks.blackMs).toBe(TIME_CONTROL_MS.blitz)
     expect(seated.view.status).toBe('playing')
 
-    const white = await director.read({ id: created.tournament.id, playerId: whiteGuest.playerId, now: 1_000 })
+    const whiteToken = whiteGuest.playerId === ada.playerId ? adaJoined.token : beaJoined.token
+    const white = await director.read({ id: created.tournament.id, token: whiteToken, now: 1_000 })
     const outsider = await director.read({
       id: created.tournament.id,
-      playerId: guest(9, 'Out').playerId,
       now: 1_000,
     })
     expect(white.ok && white.tournament.you.pin).toBe('123456')
@@ -78,17 +80,19 @@ describe('tournament director', () => {
 
   it('records a timeout in the live table and closes a two-player round robin', async () => {
     const { director } = setup()
-    const created = director.create({ format: 'round_robin', timeControl: 'bullet' })
-    if (!created.ok) throw new Error('create')
-    await director.register({ id: created.tournament.id, ...guest(1, 'Ada') })
-    await director.register({ id: created.tournament.id, ...guest(2, 'Bea') })
-    const started = await director.start({ id: created.tournament.id, now: 5_000, playerId: guest(1, 'Ada').playerId })
+    const created = director.create({ playerId: guest(90, 'Organizer').playerId, format: 'round_robin', timeControl: 'bullet' })
+    if (!created.ok || !created.token) throw new Error('create')
+    const adaJoined = await director.register({ id: created.tournament.id, ...guest(1, 'Ada') })
+    const beaJoined = await director.register({ id: created.tournament.id, ...guest(2, 'Bea') })
+    if (!adaJoined.ok || !adaJoined.token || !beaJoined.ok || !beaJoined.token) throw new Error('register')
+    const started = await director.start({ id: created.tournament.id, now: 5_000, token: created.token })
     if (!started.ok) throw new Error('start')
+    await director.arrive({ id: created.tournament.id, token: adaJoined.token, now: 5_000 })
+    await director.arrive({ id: created.tournament.id, token: beaJoined.token, now: 5_000 })
     const game = started.tournament.pairings[0]
     if (!game) throw new Error('pairing')
     const table = await director.read({
       id: created.tournament.id,
-      playerId: guest(1, 'Ada').playerId,
       now: 5_000 + TIME_CONTROL_MS.bullet,
     })
     expect(table.ok && table.tournament.status).toBe('done')
@@ -101,14 +105,18 @@ describe('tournament director', () => {
 
   it('gives the unpaired player a point and opens the next round robin round', async () => {
     const { director } = setup()
-    const created = director.create({ format: 'round_robin', timeControl: 'rapid' })
-    if (!created.ok) throw new Error('create')
+    const created = director.create({ playerId: guest(90, 'Organizer').playerId, format: 'round_robin', timeControl: 'rapid' })
+    if (!created.ok || !created.token) throw new Error('create')
     const id = created.tournament.id
+    const joined = []
     for (const [index, name] of ['Ada', 'Bea', 'Cia'].entries()) {
-      await director.register({ id, ...guest(index + 1, name) })
+      const result = await director.register({ id, ...guest(index + 1, name) })
+      if (!result.ok || !result.token) throw new Error('register')
+      joined.push(result.token)
     }
-    const started = await director.start({ id, now: 10, playerId: guest(1, 'Ada').playerId })
+    const started = await director.start({ id, now: 10, token: created.token })
     if (!started.ok) throw new Error('start')
+    for (const token of joined) await director.arrive({ id, token, now: 10 })
     expect(started.tournament.rounds).toBe(3)
     expect(started.tournament.byes).toHaveLength(1)
     const byeName = started.tournament.byes[0]?.displayName
@@ -116,7 +124,7 @@ describe('tournament director', () => {
     expect(bye?.points).toBe(1)
     const firstCode = started.tournament.pairings[0]?.roomCode
 
-    const next = await director.read({ id, playerId: guest(1, 'Ada').playerId, now: 10 + TIME_CONTROL_MS.rapid })
+    const next = await director.read({ id, now: 10 + TIME_CONTROL_MS.rapid })
     expect(next.ok && next.tournament.currentRound).toBe(2)
     if (!next.ok) return
     expect(next.tournament.pairings[0]?.roomCode).not.toBe(firstCode)
@@ -126,14 +134,20 @@ describe('tournament director', () => {
 
   it('pairs Swiss winners together in the next round', async () => {
     const { director } = setup()
-    const created = director.create({ format: 'swiss', timeControl: 'blitz', rounds: 2 })
-    if (!created.ok) throw new Error('create')
+    const created = director.create({ playerId: guest(90, 'Organizer').playerId, format: 'swiss', timeControl: 'blitz', rounds: 2 })
+    if (!created.ok || !created.token) throw new Error('create')
     const id = created.tournament.id
-    for (let index = 1; index <= 4; index += 1) await director.register({ id, ...guest(index, `P${index}`) })
-    const started = await director.start({ id, now: 100, playerId: guest(1, 'P1').playerId })
+    const joined = []
+    for (let index = 1; index <= 4; index += 1) {
+      const result = await director.register({ id, ...guest(index, `P${index}`) })
+      if (!result.ok || !result.token) throw new Error('register')
+      joined.push(result.token)
+    }
+    const started = await director.start({ id, now: 100, token: created.token })
     if (!started.ok) throw new Error('start')
+    for (const token of joined) await director.arrive({ id, token, now: 100 })
     const first = started.tournament.pairings.map((game) => [game.whiteName, game.blackName].sort().join(':'))
-    const next = await director.read({ id, playerId: guest(1, 'P1').playerId, now: 100 + TIME_CONTROL_MS.blitz })
+    const next = await director.read({ id, now: 100 + TIME_CONTROL_MS.blitz })
     expect(next.ok && next.tournament.currentRound).toBe(2)
     if (!next.ok) return
     const second = next.tournament.pairings.map((game) => [game.whiteName, game.blackName].sort().join(':'))
@@ -148,8 +162,8 @@ describe('tournament director', () => {
 
   it('rejects a full field, a duplicate guest, a late entry, and a short field', async () => {
     const { director } = setup()
-    const created = director.create({ format: 'round_robin', timeControl: 'bullet' })
-    if (!created.ok) throw new Error('create')
+    const created = director.create({ playerId: guest(90, 'Organizer').playerId, format: 'round_robin', timeControl: 'bullet' })
+    if (!created.ok || !created.token) throw new Error('create')
     const id = created.tournament.id
     for (let index = 1; index <= 100; index += 1) {
       expect((await director.register({ id, ...guest(index, `P${index}`) })).ok).toBe(true)
@@ -159,48 +173,49 @@ describe('tournament director', () => {
     expect(await director.register({ id, playerId: 'nope', displayName: 'Ada' })).toEqual({ ok: false, error: 'bad_request' })
     expect(await director.register({ id, playerId: guest(102, 'Late').playerId, displayName: '   ' })).toEqual({ ok: false, error: 'bad_request' })
 
-    const tiny = director.create({ format: 'swiss', timeControl: 'blitz', rounds: 5 })
-    if (!tiny.ok) throw new Error('create')
-    expect(await director.start({ id: tiny.tournament.id, now: 1 })).toEqual({ ok: false, error: 'bad_request' })
+    const tiny = director.create({ playerId: guest(90, 'Organizer').playerId, format: 'swiss', timeControl: 'blitz', rounds: 5 })
+    if (!tiny.ok || !tiny.token) throw new Error('create')
+    expect(await director.start({ id: tiny.tournament.id, now: 1, token: tiny.token })).toEqual({ ok: false, error: 'bad_request' })
     await director.register({ id: tiny.tournament.id, ...guest(1, 'Ada') })
     await director.register({ id: tiny.tournament.id, ...guest(2, 'Bea') })
-    expect(await director.start({ id: tiny.tournament.id, now: 1 })).toEqual({ ok: false, error: 'bad_request' })
-    const started = await director.start({ id, now: 1 })
+    expect(await director.start({ id: tiny.tournament.id, now: 1, token: tiny.token })).toEqual({ ok: false, error: 'bad_request' })
+    const started = await director.start({ id, now: 1, token: created.token })
     expect(started.ok).toBe(true)
     expect(await director.register({ id, ...guest(103, 'Late') })).toEqual({ ok: false, error: 'conflict' })
-    expect(await director.start({ id, now: 2 })).toEqual({ ok: false, error: 'conflict' })
+    expect(await director.start({ id, now: 2, token: created.token })).toEqual({ ok: false, error: 'conflict' })
   })
 
   it('rejects unknown tournaments, bad requests, and a room that cannot be created', async () => {
     const { director } = setup(() => '!!!!!!')
-    expect(director.create({ format: 'knockout', timeControl: 'blitz' })).toEqual({ ok: false, error: 'bad_request' })
-    expect(director.create({ format: 'swiss', timeControl: 'blitz' })).toEqual({ ok: false, error: 'bad_request' })
+    expect(director.create({ playerId: guest(90, 'Organizer').playerId, format: 'knockout', timeControl: 'blitz' })).toEqual({ ok: false, error: 'bad_request' })
+    expect(director.create({ playerId: guest(90, 'Organizer').playerId, format: 'swiss', timeControl: 'blitz' })).toEqual({ ok: false, error: 'bad_request' })
     expect(await director.register({ id: 'missing', ...guest(1, 'Ada') })).toEqual({ ok: false, error: 'not_found' })
     expect(await director.start({ id: 'missing', now: 1 })).toEqual({ ok: false, error: 'not_found' })
-    expect(await director.read({ id: 'missing', playerId: guest(1, 'Ada').playerId, now: 1 })).toEqual({ ok: false, error: 'not_found' })
+    expect(await director.read({ id: 'missing', now: 1 })).toEqual({ ok: false, error: 'not_found' })
 
-    const created = director.create({ format: 'round_robin', timeControl: 'bullet' })
-    if (!created.ok) throw new Error('create')
+    const created = director.create({ playerId: guest(90, 'Organizer').playerId, format: 'round_robin', timeControl: 'bullet' })
+    if (!created.ok || !created.token) throw new Error('create')
     await director.register({ id: created.tournament.id, ...guest(1, 'Ada') })
     await director.register({ id: created.tournament.id, ...guest(2, 'Bea') })
-    expect(await director.start({ id: created.tournament.id, now: 1 })).toEqual({ ok: false, error: 'unavailable' })
-    const stillOpen = await director.read({ id: created.tournament.id, playerId: guest(1, 'Ada').playerId, now: 1 })
+    expect(await director.start({ id: created.tournament.id, now: 1, token: created.token })).toEqual({ ok: false, error: 'unavailable' })
+    const stillOpen = await director.read({ id: created.tournament.id, now: 1 })
     expect(stillOpen.ok && stillOpen.tournament.status).toBe('registration')
-    expect(await director.read({ id: created.tournament.id, playerId: 'nope', now: 1 })).toEqual({ ok: false, error: 'bad_request' })
+    expect(stillOpen.ok && stillOpen.tournament.you.pin).toBeNull()
   })
 
   it('opens one round when two starts or two reads overlap', async () => {
     const { director } = setup()
-    const created = director.create({ format: 'round_robin', timeControl: 'bullet' })
-    if (!created.ok) throw new Error('create')
+    const created = director.create({ playerId: guest(90, 'Organizer').playerId, format: 'round_robin', timeControl: 'bullet' })
+    if (!created.ok || !created.token) throw new Error('create')
     const id = created.tournament.id
     const ada = guest(1, 'Ada')
     const bea = guest(2, 'Bea')
     const cia = guest(3, 'Cia')
-    await director.register({ id, ...ada })
-    await director.register({ id, ...bea })
-    const first = director.start({ id, now: 1_000, playerId: ada.playerId })
-    const second = director.start({ id, now: 1_000, playerId: ada.playerId })
+    const adaJoined = await director.register({ id, ...ada })
+    const beaJoined = await director.register({ id, ...bea })
+    if (!adaJoined.ok || !adaJoined.token || !beaJoined.ok || !beaJoined.token) throw new Error('register')
+    const first = director.start({ id, now: 1_000, token: created.token })
+    const second = director.start({ id, now: 1_000, token: created.token })
     const late = director.register({ id, ...cia })
     const [startedFirst, startedSecond] = await Promise.all([first, second])
     const results = [startedFirst, startedSecond]
@@ -212,9 +227,11 @@ describe('tournament director', () => {
     expect(started.tournament.registered).toBe(2)
     expect(await late).toEqual({ ok: false, error: 'conflict' })
 
+    await director.arrive({ id, token: adaJoined.token, now: 1_000 })
+    await director.arrive({ id, token: beaJoined.token, now: 1_000 })
     const [left, right] = await Promise.all([
-      director.read({ id, playerId: ada.playerId, now: 1_000 + TIME_CONTROL_MS.bullet }),
-      director.read({ id, playerId: bea.playerId, now: 1_000 + TIME_CONTROL_MS.bullet }),
+      director.read({ id, now: 1_000 + TIME_CONTROL_MS.bullet }),
+      director.read({ id, now: 1_000 + TIME_CONTROL_MS.bullet }),
     ])
     expect(left.ok && right.ok).toBe(true)
     if (!left.ok || !right.ok) return

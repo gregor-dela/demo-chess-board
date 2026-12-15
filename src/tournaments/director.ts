@@ -16,7 +16,7 @@ export type TimeControlId = keyof typeof TIME_CONTROL_MS
 export type TournamentFormat = 'round_robin' | 'swiss'
 export type TournamentStatus = 'registration' | 'running' | 'done'
 export type GameResult = 'white' | 'black' | 'draw'
-export type TournamentError = 'bad_request' | 'not_found' | 'full' | 'conflict' | 'unavailable'
+export type TournamentError = 'bad_request' | 'not_found' | 'full' | 'conflict' | 'unavailable' | 'forbidden'
 
 export interface TournamentPairingView {
   round: number
@@ -55,7 +55,7 @@ export interface TournamentView {
 }
 
 export type TournamentResponse =
-  | { ok: true; tournament: TournamentView }
+  | { ok: true; tournament: TournamentView; token?: string }
   | { ok: false; error: TournamentError }
 
 interface Seat {
@@ -71,6 +71,8 @@ interface Match {
   roomCode: string
   pin: string
   result: GameResult | null
+  whiteOpened: boolean
+  blackOpened: boolean
 }
 
 interface Tournament {
@@ -84,6 +86,10 @@ interface Tournament {
   players: Seat[]
   matches: Match[]
   byes: { round: number; playerId: string }[]
+  creatorId: string
+  creatorToken: string
+  organizers: Set<string>
+  credentials: Map<string, string>
 }
 
 function isFormat(value: string): value is TournamentFormat {
@@ -111,6 +117,8 @@ function nameOf(names: ReadonlyMap<string, string>, id: string): string {
   return names.get(id) ?? ''
 }
 
+const DEFAULT_MAX_QUEUES = 64
+
 export class TournamentDirector {
   private readonly tournaments = new Map<string, Tournament>()
   private readonly tails = new Map<string, Promise<void>>()
@@ -118,23 +126,51 @@ export class TournamentDirector {
   constructor(
     private readonly rooms: RoomService,
     private readonly createId: () => string = () => crypto.randomUUID(),
+    private readonly options: { maxQueues?: number; createToken?: () => string } = {},
   ) {}
 
+  private token(): string {
+    return this.options.createToken ? this.options.createToken() : crypto.randomUUID()
+  }
+
   private queued(id: string, run: () => Promise<TournamentResponse>): Promise<TournamentResponse> {
+    if (!this.tails.has(id) && this.tails.size >= (this.options.maxQueues ?? DEFAULT_MAX_QUEUES)) {
+      return Promise.resolve({ ok: false, error: 'unavailable' })
+    }
     const previous = this.tails.get(id) ?? Promise.resolve()
-    const next = previous.then(run, run)
+    const next = previous.then(async () => {
+      try {
+        return await run()
+      } finally {
+        if (!this.tournaments.has(id)) this.tails.delete(id)
+      }
+    })
     this.tails.set(id, next.then(() => undefined, () => undefined))
     return next
   }
 
-  create(input: { format: string; timeControl: string; rounds?: number }): TournamentResponse {
-    if (!isFormat(input.format) || !isTimeControl(input.timeControl)) return { ok: false, error: 'bad_request' }
+  private actor(tournament: Tournament, token: string | undefined): string | null {
+    if (!token) return null
+    return tournament.credentials.get(token) ?? null
+  }
+
+  create(input: { format: string; timeControl: string; rounds?: number; playerId?: string }): TournamentResponse {
+    if (!isFormat(input.format) || !isTimeControl(input.timeControl) || !input.playerId) {
+      return { ok: false, error: 'bad_request' }
+    }
+    let creatorId = ''
+    try {
+      creatorId = createAnonymousPlayer(input.playerId).id
+    } catch {
+      return { ok: false, error: 'bad_request' }
+    }
     if (input.format === 'swiss') {
       const rounds = input.rounds
       if (rounds === undefined || !Number.isInteger(rounds) || rounds < 1 || rounds >= OPEN_TOURNAMENT_CAPACITY) {
         return { ok: false, error: 'bad_request' }
       }
     }
+    const creatorToken = this.token()
     const tournament: Tournament = {
       id: this.createId(),
       name: OPEN_TOURNAMENT_NAME,
@@ -146,9 +182,13 @@ export class TournamentDirector {
       players: [],
       matches: [],
       byes: [],
+      creatorId,
+      creatorToken,
+      organizers: new Set([creatorId]),
+      credentials: new Map([[creatorToken, creatorId]]),
     }
     this.tournaments.set(tournament.id, tournament)
-    return { ok: true, tournament: this.toView(tournament, '') }
+    return { ok: true, tournament: this.toView(tournament, ''), token: creatorToken }
   }
 
   register(input: { id: string; playerId: string; displayName: string }): Promise<TournamentResponse> {
@@ -161,33 +201,65 @@ export class TournamentDirector {
       if (tournament.players.some((player) => player.id === guest.id)) return { ok: false, error: 'conflict' }
       if (tournament.players.length >= OPEN_TOURNAMENT_CAPACITY) return { ok: false, error: 'full' }
       tournament.players.push({ id: guest.id, displayName: guest.displayName, seed: tournament.players.length })
-      return { ok: true, tournament: this.toView(tournament, guest.id) }
+      const token = this.token()
+      tournament.credentials.set(token, guest.id)
+      return { ok: true, tournament: this.toView(tournament, guest.id), token }
     })
   }
 
-  start(input: { id: string; now: number; playerId?: string }): Promise<TournamentResponse> {
+  authorize(input: { id: string; token: string; playerId: string }): Promise<TournamentResponse> {
     return this.queued(input.id, async () => {
       const tournament = this.tournaments.get(input.id)
       if (!tournament) return { ok: false, error: 'not_found' }
+      if (input.token !== tournament.creatorToken) return { ok: false, error: 'forbidden' }
+      if (!tournament.players.some((player) => player.id === input.playerId)) return { ok: false, error: 'bad_request' }
+      tournament.organizers.add(input.playerId)
+      return { ok: true, tournament: this.toView(tournament, input.playerId) }
+    })
+  }
+
+  start(input: { id: string; now: number; token?: string }): Promise<TournamentResponse> {
+    return this.queued(input.id, async () => {
+      const tournament = this.tournaments.get(input.id)
+      if (!tournament) return { ok: false, error: 'not_found' }
+      const actor = this.actor(tournament, input.token)
+      if (!actor || !tournament.organizers.has(actor)) return { ok: false, error: 'forbidden' }
       if (tournament.status !== 'registration') return { ok: false, error: 'conflict' }
       const limit = maxRounds(tournament.players.length)
       const rounds = tournament.format === 'round_robin' ? limit : tournament.rounds
       if (rounds < 1 || rounds > limit) return { ok: false, error: 'bad_request' }
-      const opened = await this.openRound(tournament, 1, input.now)
-      if (!opened) return { ok: false, error: 'unavailable' }
+      const outcome = await this.openRound(tournament, 1, input.now)
+      if (outcome !== 'opened') return { ok: false, error: 'unavailable' }
       tournament.rounds = rounds
       tournament.status = 'running'
-      return { ok: true, tournament: this.toView(tournament, input.playerId ?? '') }
+      return { ok: true, tournament: this.toView(tournament, actor) }
     })
   }
 
-  read(input: { id: string; playerId: string; now: number }): Promise<TournamentResponse> {
-    if (!guestFrom(input.playerId, 'Guest')) return Promise.resolve({ ok: false, error: 'bad_request' })
+  read(input: { id: string; now: number; token?: string }): Promise<TournamentResponse> {
     return this.queued(input.id, async () => {
       const tournament = this.tournaments.get(input.id)
       if (!tournament) return { ok: false, error: 'not_found' }
       await this.sync(tournament, input.now)
-      return { ok: true, tournament: this.toView(tournament, input.playerId) }
+      return { ok: true, tournament: this.toView(tournament, this.actor(tournament, input.token) ?? '') }
+    })
+  }
+
+  arrive(input: { id: string; token: string; now: number }): Promise<TournamentResponse> {
+    return this.queued(input.id, async () => {
+      const tournament = this.tournaments.get(input.id)
+      if (!tournament) return { ok: false, error: 'not_found' }
+      const actor = this.actor(tournament, input.token)
+      if (!actor) return { ok: false, error: 'forbidden' }
+      const match = tournament.matches.find((item) => (
+        item.round === tournament.currentRound && (item.whiteId === actor || item.blackId === actor)
+      ))
+      if (match && match.result === null) {
+        if (match.whiteId === actor) match.whiteOpened = true
+        if (match.blackId === actor) match.blackOpened = true
+        if (match.whiteOpened && match.blackOpened) await this.rooms.releaseClock(match.roomCode, input.now)
+      }
+      return { ok: true, tournament: this.toView(tournament, actor) }
     })
   }
 
@@ -218,14 +290,14 @@ export class TournamentDirector {
     return swissRound(this.swissPlayers(tournament))
   }
 
-  private async openRound(tournament: Tournament, round: number, now: number): Promise<boolean> {
-    if (tournament.matches.some((match) => match.round === round)) return true
+  private async openRound(tournament: Tournament, round: number, now: number): Promise<'opened' | 'done' | 'failed'> {
+    if (tournament.matches.some((match) => match.round === round)) return 'opened'
     const pairing = this.pairingFor(tournament, round)
-    if (!pairing) return false
+    if (!pairing) return 'done'
     const matches: Match[] = []
     for (const game of pairing.games) {
       const created = await this.rooms.create({ now, timeControlMs: TIME_CONTROL_MS[tournament.timeControl] })
-      if (!created.ok || created.outcome !== 'created') return false
+      if (!created.ok || created.outcome !== 'created') return 'failed'
       const white = await this.rooms.join({
         code: created.view.code,
         pin: created.pin,
@@ -238,7 +310,9 @@ export class TournamentDirector {
         playerId: game.blackId,
         now,
       })
-      if (!white.ok || !black.ok) return false
+      if (!white.ok || !black.ok) return 'failed'
+      const held = await this.rooms.holdClock(created.view.code)
+      if (!held) return 'failed'
       matches.push({
         round,
         whiteId: game.whiteId,
@@ -246,12 +320,14 @@ export class TournamentDirector {
         roomCode: created.view.code,
         pin: created.pin,
         result: null,
+        whiteOpened: false,
+        blackOpened: false,
       })
     }
     tournament.matches.push(...matches)
     if (pairing.byeId) tournament.byes.push({ round, playerId: pairing.byeId })
     tournament.currentRound = round
-    return true
+    return 'opened'
   }
 
   private roundComplete(tournament: Tournament, round: number): boolean {
@@ -274,7 +350,11 @@ export class TournamentDirector {
         break
       }
       const opened = await this.openRound(tournament, tournament.currentRound + 1, now)
-      if (!opened) break
+      if (opened === 'done') {
+        tournament.status = 'done'
+        break
+      }
+      if (opened !== 'opened') break
     }
   }
 

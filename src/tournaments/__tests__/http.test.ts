@@ -25,7 +25,7 @@ describe('tournament http', () => {
     const created = await handleTournamentHttp({
       method: 'POST',
       url: '/api/tournaments',
-      body: { format: 'round_robin', timeControl: 'bullet' },
+      body: { format: 'round_robin', timeControl: 'bullet', playerId: ada.playerId },
     }, service, 1_000)
     expect(created.status).toBe(201)
     expect(created.body).toMatchObject({

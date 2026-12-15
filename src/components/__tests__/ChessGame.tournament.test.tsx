@@ -20,8 +20,11 @@ describe('ChessGame tournament', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       const body = init?.body ? JSON.parse(String(init.body)) as unknown : undefined
+      const headers = init?.headers && !(init.headers instanceof Headers) && !Array.isArray(init.headers)
+        ? init.headers
+        : undefined
       const result = url.includes('/api/tournaments')
-        ? await handleTournamentHttp({ method: init?.method, url, body }, director, 1_000)
+        ? await handleTournamentHttp({ method: init?.method, url, body, headers }, director, 1_000)
         : await handleRoomHttp({ method: init?.method, url, body }, rooms, 1_000)
       return new Response(JSON.stringify(result.body), { status: result.status })
     }))

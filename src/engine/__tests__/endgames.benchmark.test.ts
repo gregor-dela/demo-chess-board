@@ -2,8 +2,11 @@ import { expect, test } from 'vitest'
 import { getPiece, NO_CASTLING_RIGHTS, parseFen, position } from '../../test/chessTestUtils'
 import { generatePositionKey } from '../../utils/chessUtils'
 import { findKingPosition, getValidMoves, isKingInCheck } from '../../utils/moveValidation'
-import { advance, defend, EASY_MEDIUM, endgames, fen, play, playEasyMedium, result, SETTINGS } from './endgames'
+import { advance, defend, EASY_MEDIUM, endgames, fen, MEDIUM, play, playIterative, RESISTANCE, result, SETTINGS } from './endgames'
 import { proveWins } from './endgameProof'
+
+let rookProof: ReturnType<typeof proveWins> | undefined
+const rookDistance = () => rookProof ??= proveWins('rook')
 
 for (const piece of ['queen', 'rook'] as const) {
   test(`starts 100 distinct, legal ${piece} wins with the stronger side to move`, () => {
@@ -36,7 +39,7 @@ for (const piece of ['queen', 'rook'] as const) {
   })
 
   test.runIf(import.meta.env.MODE === 'benchmark')(`proves every ${piece} start against all legal replies`, () => {
-    const mateIn = proveWins(piece)
+    const mateIn = piece === 'rook' ? rookDistance() : proveWins(piece)
     const symbol = piece === 'queen' ? 'q' : 'r'
     expect(mateIn(parseFen(`K7/7${symbol}/1k6/8/8/8/8/8 b - - 0 1`).board, 'black')).toBe(1)
     // Neither an already checked defender nor two bare kings are a valid start.
@@ -51,21 +54,29 @@ for (const piece of ['queen', 'rook'] as const) {
   })
 
   test.runIf(import.meta.env.MODE === 'benchmark').each([
-    { settings: SETTINGS, run: play },
-    { settings: EASY_MEDIUM, run: playEasyMedium },
-  ])(`converts every ${piece} win at depth $settings.depth`, async ({ settings, run }) => {
+    { settings: SETTINGS, method: 'direct' },
+    { settings: EASY_MEDIUM, method: 'iterative' },
+    { settings: MEDIUM, method: 'iterative' },
+    ...(piece === 'rook' ? [{ settings: RESISTANCE, method: 'longest defense' }] : []),
+  ])(`converts every ${piece} win at depth $settings.depth ($method)`, async ({ settings }) => {
     const games = endgames(piece)
     const counts = { win: 0, draw: 0, loss: 0 }
     let longestWin = 0
     let totalPlies = 0
     for (const [index, start] of games.entries()) {
       const seed = Math.imul(index + 1, 0x9e3779b9) >>> 0
-      const final = await run(start, seed)
+      const final = 'deadlineMs' in settings
+        ? play(start, seed)
+        : await playIterative(start, seed, settings, undefined, 'defense' in settings ? rookDistance() : undefined)
       totalPlies += final.moveHistory.length
       const outcome = result(final, start.currentPlayer)
       counts[outcome]++
       if (outcome === 'win') {
         longestWin = Math.max(longestWin, final.moveHistory.length)
+        if ('defense' in settings) {
+          const moves = rookDistance()(start.board, start.currentPlayer)
+          expect(final.moveHistory.length, fen(start)).toBe(2 * moves - 1)
+        }
       } else {
         const moves = final.moveHistory.map(m => m.from + m.to).join(' ')
         console.log('ENDGAME_MISS=' + JSON.stringify({
@@ -137,6 +148,14 @@ test.each([
   const start = endgames(piece)[game - 1]
   expect(fen(start)).toBe(initial)
   // Keep the regression independent of CI load. The opt-in benchmark uses the real clock.
-  const final = await playEasyMedium(start, Math.imul(game, 0x9e3779b9) >>> 0, { now: () => 0 })
+  const final = await playIterative(start, Math.imul(game, 0x9e3779b9) >>> 0, EASY_MEDIUM, { now: () => 0 })
   expect(result(final, start.currentPlayer)).toBe('win')
 })
+
+test.each([3, 24])('Medium wins rook game %i against longest resistance within the proven distance', async game => {
+  const start = endgames('rook')[game - 1]
+  const distance = rookDistance()
+  const final = await playIterative(start, 0, RESISTANCE, { now: () => 0 }, distance)
+  expect(result(final, start.currentPlayer)).toBe('win')
+  expect(final.moveHistory.length).toBe(2 * distance(start.board, start.currentPlayer) - 1)
+}, 15000)

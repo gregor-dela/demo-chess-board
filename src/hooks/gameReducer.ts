@@ -60,6 +60,7 @@ export const initialGameState: GameState = seedPositionCounts({
   aiRevision: 0,
   aiError: null,
   boardTheme: DEFAULT_BOARD_THEME,
+  pieceSet: 'unicode',
   premove: null,
   premoveNotice: null
 })
@@ -286,8 +287,13 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     }
 
     case 'RESET_GAME':
-      // Nova igra obdrži izbrano barvno temo plošče (uporabniška nastavitev) in poveča AI revizijo.
-      return { ...initialGameState, boardTheme: state.boardTheme, aiRevision: state.aiRevision + 1 }
+      // Nova igra obdrži izbrano barvno temo plošče in videz figur.
+      return {
+        ...initialGameState,
+        boardTheme: state.boardTheme,
+        pieceSet: state.pieceSet,
+        aiRevision: state.aiRevision + 1,
+      }
 
     case 'TOGGLE_ORIENTATION': {
       const next = state.orientation === 'whiteBottom' ? 'blackBottom' : 'whiteBottom'
@@ -365,6 +371,8 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       if (state.pendingPromotion) return state
       return advanceAiRevision(state, state)
     }
+    case 'SET_PIECE_SET':
+      return { ...state, pieceSet: action.pieceSet }
     case 'SET_BOARD_THEME':
       return {
         ...state,

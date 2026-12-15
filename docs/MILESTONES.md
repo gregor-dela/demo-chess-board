@@ -39,7 +39,7 @@ _Vsebuje predhodne opravke: CODE_SMELLS (popravki), UX izboljšave, refactor eng
 
 Igralec lahko izbira stran, težavnost in slog računalnika. Med igro lahko zamenja temo šahovnice in komplet figur, pregleda zgodovino potez in spremlja iskanje računalnika.
 
-V 1.0 vključujemo figure Unicode in SVG. V [preizkusu končnic](qa/endgames.md) je računalnik po popravku na globinah 2 in 3 proti opisani obrambi na vsaki globini zmagal v 100 partijah s kraljico in 100 s trdnjavo. Rezultati ne zagotavljajo zmage proti optimalni obrambi. Odločitev o bazi končnic zabeležimo v [#67](https://github.com/gregor-dela/demo-chess-board/issues/67). [Naloga #9](https://github.com/gregor-dela/demo-chess-board/issues/9) ostaja izhodišče za morebitno nadaljnje delo.
+V 1.0 vključujemo figure Unicode in SVG. Za končnico s trdnjavo proti osamljenemu kralju brez pravic do rokade pogon ob prvi uporabi izračuna lokalno tabelo razdalj do mata. V [preizkusu na težavnosti Medium](qa/endgames.md#trdnjava-proti-najdaljši-obrambi) je proti najdaljši obrambi dobil vseh 100 partij. Pred popravkom je v 28 partijah remiziral. Za končnico s kraljico zadošča dosedanje iskanje v vseh preizkušenih položajih.
 
 ### Preverjanja pred objavo
 
@@ -47,7 +47,7 @@ V [#67](https://github.com/gregor-dela/demo-chess-board/issues/67) zbiramo dokaz
 
 | Področje | Merilo | Naloga |
 | --- | --- | --- |
-| Končnice | Na kandidatu ponoviti 200 partij na vsaki od globin 2 in 3. Zabeležiti in odpraviti izgubljene zmage. | [#68](https://github.com/gregor-dela/demo-chess-board/issues/68) |
+| Končnice | Ponoviti po 100 partij s kraljico in trdnjavo na Easy-Medium, Medium in pri neposrednem iskanju na globini 3 ter 100 s trdnjavo proti najdaljši obrambi. Zabeležiti in odpraviti izgubljene zmage. | [#68](https://github.com/gregor-dela/demo-chess-board/issues/68) |
 | Videz figur | Preklop med Unicode in SVG s tipkovnico ohrani položaj, igralca na potezi in temo. | [#69](https://github.com/gregor-dela/demo-chess-board/issues/69) |
 | Brskalniki | Preveriti namizne Chrome, Firefox in Safari, Safari na iOS ter Chrome na Androidu. Zapisati [različice in naprave](qa/browsers.md). | [#70](https://github.com/gregor-dela/demo-chess-board/issues/70) |
 | Igranje | Preveriti [oba načina, posebne poteze, zgodovino in ponastavitev med iskanjem](qa/gameplay.md). | [#71](https://github.com/gregor-dela/demo-chess-board/issues/71) |

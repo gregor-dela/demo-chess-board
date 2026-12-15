@@ -1,5 +1,7 @@
 # Končnici s kraljico in trdnjavo proti kralju
 
+## Prvotni preizkus
+
 Za [#68](https://github.com/gregor-dela/demo-chess-board/issues/68) smo 15. decembra 2026
 preverili commit `35926f249725d3169121aad31f1eb79eb8218c15` z Node.js 24.19.0 in Vitest 1.6.1.
 Igralni pogon je ostal enak kot v `5a86a09`. V vsaki skupini je računalnik igral
@@ -56,35 +58,78 @@ V [ločeni meritvi na `836f67a`](https://github.com/gregor-dela/demo-chess-board
 smo na Node.js 26.15.0 prek `computeBestMoveProgress` pri vsaki potezi
 dokončali vse tri iteracije. Pri isti obrambi in enakih časovnih nastavitvah
 je računalnik s kraljico zmagal v 100 partijah (1520 polpotez, najdaljša 43)
-in s trdnjavo v 100 partijah (2564 polpotez, najdaljša 65). Za ponovitev
-v ločeni kopiji v [nastavitvah preizkusa](../../src/engine/__tests__/endgames.ts)
-spremenimo `EASY_MEDIUM.depth` z 2 na 3 in spodnjemu ukazu dodamo
-`-t 'depth 3'`. Izid s poljem `moveTimeMs` pripada postopnemu poglabljanju,
-izid s poljem `deadlineMs` pa neposrednemu klicu.
+in s trdnjavo v 100 partijah (2564 polpotez, najdaljša 65).
 
 V dodatnih 100 partijah s trdnjavo je branilec poiskal takojšnji remi,
 sicer pa je med zakonitimi odgovori izbral tistega z največjo razdaljo
 do mata po retrogradni analizi. Pri izenačenju je izbral prvo ciljno
 polje po abecedi. Napadalec ni imel dostopa do analize. Dosegel je
-**72 zmag, 28 remijev po pravilu 50 potez in 0 porazov**. V [#76](https://github.com/gregor-dela/demo-chess-board/issues/76)
-ostaja odprta odločitev o tej omejitvi. Meritve ponovimo na končnem kandidatu.
+**72 zmag, 28 remijev po pravilu 50 potez in 0 porazov**.
+
+## Trdnjava proti najdaljši obrambi
+
+Na `528004f` smo ponovili vseh 28 remijev. Pri težavnosti Medium je
+računalnik po [popravku](../../src/engine/rookEndgame.ts) na `2a0a3e8`
+zmagal v vseh 100 partijah proti isti obrambi. V vsaki je matiral v
+natanko toliko polpotezah, kot jih za začetni položaj napove neodvisni
+izračun ob optimalni igri. Najdaljša partija je trajala 29 polpotez.
+
+Za izdajo 1.0 smo izbrali lokalno tabelo samo za kralja s trdnjavo proti
+kralju brez pravic do rokade. Pogon jo izračuna ob prvi uporabi. Zrcaljenje
+šahovnice in skupen zapis za obe barvi zmanjšata velikost shranjenih
+razdalj na 128 KiB. Prekinjenega izračuna ne shrani. V mirnem položaju
+na koncu iskanja upošteva še preostale polpoteze do remija. Zgodovino
+ponovitev upošteva iskanje do te meje, sama tabela pozna le razporeditev
+figur in stran na potezi. Za kraljico ostane dosedanje iskanje.
+
+Rezultati z Node.js 26.15.0 za isti vzorec 100 začetnih položajev na
+končnico. Vsaka vrstica predstavlja 100 zmag brez remijev ali porazov.
+Pri obeh težavnostih uporabimo uravnotežen slog in nastavitev 1200 ms.
+Vsaka poteza mora doseči zahtevano globino.
+
+| Končnica | Iskanje | Obramba | Skupaj polpotez | Najdaljša partija v polpotezah |
+| --- | --- | --- | ---: | ---: |
+| KQK | Neposredno, globina 3 | Osnovna | 1542 | 37 |
+| KQK | Easy-Medium, globina 2 | Osnovna | 1468 | 35 |
+| KQK | Medium, globina 3 | Osnovna | 1520 | 43 |
+| KRK | Neposredno, globina 3 | Osnovna | 1274 | 25 |
+| KRK | Easy-Medium, globina 2 | Osnovna | 1276 | 25 |
+| KRK | Medium, globina 3 | Osnovna | 1276 | 25 |
+| KRK | Medium, globina 3 | Najdaljša | 1856 | 29 |
+
+[Ločen preizkus](../../src/engine/__tests__/rookEndgame.test.ts) primerja
+tabelo z neodvisnim izračunom brez zrcaljenja in z zakonitimi odgovori iz
+aplikacije. Rezultati se ujemajo v vseh 175.168 položajih z napadalcem
+na potezi in 223.944 z branilcem na potezi za belo trdnjavo. Črno trdnjavo
+preverjamo tudi v polovici partij. Meritev ponovimo na končnem kandidatu.
 
 ## Ponovitev
 
 Po `npm ci` iz korenske mape zaženemo
 
 ```sh
-npm test -- --run --mode benchmark --environment node --minWorkers=1 --maxWorkers=1 endgames.benchmark.test.ts
+npm test -- --run --mode benchmark --environment node --minWorkers=1 --maxWorkers=1 endgames.benchmark.test.ts rookEndgame.test.ts
 ```
 
 [Preizkus](../../src/engine/__tests__/endgames.benchmark.test.ts) izpiše razpon
 dolžin prisilnega mata (`ENDGAME_PROOF`) in izide (`ENDGAME_RESULT`).
 Za vsako izgubljeno zmago izpiše `ENDGAME_MISS` z začetnim FEN, semenom
 obrambe, nastavitvami, vsemi potezami v koordinatnem zapisu, izidom, statusom
-in števcem polpotez. Celotno vrstico shranimo za regresijski test. Vsaka od štirih
-skupin uspe le s 100 zmagami. Ob običajnem zagonu Vitest preveri vzorce,
-pravila igre in dve prej remizirani partiji na globini 2 (KQK št. 3 z belimi
-in KRK št. 10 s črnimi). Pri teh dveh testih ura iskalnika miruje.
+in števcem polpotez. Celotno vrstico shranimo za regresijski test. Vsaka od sedmih
+skupin uspe le s 100 zmagami. Za najdaljšo obrambo dodamo zgornjemu
+ukazu `-t 'longest defense'`. Ob običajnem zagonu Vitest preveri vzorce,
+pravila igre in štiri prej remizirane partije. Na globini 2 sta to KQK št. 3
+in KRK št. 10, na globini 3 pa KRK št. 3 in št. 24 proti najdaljši obrambi.
+Pri teh štirih testih ura iskalnika miruje.
+
+Za ponovitev 28 remijev v ločeni čisti kopiji commita `528004f` po
+`npm ci` prenesemo samo datoteki preizkusa. Pričakujemo neuspešen test
+in 28 vrstic `ENDGAME_MISS` v datoteki `rook-before.local`.
+
+```sh
+git restore --source=f581eb0 -- src/engine/__tests__/endgames.ts src/engine/__tests__/endgames.benchmark.test.ts
+npm test -- --run --mode benchmark --environment node --minWorkers=1 --maxWorkers=1 endgames.benchmark.test.ts -t 'longest defense' > rook-before.local 2>&1
+```
 
 Za ponovitev vseh 114 remijev v ločeni čisti kopiji commita `f4ed2f3` po
 `npm ci` prenesemo samo preizkuse in pomožne funkcije iz popravka. Spodnji

@@ -67,6 +67,10 @@ const GameControls: React.FC<GameControlsProps> = ({
   onSetBoardTheme,
   onRetryAI,
   onCancelPremove,
+  onOpenPgn,
+  onSavePgn,
+  onExportArchive,
+  pgnNotice,
 }) => {
   const [showResetDialog, setShowResetDialog] = useState(false)
   const statusCopy = getStatusCopy(gameState)
@@ -146,6 +150,33 @@ const GameControls: React.FC<GameControlsProps> = ({
           <p>{statusCopy.description}</p>
         </div>
       </section>
+
+      {(onOpenPgn || onSavePgn || onExportArchive) && (
+        <section className="control-card" aria-labelledby="pgn-file-title">
+          <p className="control-card__eyebrow">Local file</p>
+          <h2 id="pgn-file-title" className="control-section-title">PGN file</h2>
+          <div className="control-button-stack">
+            {onOpenPgn && (
+              <button type="button" onClick={onOpenPgn} className="control-button control-button--secondary">
+                Open PGN
+              </button>
+            )}
+            {onSavePgn && (
+              <button type="button" onClick={onSavePgn} className="control-button control-button--secondary">
+                Save PGN
+              </button>
+            )}
+            {onExportArchive && (
+              <button type="button" onClick={onExportArchive} className="control-button control-button--secondary">
+                Export archive
+              </button>
+            )}
+          </div>
+          {pgnNotice && (
+            <p role="status" data-pgn-code={pgnNotice.code}>{pgnNotice.text}</p>
+          )}
+        </section>
+      )}
 
       {(gameState.premove || gameState.premoveNotice) && (
         <section className="control-card control-card--premove" aria-labelledby="premove-title">

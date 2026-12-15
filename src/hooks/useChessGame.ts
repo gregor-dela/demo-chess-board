@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BoardTheme, GameState, MovePreview } from '../types/chess'
 import { resetAIClient } from '../engine/aiClient'
 import { initialGameState } from './gameReducer'
@@ -6,6 +6,8 @@ import { useGameState } from './useGameState'
 import { usePieceHandlers } from './usePieceHandlers'
 import { useUndoRedo } from './useUndoRedo'
 import { useAIManager } from './useAIManager'
+import { usePgnActions } from './usePgnActions'
+import { createBrowserFilePort, FilePort, isTauriRuntime } from '../shell/files'
 
 export { initialGameState }
 
@@ -14,8 +16,27 @@ export { initialGameState }
  * `useGameState`, `usePieceHandlers`, `useUndoRedo`, `useAIManager`.
  * Tu ostanejo le še tanki `dispatch` ovoji za akcije, ki ne sodijo v nobenega od njih.
  */
-export const useChessGame = (initialState: GameState = initialGameState) => {
+export const useChessGame = (
+  initialState: GameState = initialGameState,
+  filePort?: FilePort,
+  menuSubscribe?: (handler: (id: string) => void) => () => void,
+) => {
   const { gameState, dispatch } = useGameState(initialState)
+  const [desktopPort, setDesktopPort] = useState<FilePort | null>(null)
+  useEffect(() => {
+    if (filePort || !isTauriRuntime()) return undefined
+    let cancelled = false
+    void import('../shell/tauriPort').then((mod) => {
+      if (!cancelled) setDesktopPort(mod.tauriFilePort())
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [filePort])
+  const port = useMemo(
+    () => filePort ?? desktopPort ?? createBrowserFilePort(document),
+    [desktopPort, filePort],
+  )
   const { requestAiMove, bumpAiVersion } = useAIManager(gameState, dispatch)
   const { handleSquareClick, handlePieceDrop, handleDeselect } = usePieceHandlers(dispatch)
   const { undoMove, redoMove, canUndo, canRedo } = useUndoRedo(gameState, dispatch, bumpAiVersion)
@@ -79,6 +100,19 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     dispatch({ type: 'RETRY_AI' })
   }, [bumpAiVersion, dispatch])
 
+  const beforeLoad = useCallback(() => {
+    bumpAiVersion()
+    resetAIClient()
+  }, [bumpAiVersion])
+
+  const { openPgn, savePgn, exportArchive, pgnNotice } = usePgnActions(
+    gameState,
+    dispatch,
+    port,
+    menuSubscribe,
+    beforeLoad,
+  )
+
   return {
     gameState,
     previewMove,
@@ -100,5 +134,9 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     setBoardTheme,
     retryAI,
     requestAiMove,
+    openPgn,
+    savePgn,
+    exportArchive,
+    pgnNotice,
   }
 }

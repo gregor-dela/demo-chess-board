@@ -5,12 +5,15 @@ import { useChessGame } from '../hooks/useChessGame'
 
 import PromotionDialog from './PromotionDialog'
 import type { GameState } from '../types/chess'
+import type { FilePort } from '../shell/files'
 
 interface ChessGameProps {
   initialState?: GameState
+  filePort?: FilePort
+  menuSubscribe?: (handler: (id: string) => void) => () => void
 }
 
-const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
+const ChessGame: React.FC<ChessGameProps> = ({ initialState, filePort, menuSubscribe }) => {
   const {
     gameState,
     previewMove,
@@ -29,7 +32,11 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
     setPreviewMove,
     setBoardTheme,
     retryAI,
-  } = useChessGame(initialState)
+    openPgn,
+    savePgn,
+    exportArchive,
+    pgnNotice,
+  } = useChessGame(initialState, filePort, menuSubscribe)
 
   return (
     <div className="game-layout">
@@ -55,6 +62,10 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
           onSetBoardTheme={setBoardTheme}
           onRetryAI={retryAI}
           onCancelPremove={cancelPremove}
+          onOpenPgn={() => { void openPgn() }}
+          onSavePgn={() => { void savePgn() }}
+          onExportArchive={() => { void exportArchive() }}
+          pgnNotice={pgnNotice}
         />
       </div>
 

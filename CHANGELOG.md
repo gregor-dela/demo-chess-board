@@ -16,6 +16,13 @@ igra proti računalniku z belimi ali črnimi figurami.
   proti računalniku upoštevata tudi njegov odgovor.
 - Računalnik med iskanjem prikazuje globino, oceno in pričakovano nadaljevanje.
   Če se iskanje prekine z napako, ga lahko ponovite brez izgube partije.
+- Izbirate lahko med figurami Unicode in SVG. Ponastavitev igre ohrani
+  izbrani komplet figur in barvno temo.
+- Pri veliki povečavi lahko v pogovornem oknu za promocijo dosežete vse
+  gumbe. V WebKitu se fokus ob ponastavitvi premakne na potrditev.
+- Pri razvrščanju potez računalnik preverja šah brez kopiranja šahovnice.
+  Dodali smo [preizkuse končnic](docs/qa/endgames.md), [igranja](docs/qa/gameplay.md)
+  in [brskalnikov](docs/qa/browsers.md) ter posodobili podatke Browserslist.
 
 [Preverjanja pred objavo](https://github.com/gregor-dela/demo-chess-board/issues/67)
 

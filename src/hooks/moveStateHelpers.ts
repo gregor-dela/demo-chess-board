@@ -14,6 +14,28 @@ import {
 import { generateAlgebraicNotation } from '../utils/notation'
 import { computeGameStatus, isEnPassantMove, getValidMoves } from '../utils/moveValidation'
 
+/** Zaseje začetno pozicijo v `positionCounts`, da trikratno ponavljanje šteje tudi prvo pozicijo. */
+export const seedPositionCounts = (state: GameState): GameState => {
+  const key = generatePositionKey(
+    state.board,
+    state.currentPlayer,
+    state.castlingRights,
+    state.enPassantTarget
+  )
+
+  if (state.positionCounts?.[key]) {
+    return state
+  }
+
+  return {
+    ...state,
+    positionCounts: {
+      ...(state.positionCounts ?? {}),
+      [key]: state.positionCounts?.[key] ?? 1,
+    },
+  }
+}
+
 /**
  * Zgradi popoln zapis poteze (Move) iz trenutnega stanja in koordinat.
  * Vsebuje vse `prevXxx` vrednosti, potrebne za kasnejši undo.

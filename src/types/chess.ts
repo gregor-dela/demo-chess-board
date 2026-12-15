@@ -12,7 +12,8 @@ export interface EngineMove {
 }
 export type GameStatus = 'active' | 'check' | 'checkmate' | 'stalemate' | 'draw';
 export type BoardOrientation = 'whiteBottom' | 'blackBottom';
-export type GameMode = 'pvp' | 'pvai';
+export type GameMode = 'pvp' | 'pvai' | 'tutorial';
+export type TutorialFeedback = 'incorrect';
 // Barvna tema šahovnice (issue #11).
 export type BoardTheme = 'classic' | 'emerald' | 'ocean' | 'amethyst' | 'slate';
 
@@ -135,6 +136,12 @@ export interface GameState {
   premove: Premove | null;
   // Zadnji dogodek premove za aria-live najavo; null, ko ni nič novega.
   premoveNotice: PremoveNotice | null;
+  // Lekcija 0..8, ali 9 ko so vse lekcije končane.
+  tutorialLesson: number;
+  tutorialTaskIndex: number;
+  tutorialFeedback: TutorialFeedback | null;
+  // Terminalna naloga ostane na plošči, dokler učenec ne nadaljuje.
+  tutorialHold: boolean;
 }
 
 // Component props interfaces
@@ -168,6 +175,11 @@ export interface GameControlsProps {
   onSetBoardTheme: (theme: BoardTheme) => void;
   onRetryAI: () => void;
   onCancelPremove?: () => void;
+  onStartTutorial?: () => void;
+  onContinueLesson?: () => void;
+  onRepeatLesson?: () => void;
+  onExitTutorial?: () => void;
+  onSelectLesson?: (lesson: number) => void;
 }
 
 
@@ -207,5 +219,10 @@ export type GameAction =
   | { type: 'SET_BOARD_THEME'; theme: BoardTheme }
   | { type: 'TOGGLE_ORIENTATION' }
   | { type: 'TOGGLE_MODE' }
-  | { type: 'SET_AI_SETTINGS'; settings: Partial<NonNullable<GameState['aiSettings']>> };
+  | { type: 'SET_AI_SETTINGS'; settings: Partial<NonNullable<GameState['aiSettings']>> }
+  | { type: 'START_TUTORIAL' }
+  | { type: 'EXIT_TUTORIAL' }
+  | { type: 'CONTINUE_LESSON' }
+  | { type: 'REPEAT_LESSON' }
+  | { type: 'SELECT_LESSON'; lesson: number };
   

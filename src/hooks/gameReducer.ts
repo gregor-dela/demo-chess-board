@@ -1,5 +1,5 @@
 import { GameState, GameAction, PendingPromotion, PromotionPiece } from '../types/chess'
-import { createInitialBoard, createInitialCastlingRights, generatePositionKey } from '../utils/chessUtils'
+import { createInitialBoard, createInitialCastlingRights } from '../utils/chessUtils'
 import { getPieceAtSquare } from '../utils/board'
 import { getValidMoves, getPremoveMoves } from '../utils/moveValidation'
 import { DEFAULT_BOARD_THEME } from '../utils/boardThemes'
@@ -9,32 +9,14 @@ import {
   isLegalMoveForTurn,
   isPromotionRank,
   redoTurn,
+  seedPositionCounts,
   undoTurn,
 } from './moveStateHelpers'
 
+export { seedPositionCounts }
+import { reduceLesson } from '../tutorial/session'
+
 export const AI_FAILURE_MESSAGE = 'AI could not finish this turn.'
-
-/** Zaseje začetno pozicijo v `positionCounts`, da trikratno ponavljanje šteje tudi prvo pozicijo. */
-export const seedPositionCounts = (state: GameState): GameState => {
-  const key = generatePositionKey(
-    state.board,
-    state.currentPlayer,
-    state.castlingRights,
-    state.enPassantTarget
-  )
-
-  if (state.positionCounts?.[key]) {
-    return state
-  }
-
-  return {
-    ...state,
-    positionCounts: {
-      ...(state.positionCounts ?? {}),
-      [key]: state.positionCounts?.[key] ?? 1,
-    },
-  }
-}
 
 // Initial game state
 export const initialGameState: GameState = seedPositionCounts({
@@ -61,7 +43,11 @@ export const initialGameState: GameState = seedPositionCounts({
   aiError: null,
   boardTheme: DEFAULT_BOARD_THEME,
   premove: null,
-  premoveNotice: null
+  premoveNotice: null,
+  tutorialLesson: 0,
+  tutorialTaskIndex: 0,
+  tutorialFeedback: null,
+  tutorialHold: false,
 })
 
 /** Ali je aktiven premove način: v pvai, ko je na potezi AI in igra še poteka. */
@@ -99,6 +85,9 @@ const advanceAiRevision = (prev: GameState, next: GameState): GameState => ({
 
 // Game state reducer
 export const gameReducer = (state: GameState, action: GameAction): GameState => {
+  const lesson = reduceLesson(state, action, initialGameState)
+  if (lesson) return lesson
+
   switch (action.type) {
     case 'SELECT_SQUARE': {
       if (state.gameStatus !== 'active' && state.gameStatus !== 'check') {

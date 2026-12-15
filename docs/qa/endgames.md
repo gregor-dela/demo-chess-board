@@ -21,10 +21,35 @@ se je znova končalo z zmago. Število polpotez in najdaljši partiji so ostali
 enaki. Izvajanje datoteke s testi je trajalo 83,51 s, zato meritev ostaja
 ločena od običajnega zagona testov.
 
-Za [izdajo 1.0](https://github.com/gregor-dela/demo-chess-board/issues/67)
-**obdržimo sedanjo hevristiko in odložimo vključitev baze končnic v aplikacijo**.
-Rezultat velja za opisani vzorec in obrambo. Optimalna obramba,
-drugačne globine in časovno omejena igra v brskalniku lahko dajo drugačen izid.
+## Easy-Medium in privzeta globina
+
+Na veji za [izdajo 1.0](https://github.com/gregor-dela/demo-chess-board/issues/67)
+smo 15. decembra 2026 z Node.js 26.15.0 ponovili isti vzorec proti isti obrambi.
+Na globini 2 smo uporabili [iskanje iz aplikacije](../../src/engine/ai.ts)
+(`computeBestMoveProgress`, uravnotežen slog, nastavitev 1200 ms na potezo).
+V prvih osmih polpotezah aplikacija časovni proračun zmanjša na 840 ms.
+Za vsako potezo zahtevamo dokončano drugo iteracijo. Na globini 3 smo
+ohranili prvotni neposredni klic `search`.
+
+| Commit | Globina | Končnica | Zmage | Remiji | Porazi | Najdaljša zmaga v polpotezah |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| `f4ed2f3` | 2 | KQK | 33 | 67 | 0 | 97 |
+| `f4ed2f3` | 2 | KRK | 53 | 47 | 0 | 99 |
+| `159fcd3` | 2 | KQK | 100 | 0 | 0 | 35 |
+| `159fcd3` | 2 | KRK | 100 | 0 | 0 | 81 |
+| `159fcd3` | 3 | KQK | 100 | 0 | 0 | 37 |
+| `159fcd3` | 3 | KRK | 100 | 0 | 0 | 65 |
+
+Vseh 114 remijev je doseglo mejo 100 polpotez. Pri globini 2 se je iskanje
+po tihi potezi napadalca končalo takoj po odgovoru osamljenega kralja.
+Zdaj v teh dveh končnicah preveri še naslednjo potezo napadalca. Pri šahu
+je enako podaljšanje že delovalo. Nastavitev težavnosti in časovna omejitev
+ostaneta enaki. Pri globini 3 sta skupni dolžini ostali 1542 in 2548 polpotez.
+
+Rezultati veljajo za navedeni globini in opisano obrambo. Proti najtrdovratnejši
+obrambi ali na drugih težavnostih lahko računalnik še vedno remizira. Pred
+odločitvijo o bazi končnic v [#67](https://github.com/gregor-dela/demo-chess-board/issues/67)
+ponovimo preverjanje na končnem kandidatu.
 
 ## Ponovitev
 
@@ -38,9 +63,20 @@ npm test -- --run --mode benchmark --environment node --minWorkers=1 --maxWorker
 dolžin prisilnega mata (`ENDGAME_PROOF`) in izide (`ENDGAME_RESULT`).
 Za vsako izgubljeno zmago izpiše `ENDGAME_MISS` z začetnim FEN, semenom
 obrambe, nastavitvami, vsemi potezami v koordinatnem zapisu, izidom, statusom
-in števcem polpotez. Celotno vrstico shranimo za regresijski test. Skupina
-uspe le s 100 zmagami. Ob običajnem zagonu Vitest v tej datoteki preveri le
-vzorce in nekaj kratkih primerov uporabe pravil igre.
+in števcem polpotez. Celotno vrstico shranimo za regresijski test. Vsaka od štirih
+skupin uspe le s 100 zmagami. Ob običajnem zagonu Vitest preveri vzorce,
+pravila igre in dve prej remizirani partiji na globini 2 (KQK št. 3 z belimi
+in KRK št. 10 s črnimi). Pri teh dveh testih ura iskalnika miruje.
+
+Za ponovitev vseh 114 remijev v ločeni čisti kopiji commita `f4ed2f3` po
+`npm ci` prenesemo samo preizkuse in pomožne funkcije iz popravka. Spodnji
+preizkus mora pasti. V datoteki `before.local` so vrstice `ENDGAME_MISS`
+s celotnimi zaporedji za vse remije.
+
+```sh
+git restore --source=159fcd3 -- src/engine/__tests__/endgames.ts src/engine/__tests__/endgames.benchmark.test.ts
+npm test -- --run --mode benchmark --environment node --minWorkers=1 --maxWorkers=1 endgames.benchmark.test.ts -t 'depth 2' > before.local 2>&1
+```
 
 ## Izbor in neodvisno preverjanje
 
@@ -60,7 +96,7 @@ tak položaj voditi vsi zakoniti odgovori. Pat in zajem zadnje figure ostaneta
 remija. Vsak prisilni mat mora biti dosegljiv v največ 50 potezah napadalca.
 Ta izračun teče samo v testih. Med partijo nobena stran ne uporablja rezultatov.
 
-## Igra
+## Iskanje na globini 3 in skupna pravila igre
 
 - Napadalec za vsako potezo pokliče [`search`](../../src/engine/search.ts)
   na globini 3 s polnim oknom, običajnimi podaljšanji pri šahu in iskanjem

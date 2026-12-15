@@ -102,7 +102,7 @@ _Vsebuje predhodne opravke: CODE_SMELLS (popravki), UX izboljšave, refactor eng
 - **Vključi**:
   - [ ] Analysis board: poljubno urejanje pozicij (vklopi "setup mode")
   - [x] PGN import/export (glavna linija, rezultat in replay z undo/redo)
-  - [ ] OCR board iz fotografije (ločeno od PGN)
+  - [x] OCR board iz fotografije (pokončna slika v FEN, naložena kot začetna pozicija)
   - [ ] Engine analiza + prikaz VRSTICE potez (Principle Variation) z barvami:
     - ⟳ Zmožnik premik (Engine Top-1)
     - ⚠️ Manjša napaka (Inaccuracy)

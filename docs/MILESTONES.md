@@ -14,7 +14,9 @@
 
 Igralca lahko igrata na isti napravi. Pri igri proti računalniku lahko igralec izbere stran, težavnost in slog igre. Med igro lahko zamenja temo in figure, pregleda zgodovino potez in spremlja iskanje računalnika.
 
-[Odločitev o izdaji](https://github.com/gregor-dela/demo-chess-board/issues/67#issuecomment-7738597783) velja za [`842b7e8`](https://github.com/gregor-dela/demo-chess-board/commit/842b7e8d9de9032791d6048b6de5947bd92a594b) iz [PR #83](https://github.com/gregor-dela/demo-chess-board/pull/83). [Preverjanja na tem commitu](https://github.com/gregor-dela/demo-chess-board/actions/runs/49562425317) so uspela. Za objavo je odprta [naloga #77](https://github.com/gregor-dela/demo-chess-board/issues/77). Če za oznako izberemo drug commit, nanj vežemo osnutek, ponovimo preverjanja in posodobimo dokazila v [#67](https://github.com/gregor-dela/demo-chess-board/issues/67). Po preverjeni objavi zaključimo #67 in mejnik 1.0.
+[Odločitev o izdaji](https://github.com/gregor-dela/demo-chess-board/issues/67#issuecomment-7738597783) velja za [`842b7e8`](https://github.com/gregor-dela/demo-chess-board/commit/842b7e8d9de9032791d6048b6de5947bd92a594b) iz [PR #83](https://github.com/gregor-dela/demo-chess-board/pull/83). [Preverjanja na tem commitu](https://github.com/gregor-dela/demo-chess-board/actions/runs/49562425317) so uspela. Za objavo je odprta [naloga #77](https://github.com/gregor-dela/demo-chess-board/issues/77). Če za oznako izberemo drug commit, nanj vežemo osnutek, ponovimo preverjanja in posodobimo dokazila v [#67](https://github.com/gregor-dela/demo-chess-board/issues/67). Po preverjeni objavi zaključimo #67. Mejnik zapremo, ko so zaključene vse njegove naloge.
+
+Kandidat že vključuje [optimizacijo iz PR #46](https://github.com/gregor-dela/demo-chess-board/commit/515929b32ee3aa1c2d352ff5b8faf75c85c93de8). Pri razvrščanju potez pogon preveri šah brez kopiranja šahovnice. Pred zaključkom [#41](https://github.com/gregor-dela/demo-chess-board/issues/41) primerjamo [objavljene meritve](benchmarks/gives-check.md) z merili naloge.
 
 ### Preverjanja pred objavo
 
@@ -53,8 +55,14 @@ Obe nalogi ostajata odprti. Rezultate zapišemo po [postopku za brskalnike in do
 
 Za potrditev spletne igre odigramo partijo na dveh računalnikih v različnih omrežjih. Preverimo omejitev pogostosti zahtev, ponovno povezavo med igro na čas in enak končni rezultat pri obeh igralcih.
 
+### Vzporedno delo
+
+- **Meritve pogona** ([#39](https://github.com/gregor-dela/demo-chess-board/issues/39)) – ob uvedbi ur izmerimo čas za izdelavo ključev za ponavljanje položajev. Pri enaki globini primerjamo mediane časa in število vozlišč na sekundo ter preverimo odločitve o remiju.
+- **Zaščita s Cloudflare** ([#43](https://github.com/gregor-dela/demo-chess-board/issues/43)) – pri prijavi gostov in ustvarjanju sob omejimo zlorabe. Preverimo, da izzivi ne prekinejo igre ali ponovne povezave.
+
 ## Izdaja 2.0 – učenje in analiza
 
+- **Ponovna uporaba ocen** ([#40](https://github.com/gregor-dela/demo-chess-board/issues/40)) – pri ponovni analizi položaja primerjamo prazno in že napolnjeno transpozicijsko tabelo. Preverimo, da zgodovina ponovitev in števec polpotez še vedno pravilno vplivata na izid.
 - **Izmenjava partij** ([#21](https://github.com/gregor-dela/demo-chess-board/issues/21)) – poleg izvoza za arhiv dodamo uvoz in ponovitev glavne linije PGN. Pri nalaganju položaja upoštevamo vseh šest polj FEN, tudi števec polpotez. Prepoznavanje položaja s slike obravnavamo ločeno.
 - **Lekcije in dnevne naloge** ([#26](https://github.com/gregor-dela/demo-chess-board/issues/26), [#25](https://github.com/gregor-dela/demo-chess-board/issues/25)) – začnemo z eno interaktivno lekcijo. Preverimo rešitve taktičnih nalog, tudi enakovredne zaključke z matom.
 - **Ocena položaja in vadba** ([#22](https://github.com/gregor-dela/demo-chess-board/issues/22), [#24](https://github.com/gregor-dela/demo-chess-board/issues/24)) – prikažemo oceno z vidika belega in njen potek. Za vadbo uporabimo izbrane položaje z rešitvami, postopnimi namigi in razlago taktike.

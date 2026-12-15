@@ -19,6 +19,9 @@ igra proti računalniku z belimi ali črnimi figurami.
 - Na težavnosti Easy-Medium računalnik s kraljico ali trdnjavo proti osamljenemu
   kralju preveri še svojo naslednjo potezo. S tem se izogne remijem po pravilu
   50 potez v [preizkušenih položajih](docs/qa/endgames.md).
+- S trdnjavo proti osamljenemu kralju računalnik po izgubi pravic do
+  rokade izračuna razdaljo do mata. Na težavnosti Medium je tako dobil
+  tudi vseh 28 partij, ki jih je prej remiziral proti najdaljši obrambi.
 - Izbirate lahko med figurami Unicode in SVG. Ponastavitev igre ohrani
   izbrani komplet figur in barvno temo.
 - Pri veliki povečavi lahko v pogovornem oknu za promocijo dosežete vse

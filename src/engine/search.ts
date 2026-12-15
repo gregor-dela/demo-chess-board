@@ -5,6 +5,7 @@ import { applyEngineMove, generatePositionKey, type EngineMoveResult } from '../
 import { getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
 import { zobristHash, TTBound, TTEntry } from './zobrist'
 import { checkLimits, type SearchLimits } from './searchLimits'
+import { rookMateDistance } from './rookEndgame'
 
 
 function isViennaGambitPattern(board: Board): boolean {
@@ -472,6 +473,14 @@ function quiescenceNode(
   }
 
   if (limits?.stats) limits.stats.evaluations++
+  // Probe only at the quiet horizon. Search still handles legal moves,
+  // repetition, check evasions and mate on the final allowed halfmove.
+  const castling = rights.white.kingSide || rights.white.queenSide || rights.black.kingSide || rights.black.queenSide
+  const distance = castling ? undefined : rookMateDistance(board, turn, limits)
+  if (distance !== undefined) {
+    if (!distance || halfMoveClock + Math.abs(distance) > 100) return { score: 0 }
+    return { score: Math.sign(distance) * (MATE - ply - Math.abs(distance)) }
+  }
   const standPat = evaluate(board, turn, halfMoveClock)
   if (standPat >= beta) return { score: beta }
   if (alpha < standPat) alpha = standPat

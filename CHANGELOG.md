@@ -139,6 +139,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - add Premove model and state scaffolding
 - add shared play rooms with a hashed pin
 - #2: remember an unrated anonymous guest in one session (`chess.player.session`), keep the same id on return, and let the display name survive reset without a separate user id
+- rate a finished non-anonymous game with Glicko-2
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

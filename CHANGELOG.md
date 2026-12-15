@@ -72,6 +72,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - stop principal variations at incompatible draw contexts
 - hash room pins without Web Crypto
 - A second guest joins with the tournament id. The standings stay on the page when that guest opens a game.
+- hash pins with Web Crypto
 
 ### Testi
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)

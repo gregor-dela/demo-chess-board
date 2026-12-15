@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { createHash } from 'node:crypto'
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { arch, platform, release } from 'node:os'
-import { browserResults, checkBuildOutput, checkCandidate, endgameResults, releaseReport } from './qa/release-report.mjs'
+import { axeReview, browserResults, checkBuildOutput, checkCandidate, endgameResults, releaseReport } from './qa/release-report.mjs'
 
 const output = 'qa-results.local/readiness.md'
 mkdirSync('qa-results.local', { recursive: true })
@@ -62,7 +62,7 @@ async function verifyRelease() {
   const hashes = checksums()
   const smoke = await run('scripts/browser-smoke.mjs', ...matrix)
   const browsers = browserResults(smoke.stdout, matrix)
-  const incomplete = smoke.stdout.split(/\r?\n/).filter(row => row.startsWith('AXE_REVIEW ')).map(row => row.slice(11))
+  const incomplete = axeReview(smoke.stdout)
   const benchmark = await run(npm, 'run', 'test:endgames')
   const games = endgameResults(benchmark.stdout)
   verifyCheckout()

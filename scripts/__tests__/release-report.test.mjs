@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
-import { checkBuildOutput, checkCandidate, browserResults, endgameResults, releaseReport } from '../qa/release-report.mjs'
+import { axeReview, checkBuildOutput, checkCandidate, browserResults, endgameResults, releaseReport } from '../qa/release-report.mjs'
 
 const sha = 'a'.repeat(40)
 const candidate = {
@@ -74,7 +74,8 @@ it('separates a synthetic PR merge from a tested branch push and publication', (
   expect(pr).toContain(sha)
   expect(pr.split('## Remaining evidence')[0]).not.toContain('#77')
   expect(() => releaseReport({ ...input, event: 'pull_request' })).toThrow()
-  const push = releaseReport({ ...input, event: 'push' })
+  expect(() => releaseReport({ ...input, event: 'pull_request', prHead: '' })).toThrow()
+  const push = releaseReport({ ...input, event: 'push', prHead: '' })
   expect(push).toContain('push')
   expect(push).not.toContain('synthetic merge')
   expect(push).not.toContain(head)
@@ -83,6 +84,24 @@ it('separates a synthetic PR merge from a tested branch push and publication', (
 it('flags build diagnostics even when Vite exits successfully', () => {
   expect(() => checkBuildOutput('✓ built in 1.53s\n', '')).not.toThrow()
   expect(() => checkBuildOutput('WARNING: stale output', '')).toThrow()
+  expect(() => checkBuildOutput('\x1b[33mWARN\x1b[0m stale output', '')).toThrow()
+  expect(() => checkBuildOutput('dist/assets/warning-icon.svg 1 kB\n0 warnings', '')).not.toThrow()
   expect(() => checkBuildOutput('', 'Browserslist: old data')).toThrow()
   expect(() => checkBuildOutput('', '(!) Some chunks are larger than 500 kB')).toThrow()
+})
+
+it('rejects unlabelled Vite diagnostics on stderr', () => {
+  expect(() => checkBuildOutput('built', '[plugin:x] missing data')).toThrow()
+  expect(() => checkBuildOutput('built', "image didn't resolve at build time")).toThrow()
+})
+
+it('preserves the browser, affected selector and reason for undecided axe checks', () => {
+  const rows = axeReview('PASS chrome 1.0 accessibility\nAXE_REVIEW chrome 1.0 initial board color-contrast .hero overlapping background\n')
+  expect(rows).toEqual(['chrome 1.0 initial board color-contrast .hero overlapping background'])
+  const report = releaseReport({
+    sha, version: '1.0.0', platform: 'linux', browsers: browserResults(log, browsers),
+    games: endgameResults(results), hashes: [], incomplete: rows,
+  })
+  expect(report).toContain('Manual axe review needed for ' + rows[0])
+  expect(report.split('## Remaining evidence')[0]).not.toContain('Manual axe review')
 })

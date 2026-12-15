@@ -91,7 +91,7 @@ npm run dev
 - Reports: generated under `coverage/` (text summary in terminal; HTML report at `coverage/index.html`)
 - Thresholds: statements ≥ 95%, lines ≥ 95%, functions ≥ 95%, branches ≥ 90% (enforced via vitest.config.ts)
 - A11y: jest-axe integrated for basic accessibility checks in UI tests
-- [CI](.github/workflows/ci.yml) runs a clean install, lint, test type-checking, tests with coverage and a production build on Node.js 24.x and 26.x.
+- [CI](.github/workflows/ci.yml) runs a clean install, lint, test type-checking, tests with coverage, a production build and a changelog history check on Node.js 24.x and 26.x.
 
 ## Git Hooks
 

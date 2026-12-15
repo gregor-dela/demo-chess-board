@@ -94,7 +94,7 @@ async function keyboardMate(page) {
   await button(page, 'Move 7: Qxf7#, h5 to f7').waitFor()
 }
 
-async function accessibility(page) {
+async function accessibility(page, profile) {
   await page.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') })
   async function audit(state) {
     const { violations, incomplete } = await page.evaluate(async () => {
@@ -103,11 +103,22 @@ async function accessibility(page) {
       })
       return {
         violations: results.violations.map(v => ({ rule: v.id, nodes: v.nodes.map(n => n.target) })),
-        incomplete: results.incomplete.map(v => v.id),
+        incomplete: results.incomplete.flatMap(v => {
+          const byReason = new Map()
+          for (const node of v.nodes) {
+            const reason = [...node.any, ...node.all, ...node.none].map(c => c.message)
+              .join(' ').replace(/\s+/g, ' ') || 'Needs review'
+            const targets = byReason.get(reason) ?? []
+            targets.push(node.target.join(' '))
+            byReason.set(reason, targets)
+          }
+          return [...byReason].map(([reason, targets]) => ({ rule: v.id, reason, targets }))
+        }),
       }
     })
-    if (incomplete.length) {
-      console.log('AXE_REVIEW ' + page.context().browser().browserType().name(), state, incomplete.join(', '))
+    for (const { rule, reason, targets } of incomplete) {
+      console.log('AXE_REVIEW', profile, state, rule, reason, '(' + targets.length + ' affected, e.g. `' + targets[0] + '`)')
+      console.log('AXE_TARGETS', profile, state, rule, JSON.stringify(targets))
     }
     assert.deepEqual(violations, [], state + ' accessibility violations: ' + JSON.stringify(violations))
   }
@@ -208,7 +219,7 @@ async function run(browser, url, profile, options, scenario) {
     await page.goto(url)
     await checkLayout(page)
     await checkStart(page)
-    await scenario(page)
+    await scenario(page, profile)
     assert.deepEqual(errors, [])
     console.log(`PASS ${profile} ${scenario.name}`)
   } catch (error) {

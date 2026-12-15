@@ -26,15 +26,16 @@ release notes and the changelog marker, builds the app, runs browser and
 It writes `qa-results.local/readiness.md` and invalidates the previous result
 at the start of each run. Keep the report with the tested SHA.
 
-[CI](../../.github/workflows/ci.yml) runs this job on PRs into or from
-`release/**`, pushes to `release/**` and `main`, and manual workflow runs
+[CI](../../.github/workflows/ci.yml) runs this job on PRs into `release/**`,
+PRs from `release/**` to `main`, pushes to `release/**` and `main`, and manual workflow runs
 after the Node 24 and 26 jobs succeed. The Actions summary identifies the checked-out commit. For PRs
 the report labels GitHub's synthetic merge and shows the PR head separately.
 Before tagging, use the push run on the approved commit. CI checks the event
 SHA. Set the approved SHA and version explicitly for a local comparison.
 Every build job checks the changelog marker. Use a merge commit to preserve
-its history. The release check rejects build diagnostics containing warning
-labels, Browserslist notices or Vite's `(!)` marker.
+its history. The release check rejects any diagnostics on build stderr,
+including npm notices, and checks stdout for warning labels, Browserslist
+notices and Vite's `(!)` marker.
 A local run needs separate evidence for both CI jobs. This command has no
 publication step.
 
@@ -57,7 +58,9 @@ each add a touch scenario, giving 29 checks for a three-engine run.
   Both piece sets are checked at 320 × 240 CSS pixels, equivalent in layout
   to a 1280 × 960 window at 400% zoom.
 - axe-core checks WCAG 2.0 and 2.1 A/AA rules on the initial board, AI
-  controls and both dialogs. Undecided axe rules are listed for manual review.
+  controls and both dialogs. For undecided checks the report groups affected
+  elements by reason and shows an example selector. See `AXE_TARGETS` in the
+  run log for the full list.
   Inspect actual speech with the script below.
 - [Gameplay](gameplay.md) includes checkmate with either AI color, history,
   special moves and a delayed worker completion during reset.

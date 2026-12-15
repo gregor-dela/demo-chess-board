@@ -14,3 +14,11 @@ it('checks changelog history before ordinary main PRs merge', () => {
   expect(build).toContain('fetch-depth: 0')
   expect(build).toContain('npm run changelog:check')
 })
+
+it('preserves ordinary build results before checking the changelog and runs QA for release PRs', () => {
+  const [build, qa] = workflow.split('  release-qa:')
+  expect(build.indexOf('npm run changelog:check')).toBeGreaterThan(build.indexOf('npm run build'))
+  expect(qa).toContain("startsWith(github.base_ref, 'release/')")
+  expect(qa).toContain("startsWith(github.head_ref, 'release/')")
+  expect(qa).toContain("github.event_name != 'pull_request'")
+})

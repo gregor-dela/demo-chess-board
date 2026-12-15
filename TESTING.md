@@ -100,7 +100,7 @@ Smernice za nove teste
 - [ ] Pri spremembi API/vrst (types) dodajte/posodobite ustrezne teste in ohranite nazaj združljivost, kjer je mogoče
 
 CI in kakovostna vrata
-- [ ] [GitHub Actions](.github/workflows/ci.yml) preveri namestitev, lint, tipe testov, teste s pokritostjo in produkcijsko gradnjo. Rezultati pokritosti so v izpisu testov.
+- [ ] [GitHub Actions](.github/workflows/ci.yml) preveri namestitev, lint, tipe testov, teste s pokritostjo, produkcijsko gradnjo in zgodovino dnevnika sprememb. Rezultati pokritosti so v izpisu testov.
 - [ ] Pred združitvijo PR naj bo CI zelen; pregledi naj bodo obravnavani
 
 Pred-commit kljuke (Husky)

@@ -117,10 +117,12 @@ for the browser dependencies and the remaining manual checks.
 
 - Package manager: npm (package-lock.json present)
 - Husky pre-commit hook runs lint and npm run test:quick (install via: npm run prepare)
-- GitHub Actions runs a clean install, lint, test type-checking (`npm run typecheck:tests`), tests with coverage (`npm run test:coverage`) and `npm run build` on Node.js 24.x and 26.x.
+- GitHub Actions runs a clean install, lint, test type-checking (`npm run typecheck:tests`), tests with coverage (`npm run test:coverage`), `npm run build` and `npm run changelog:check` on Node.js 24.x and 26.x.
 - README.md includes setup instructions, development commands and a feature overview.
  
 ## Git smernice
+
+- Pri združevanju ohrani commite, na katere se sklicuje `.changelog-last-sha`. Uporabi merge commit, da bo preverjanje zgodovine delovalo tudi na ciljni veji.
 
 - Pogosto delaj `git commit` po smiselnih, majhnih korakih.
 - Sporočila commitov naj bodo jasna, opisna in smiselna.

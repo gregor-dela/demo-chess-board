@@ -26,11 +26,16 @@ jobs:
           cache: 'npm'
       - run: node --version && npm --version
       - run: npm ci
-      - run: npm run changelog:check
       - run: npm run lint
       - run: npm run typecheck:tests
       - run: npm run test:coverage
       - run: npm run build
+      - name: Check changelog history
+        run: |
+          npm run changelog:check || {
+            echo "Verify CHANGELOG.md and .changelog-last-sha with npm run changelog:update"
+            exit 1
+          }
 
   release-qa:
     if: github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/') || startsWith(github.head_ref, 'release/')

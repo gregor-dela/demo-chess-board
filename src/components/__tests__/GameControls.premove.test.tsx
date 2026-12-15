@@ -15,6 +15,7 @@ const renderControls = (overrides: Partial<GameControlsProps['gameState']> = {},
     onSetAiSettings: vi.fn(),
     onPreviewMove: vi.fn(),
     onSetBoardTheme: vi.fn(),
+    onSetClock: vi.fn(),
     onRetryAI: vi.fn(),
     onCancelPremove,
   }

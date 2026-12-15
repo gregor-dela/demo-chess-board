@@ -11,6 +11,7 @@ import {
   redoTurn,
   undoTurn,
 } from './moveStateHelpers'
+import { startClock } from '../utils/clock'
 
 export const AI_FAILURE_MESSAGE = 'AI could not finish this turn.'
 
@@ -61,7 +62,9 @@ export const initialGameState: GameState = seedPositionCounts({
   aiError: null,
   boardTheme: DEFAULT_BOARD_THEME,
   premove: null,
-  premoveNotice: null
+  premoveNotice: null,
+  clock: null,
+  flaggedPlayer: null,
 })
 
 /** Ali je aktiven premove način: v pvai, ko je na potezi AI in igra še poteka. */
@@ -287,7 +290,34 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
 
     case 'RESET_GAME':
       // Nova igra obdrži izbrano barvno temo plošče (uporabniška nastavitev) in poveča AI revizijo.
-      return { ...initialGameState, boardTheme: state.boardTheme, aiRevision: state.aiRevision + 1 }
+      return {
+        ...initialGameState,
+        boardTheme: state.boardTheme,
+        aiRevision: state.aiRevision + 1,
+        clock: state.clock
+          ? startClock(
+            state.clock.initialMs,
+            state.clock.incrementMs,
+            action.timestamp?.getTime() ?? state.clock.deadline ?? 0
+          )
+          : null,
+      }
+
+    case 'SET_CLOCK': {
+      if (state.moveHistory.length > 0 || state.pendingPromotion) return state
+      if (state.gameStatus === 'checkmate' || state.gameStatus === 'stalemate' || state.gameStatus === 'draw') {
+        return state
+      }
+      if (action.initialMs == null) {
+        return { ...state, clock: null, flaggedPlayer: null, gameStatus: state.gameStatus === 'timeout' ? 'active' : state.gameStatus }
+      }
+      return {
+        ...state,
+        clock: startClock(action.initialMs, action.incrementMs, action.timestamp.getTime()),
+        flaggedPlayer: null,
+        gameStatus: state.gameStatus === 'timeout' ? 'active' : state.gameStatus,
+      }
+    }
 
     case 'TOGGLE_ORIENTATION': {
       const next = state.orientation === 'whiteBottom' ? 'blackBottom' : 'whiteBottom'
@@ -314,13 +344,13 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     }
 
     case 'UNDO_MOVE': {
-      const next = undoTurn(state)
+      const next = undoTurn(state, action.timestamp?.getTime())
       if (next === state) return state
       return advanceAiRevision(state, next)
     }
 
     case 'REDO_MOVE': {
-      const next = redoTurn(state)
+      const next = redoTurn(state, action.timestamp?.getTime())
       if (next === state) return state
       return advanceAiRevision(state, next)
     }

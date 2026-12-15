@@ -1,4 +1,5 @@
 import { EngineMove, GameState, GameStatus, Move, PieceColor, PieceType, Square } from '../types/chess'
+import { resumeClock, settleMove } from '../utils/clock'
 import {
   applyEngineMove,
   buildMoveRecord,
@@ -51,13 +52,14 @@ export const createMoveFromState = (
     promotion,
     prevHalfMoveClock: state.halfMoveClock,
     prevPositionCounts: state.positionCounts,
+    prevClock: state.clock ? { ...state.clock } : null,
     timestamp,
   })
 }
 
 /** Končna stanja: ob njih premove zavržemo (ne izvedemo). */
 const isTerminalStatus = (status: GameStatus): boolean =>
-  status === 'checkmate' || status === 'stalemate' || status === 'draw'
+  status === 'checkmate' || status === 'stalemate' || status === 'draw' || status === 'timeout'
 
 /** Ali je cilj promocijsko polje za dano barvo. */
 export const isPromotionRank = (square: Square, color: PieceColor): boolean =>
@@ -88,12 +90,47 @@ export const isLegalMoveForTurn = (state: GameState, move: EngineMove): boolean 
  * Skupna jedrna logika premika: premakne figuro, izvede castling/en passant/promocijo,
  * posodobi pravice, pol ure, števec ponovitev in status. Uporabljata jo apply in redo.
  */
+const flagOnTime = (state: GameState, loser: PieceColor, clock: GameState['clock']): GameState => ({
+  ...state,
+  clock,
+  flaggedPlayer: loser,
+  gameStatus: 'timeout',
+  selectedSquare: null,
+  validMoves: [],
+  pendingPromotion: null,
+  premove: null,
+  premoveNotice: state.premove ? 'discarded' : null,
+  isInCheck: false,
+  aiThinking: false,
+  aiProgress: null,
+})
+
+const applyClock = (
+  state: GameState,
+  move: Move,
+  resumeAt?: number
+): { state: GameState; flagged: boolean } => {
+  const base = move.prevClock === undefined ? state.clock : move.prevClock
+  if (!base || !move.timestamp) return { state, flagged: false }
+  const settled = settleMove(base, move.piece.color, move.timestamp.getTime())
+  if (settled.kind === 'flag') {
+    return { state: flagOnTime(state, settled.loser, settled.clock), flagged: true }
+  }
+  if (settled.kind !== 'moved') return { state, flagged: false }
+  const opponent: PieceColor = move.piece.color === 'white' ? 'black' : 'white'
+  const clock = resumeAt != null ? resumeClock(settled.clock, opponent, resumeAt) : settled.clock
+  return { state: { ...state, clock, flaggedPlayer: null }, flagged: false }
+}
+
 const applyMoveCore = (
   state: GameState,
   move: Move,
-  options: { executePremove?: boolean } = {}
+  options: { executePremove?: boolean; resumeAt?: number } = {}
 ): GameState => {
-  const { executePremove = true } = options
+  const { executePremove = true, resumeAt } = options
+  const timed = applyClock(state, move, resumeAt)
+  if (timed.flagged) return timed.state
+  state = timed.state
   const applied = applyEngineMove(
     state.board,
     move.from,
@@ -163,7 +200,9 @@ const applyMoveCore = (
         const premoveMove = createMoveFromState(next, pending.from, pending.to, promotion, move.timestamp)
         if (premoveMove) {
           // `next.premove` je null → rekurzivni klic ne ponovi logike premove.
-          return { ...applyMoveCore(next, premoveMove), premoveNotice: 'played' }
+          const afterPremove = applyMoveCore(next, premoveMove, { executePremove: false, resumeAt })
+          if (afterPremove.gameStatus === 'timeout') return afterPremove
+          return { ...afterPremove, premoveNotice: 'played' }
         }
       }
     }
@@ -233,11 +272,13 @@ export const undoMoveInState = (state: GameState, move: Move): GameState => {
     enPassantTarget: prevEnPassant,
     halfMoveClock: move.prevHalfMoveClock ?? 0,
     positionCounts: move.prevPositionCounts ?? {},
+    clock: move.prevClock === undefined ? state.clock : move.prevClock,
+    flaggedPlayer: null,
   }
 }
 
 /** Ponovno izvede potezo iz redo zgodovine (inverz undo), brez porabe premove. */
-export const redoMoveInState = (state: GameState, move: Move): GameState => ({
+export const redoMoveInState = (state: GameState, move: Move, resumeAt?: number): GameState => ({
   ...applyMoveCore(
     {
       ...state,
@@ -248,14 +289,14 @@ export const redoMoveInState = (state: GameState, move: Move): GameState => ({
       premoveNotice: null,
     },
     move,
-    { executePremove: false }
+    { executePremove: false, resumeAt }
   ),
   redoHistory: state.redoHistory.slice(0, -1),
   redoGroups: state.redoGroups ?? [],
 })
 
 /** Transakcijski Undo na ravni reduktorja: v PvAI razveljavi par (AI + človek), sicer eno polpotezo. */
-export const undoTurn = (state: GameState): GameState => {
+export const undoTurn = (state: GameState, now?: number): GameState => {
   if (state.moveHistory.length === 0) return state
 
   const aiColor = state.aiSettings?.aiPlays ?? 'black'
@@ -282,14 +323,18 @@ export const undoTurn = (state: GameState): GameState => {
     current = undoMoveInState(current, move)
   }
 
+  const clock = now != null && current.clock
+    ? resumeClock(current.clock, current.currentPlayer, now)
+    : current.clock
   return {
     ...current,
+    clock,
     redoGroups: [...(state.redoGroups ?? []), count],
   }
 }
 
 /** Transakcijski Redo na ravni reduktorja: obnovi točno skupino (1 ali 2 polpotezi), ki jo je odstranil Undo. */
-export const redoTurn = (state: GameState): GameState => {
+export const redoTurn = (state: GameState, now?: number): GameState => {
   if (state.redoHistory.length === 0) return state
 
   const groups = state.redoGroups ?? []
@@ -307,7 +352,7 @@ export const redoTurn = (state: GameState): GameState => {
   }
   for (let i = 0; i < count; i++) {
     const moveToRedo = current.redoHistory[current.redoHistory.length - 1]
-    current = redoMoveInState(current, moveToRedo)
+    current = redoMoveInState(current, moveToRedo, now)
   }
 
   return {

@@ -128,6 +128,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - type-check chess fixtures and correct stale assertions
 - establish legal move and search benchmarks
 - benchmark full Kiwipete search and document review results
+- Add local Fischer clocks with a deadline checked before the increment.
 
 ### Dodano
 - add premove panel with cancel and live announcements

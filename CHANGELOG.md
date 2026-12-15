@@ -139,6 +139,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
 - add shared play rooms with a hashed pin
+- add one day correspondence and a server turn clock
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

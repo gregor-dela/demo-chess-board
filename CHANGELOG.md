@@ -72,6 +72,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - stop principal variations at incompatible draw contexts
 
 ### Testi
+- #7: uvoz in izvoz PGN, vključno s Fool's mate, Scholar's mate, en passant, podpromocijo, dvoumno potezo, črnim na potezi in zavrnitvijo variacije (`pgn.test.ts`, `fen.test.ts`, `gameReducer.pgn.test.ts`, `GameControls.pgn.test.tsx`)
 - #11: testi palet in padca na privzeto temo (`boardThemes.test.ts`, 6 testov)
 - #11: testi reducerja za `SET_BOARD_THEME` in ohranitev teme ob resetu (`gameReducer.boardTheme.test.ts`, 6 testov)
 - #11: testi `ChessBoard` za atribut `data-board-theme` in vrednosti CSS spremenljivk ter `GameControls` za izbirnik teme (`ChessBoard.boardTheme.test.tsx`, `GameControls.boardTheme.test.tsx`, 8 testov)
@@ -100,6 +101,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - premove ponovnega zajema: testi `getPremoveMoves` (ponudba cilja lastne figure, ki jo nasprotnik napada, za kmeta in skakača ter odsotnost cilja, če figure nihče ne napada) in regresijski test izvedbe v `applyMoveToState` (nasprotnik ujame figuro, premove ponovni zajem se izvede, `premoveNotice: 'played'`)
 
 ### Dokumentacija
+- #7: PGN uvoz/izvoz v `README.md`, `docs/ARCHITECTURE.md`, `docs/MILESTONES.md` in `AGENTS.md`; OCR ostane ločen
 - označi #11 (board theming) kot zaključen v `docs/MILESTONES.md` in osveži napredek milestona v1.0
 - osveži `docs/ARCHITECTURE.md`: `boardTheme` v `GameState`, modul `boardThemes.ts`, CSS spremenljivki teme na plošči in takojšnja izbira ob pritisku; `README.md`: izbira teme plošče in odzivnejše vlečenje; `AGENTS.md`: povzetek teme in hitrejšega vlečenja
 - označi #13 (grafična zgodovina potez) kot zaključen v `docs/MILESTONES.md` in osveži napredek milestona v1.0
@@ -130,12 +132,16 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - benchmark full Kiwipete search and document review results
 
 ### Dodano
+- #7: uvoz in izvoz PGN — glavna linija, rezultat (`1-0`, `0-1`, `1/2-1/2`, `*`) in replay z undo/redo; besedilo ali datoteka `.pgn` naloži partijo, izvoz jo zapiše v polje, prenos pa shrani `game.pgn`
+- #7: zaslonski en passant ostane `exd6 e.p.`, datoteka pa zapiše `exd6`; variacija, ničelna poteza, druga partija, neveljavna poteza ali napačen rezultat se zavrnejo, preden se trenutna partija spremeni
+- #7: `loadFen` prebere vseh šest polj FEN (tudi števec polpotez in številko poteze) za začetno pozicijo replaya, podpromocijo, dvoumen skok in pozicijo, kjer je na potezi črni
 - add premove panel with cancel and live announcements
 - show premove highlights and ghost piece on the board
 - execute or discard premove after AI move
 - handle premove set/cancel/clear in game reducer
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
+- import and export PGN games
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

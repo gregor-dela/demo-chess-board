@@ -45,6 +45,13 @@
 - Kmet: napredovanje, zajemi diagonalno, en passant generiranje na ustrezni vrsti (`src/utils/moveValidation.ts:50`).
 - Zaznava šaha temelji na napadih nasprotnih figur (kmet diagonale, skakač L, drseče smeri, kralj sosednja polja) (`src/utils/moveValidation.ts:338`).
 
+## PGN
+- `loadFen` / `formatFen` (`src/utils/fen.ts`) prebereta in zapišeta vseh šest polj FEN, vključno s števcem polpotez in številko poteze. `parseFen` v testih kliče isti nalagalnik.
+- `importPgn` / `exportPgn` (`src/utils/pgn.ts`) uvozita in izvozita glavno linijo, oznake sedmerice in rezultat (`1-0`, `0-1`, `1/2-1/2`, `*`).
+- Zaslon obdrži en passant kot `exd6 e.p.`; datoteka zapiše `exd6`.
+- Variacija, ničelna poteza, druga partija v isti datoteki, neveljavna poteza ali rezultat, ki ne ustreza poziciji, se zavrnejo, preden se trenutna partija zamenja.
+- `LOAD_GAME` zamenja ploščo in zgodovino, obdrži temo, orientacijo in način igre. Undo in redo hodita po uvoženi partiji. Začetni FEN se ohrani, če partija ni začela iz standardne postavitve.
+
 ## Notacija potez (SAN)
 - Simboli figur, razločevanje izvora, oznaka zajema, destinacija, promocija, en passant, indikatorji šah/mat (`src/utils/chessUtils.ts:317`).
 - Rokiranje: `O-O` / `O-O-O` (`src/utils/chessUtils.ts:274`).

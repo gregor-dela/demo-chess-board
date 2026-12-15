@@ -1,4 +1,4 @@
-import { GameState, GameAction, PendingPromotion, PromotionPiece } from '../types/chess'
+import { GameState, GameAction, PendingPromotion, PromotionPiece, DEFAULT_PGN_HEADERS } from '../types/chess'
 import { createInitialBoard, createInitialCastlingRights, generatePositionKey } from '../utils/chessUtils'
 import { getPieceAtSquare } from '../utils/board'
 import { getValidMoves, getPremoveMoves } from '../utils/moveValidation'
@@ -61,7 +61,10 @@ export const initialGameState: GameState = seedPositionCounts({
   aiError: null,
   boardTheme: DEFAULT_BOARD_THEME,
   premove: null,
-  premoveNotice: null
+  premoveNotice: null,
+  pgnHeaders: { ...DEFAULT_PGN_HEADERS },
+  startFen: null,
+  startFullMove: 1,
 })
 
 /** Ali je aktiven premove način: v pvai, ko je na potezi AI in igra še poteka. */
@@ -370,6 +373,34 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
         ...state,
         boardTheme: action.theme
       }
+
+    case 'LOAD_GAME':
+      return advanceAiRevision(state, {
+        ...initialGameState,
+        board: action.game.board,
+        currentPlayer: action.game.currentPlayer,
+        moveHistory: action.game.moveHistory,
+        redoHistory: [],
+        redoGroups: [],
+        gameStatus: action.game.gameStatus,
+        selectedSquare: null,
+        validMoves: [],
+        isInCheck: action.game.isInCheck,
+        castlingRights: action.game.castlingRights,
+        enPassantTarget: action.game.enPassantTarget,
+        pendingPromotion: null,
+        halfMoveClock: action.game.halfMoveClock,
+        positionCounts: action.game.positionCounts,
+        pgnHeaders: action.game.pgnHeaders,
+        startFen: action.game.startFen,
+        startFullMove: action.game.startFullMove,
+        boardTheme: state.boardTheme,
+        orientation: state.orientation,
+        mode: state.mode,
+        aiSettings: state.aiSettings,
+        premove: null,
+        premoveNotice: null,
+      })
 
     default:
       return state

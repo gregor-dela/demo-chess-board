@@ -136,6 +136,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - handle premove set/cancel/clear in game reducer
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
+- #8: vertical eval bar beside the board, and a graph of centipawns by move. The live number is the static score from White. Checkmate and draws come from the game status. Flipping the board keeps the same score.
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

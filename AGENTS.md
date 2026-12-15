@@ -5,8 +5,8 @@ This file provides guidance to agents when working with code in this repository.
 ## Project commands
 
 - Setup
-  - npm install
-  - Requires Node.js 16 or higher (per README)
+  - Use Node.js 26.x by default or 24.x for compatibility checks. With nvm, run `nvm install` and `nvm use` from the repository root.
+  - Install dependencies with `npm ci`.
 - Changelog
   - npm run changelog:update
   - npm run changelog:check
@@ -110,8 +110,8 @@ This file provides guidance to agents when working with code in this repository.
 
 - Package manager: npm (package-lock.json present)
 - Husky pre-commit hook runs lint and npm run test:quick (install via: npm run prepare)
-- CI: GitHub Actions runs lint, test type-checking (`npm run typecheck:tests`), tests with coverage (`npm run test:coverage`), and `npm run build` across Node 18.x and 20.x
-- README.md includes quickstart (npm install, npm run dev/build/preview/lint) and feature overview
+- GitHub Actions runs a clean install, lint, test type-checking (`npm run typecheck:tests`), tests with coverage (`npm run test:coverage`) and `npm run build` on Node.js 24.x and 26.x.
+- README.md includes setup instructions, development commands and a feature overview.
  
 ## Git smernice
 

@@ -29,7 +29,7 @@ projects: []
 ## Okolje
 - OS: [npr. Windows 11, macOS 14, Ubuntu 24.04]
 - Brskalnik: [npr. Chrome 128, Firefox 130, Safari 17]
-- Node.js: [npr. 20.17.0]
+- Pri lokalnem zagonu priloži izpis ukazov `node -v` in `npm -v`.
 - Commit / Branch: [npr. feat/editorial-dark-chess-ui]
 - Način zagonu: [ `npm run dev` / `npm run preview` / produkcija ]
 

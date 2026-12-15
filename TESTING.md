@@ -56,19 +56,26 @@ Kontrolni seznam – Robni primeri
 - [ ] Redo zgodovina se počisti, ko po UNDO izvedemo drugačno novo potezo
 
 Kontrolni seznam – Pokritost in kakovost
-- [ ] Pokritost: statements/lines/functions ≥ 80%, branches ≥ 70%
+- [ ] [Pokritost](vitest.config.ts) dosega vsaj 95 % za stavke, vrstice in funkcije ter 90 % za veje.
 - [ ] Lokalno generirana poročila o pokritosti (tekst, lcov, HTML)
-- [ ] CI preteče (lint + testi + coverage); nalaganje na Codecov se izvede le, če je nastavljena skrivnost CODECOV_TOKEN
+- [ ] Preverjanja CI uspejo na Node.js 24.x in 26.x.
 
 Izvajanje testov (lokalno)
+
+Za razvoj uporabi [Node.js 26.x](README.md#getting-started). Za ponovitev obeh
+opravil CI zaženi spodnje ukaze na vsaki podprti različici posebej. Po menjavi
+različice vedno znova izvedi `npm ci`.
+
 - [ ] Namesti odvisnosti
 - [ ] Zaženi testni paket
 - [ ] Preveri pokritost
 
 Primer ukazov
-```bash path=null start=null
+```bash
 # Namestitev
 npm ci
+npm run lint
+npm run typecheck:tests
 
 # Hiter delni zagon (unit + hook jedro)
 npm run test:quick
@@ -77,8 +84,9 @@ npm run test:quick
 npm test -- --run
 
 # Pokritost (tekst + lcov + HTML)
-npm run test:coverage -- --run
+npm run test:coverage
 # HTML poročilo: coverage/index.html
+npm run build
 ```
 
 Smernice za nove teste
@@ -88,8 +96,7 @@ Smernice za nove teste
 - [ ] Pri spremembi API/vrst (types) dodajte/posodobite ustrezne teste in ohranite nazaj združljivost, kjer je mogoče
 
 CI in kakovostna vrata
-- [ ] GitHub Actions: workflow "CI" (lint, testi s pokritostjo, nalaganje poročil)
-- [ ] Codecov: naloži lcov (potreben CODECOV_TOKEN); zna biti izpuščeno pri PR-jih brez skrivnosti
+- [ ] [GitHub Actions](.github/workflows/ci.yml) preveri namestitev, lint, tipe testov, teste s pokritostjo in produkcijsko gradnjo. Rezultati pokritosti so v izpisu testov.
 - [ ] Pred združitvijo PR naj bo CI zelen; pregledi naj bodo obravnavani
 
 Pred-commit kljuke (Husky)

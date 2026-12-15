@@ -54,7 +54,8 @@ V [#67](https://github.com/gregor-dela/demo-chess-board/issues/67) zbiramo dokaz
 | Dostopnost | Z VoiceOver ali NVDA potrditi napoved igralca na potezi, šaha in mata ter vrnitev fokusa po dialogih. | [#72](https://github.com/gregor-dela/demo-chess-board/issues/72) |
 | Gradnja | Po čisti namestitvi zgraditi aplikacijo brez opozoril. | [#73](https://github.com/gregor-dela/demo-chess-board/issues/73) |
 | Metapodatki | Uskladiti različico paketa, zaklep odvisnosti in [dnevnik sprememb](../CHANGELOG.md). | [#74](https://github.com/gregor-dela/demo-chess-board/issues/74) |
-| CI | [Obe opravili](../.github/workflows/ci.yml) morata uspeti. [Pragovi pokritosti](../vitest.config.ts) so 95 % za stavke, vrstice in funkcije ter 90 % za veje. | [#75](https://github.com/gregor-dela/demo-chess-board/issues/75) |
+| Razvojno okolje | Za razvoj privzeto uporabljamo [Node.js 26](../.nvmrc). Podpiramo tudi Node.js 24. | [#84](https://github.com/gregor-dela/demo-chess-board/issues/84) |
+| CI | [Obe opravili](../.github/workflows/ci.yml) za Node.js 24.x in 26.x morata uspeti na istem commitu. [Pragovi pokritosti](../vitest.config.ts) so 95 % za stavke, vrstice in funkcije ter 90 % za veje. | [#75](https://github.com/gregor-dela/demo-chess-board/issues/75) |
 | Odločitev | Povezati rezultate, odprte ovire in vsako dogovorjeno prestavitev. | [#76](https://github.com/gregor-dela/demo-chess-board/issues/76) |
 | Objava | Potrjeni commit označiti z `v1.0.0` in objaviti izdajo s pripadajočimi zapiski. | [#77](https://github.com/gregor-dela/demo-chess-board/issues/77) |
 

@@ -264,25 +264,19 @@ const readKnownGrid = (
   return { fit, squares, unknown }
 }
 
+type PlacedGrid = { fit: number; grid: Grid; squares: SquareMatch[] }
+
 const alignedGrid = (
   raster: Raster,
   seed: Grid
 ): { grid: Grid; squares: SquareMatch[]; unknown: boolean } | null => {
-  let best: { fit: number; grid: Grid; squares: SquareMatch[] } | null = null
+  let best: PlacedGrid | null = null
   let sawUnknown = false
-  const consider = (grid: Grid) => {
-    const read = readKnownGrid(raster, grid)
-    if (!read) return
-    if (read.unknown) {
-      sawUnknown = true
-      return
-    }
-    if (!best || read.fit > best.fit) best = { fit: read.fit, grid, squares: read.squares }
-  }
+  const candidates: Grid[] = []
   for (let sizeDelta = -1; sizeDelta <= 1; sizeDelta++) {
     for (let yDelta = -4; yDelta <= 4; yDelta++) {
       for (let xDelta = -4; xDelta <= 4; xDelta++) {
-        consider({ x: seed.x + xDelta, y: seed.y + yDelta, size: seed.size + sizeDelta })
+        candidates.push({ x: seed.x + xDelta, y: seed.y + yDelta, size: seed.size + sizeDelta })
       }
     }
   }
@@ -291,8 +285,19 @@ const alignedGrid = (
     for (const dy of [-size, 0, size]) {
       for (const dx of [-size, 0, size]) {
         if (dx === 0 && dy === 0) continue
-        consider({ x: seed.x + dx, y: seed.y + dy, size })
+        candidates.push({ x: seed.x + dx, y: seed.y + dy, size })
       }
+    }
+  }
+  for (const candidate of candidates) {
+    const read = readKnownGrid(raster, candidate)
+    if (!read) continue
+    if (read.unknown) {
+      sawUnknown = true
+      continue
+    }
+    if (!best || read.fit > best.fit) {
+      best = { fit: read.fit, grid: candidate, squares: read.squares }
     }
   }
   if (best && best.fit >= 50) return { grid: best.grid, squares: best.squares, unknown: false }

@@ -8,6 +8,7 @@ import {
   buildMoveRecord,
   generatePositionKey,
 } from '../chessUtils'
+import { zobristHash } from '../../engine/zobrist'
 import { createInitialBoard } from '../chessUtils'
 import { cloneBoard } from '../board'
 import { createEmptyBoard, setPiece } from '../../test/chessTestUtils'
@@ -218,6 +219,19 @@ describe('chessUtils - generatePositionKey effective en passant', () => {
     const keyLegalWithTarget = generatePositionKey(pinnedBoard, 'white', noRights, 'd6')
     const keyLegalWithout = generatePositionKey(pinnedBoard, 'white', noRights, null)
     expect(keyLegalWithTarget).not.toBe(keyLegalWithout)
+  })
+
+  it('treats the uncapturable e3 square after 1. e4 as the same repetition key and a different Zobrist hash', () => {
+    const board = createInitialBoard()
+    const rights = createInitialCastlingRights()
+    const played = applyEngineMove(board, 'e2', 'e4', rights, null)
+    expect(played?.nextEnPassant).toBe('e3')
+    const withTarget = generatePositionKey(played!.board, 'black', played!.nextRights, 'e3')
+    const withoutTarget = generatePositionKey(played!.board, 'black', played!.nextRights, null)
+    expect(withTarget).toBe(withoutTarget)
+    const hashWith = zobristHash(played!.board, 'black', played!.nextRights, 'e3')
+    const hashWithout = zobristHash(played!.board, 'black', played!.nextRights, null)
+    expect(hashWith).not.toBe(hashWithout)
   })
 })
 

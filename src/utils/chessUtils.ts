@@ -261,13 +261,22 @@ export const applyEngineMove = (
   }
 }
 
+/** Optional accumulator. Absent on the search hot path so key building does not sample the clock. */
+export interface PositionKeyTiming {
+  positionKeyMs: number
+  effectiveEnPassantCalls: number
+  effectiveEnPassantMs: number
+}
+
 // Position key for repetition detection (board + turn + castling + en passant)
 export const generatePositionKey = (
   board: Board,
   player: PieceColor,
   rights: CastlingRights,
-  enPassant: Square | null
+  enPassant: Square | null,
+  timing?: PositionKeyTiming
 ): string => {
+  const keyStart = timing ? performance.now() : 0
   const rows: string[] = []
   for (let r = 0; r < BOARD_SIZE; r++) {
     const cols: string[] = []
@@ -282,7 +291,18 @@ export const generatePositionKey = (
     rows.push(cols.join(''))
   }
   const castling = `${rights.white.kingSide ? 'K' : ''}${rights.white.queenSide ? 'Q' : ''}${rights.black.kingSide ? 'k' : ''}${rights.black.queenSide ? 'q' : ''}` || '-'
-  const ep = effectiveEnPassant(board, player, enPassant) || '-'
+  let epSquare: Square | null
+  if (timing) {
+    const epStart = performance.now()
+    epSquare = effectiveEnPassant(board, player, enPassant)
+    timing.effectiveEnPassantCalls += 1
+    timing.effectiveEnPassantMs += performance.now() - epStart
+  } else {
+    epSquare = effectiveEnPassant(board, player, enPassant)
+  }
+  const ep = epSquare || '-'
   const turn = player === 'white' ? 'w' : 'b'
-  return `${rows.join('/')}:${turn}:${castling}:${ep}`
+  const key = `${rows.join('/')}:${turn}:${castling}:${ep}`
+  if (timing) timing.positionKeyMs += performance.now() - keyStart
+  return key
 }

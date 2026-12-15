@@ -3,6 +3,7 @@ import { BoardTheme, GameControlsProps, GameState } from '../types/chess'
 import ConfirmationDialog from './ConfirmationDialog'
 import { formatPrincipalVariation } from '../utils/notation'
 import { BOARD_THEMES, getBoardThemePalette } from '../utils/boardThemes'
+import TutorialPanel from './TutorialPanel'
 
 const PREMOVE_NOTICE_TEXT: Record<NonNullable<GameState['premoveNotice']>, string> = {
   set: 'Premove set',
@@ -67,10 +68,19 @@ const GameControls: React.FC<GameControlsProps> = ({
   onSetBoardTheme,
   onRetryAI,
   onCancelPremove,
+  onStartTutorial,
+  onContinueLesson,
+  onRepeatLesson,
+  onExitTutorial,
+  onSelectLesson,
 }) => {
   const [showResetDialog, setShowResetDialog] = useState(false)
   const statusCopy = getStatusCopy(gameState)
-  const currentModeLabel = gameState.mode === 'pvai' ? 'Player vs AI' : 'Player vs Player'
+  const currentModeLabel = gameState.mode === 'pvai'
+    ? 'Player vs AI'
+    : gameState.mode === 'tutorial'
+      ? 'Lessons'
+      : 'Player vs Player'
   const aiSettings = gameState.aiSettings
 
   const openReset = () => setShowResetDialog(true)
@@ -216,6 +226,16 @@ const GameControls: React.FC<GameControlsProps> = ({
         </section>
       )}
 
+      {gameState.mode === 'tutorial' && (
+        <TutorialPanel
+          gameState={gameState}
+          onContinueLesson={onContinueLesson}
+          onRepeatLesson={onRepeatLesson}
+          onExitTutorial={onExitTutorial}
+          onSelectLesson={onSelectLesson}
+        />
+      )}
+
       <section className="control-card" aria-labelledby="match-settings-title">
         <p className="control-card__eyebrow">Session setup</p>
         <h2 id="match-settings-title" className="control-section-title">Match settings</h2>
@@ -224,12 +244,23 @@ const GameControls: React.FC<GameControlsProps> = ({
           <span className="control-card__title">{currentModeLabel}</span>
         </div>
         <div className="control-button-stack">
-          <button
-            onClick={onToggleMode}
-            className="control-button control-button--primary"
-          >
-            Toggle game mode
-          </button>
+          {gameState.mode !== 'tutorial' && (
+            <button
+              type="button"
+              onClick={onStartTutorial}
+              className="control-button control-button--secondary"
+            >
+              Lessons
+            </button>
+          )}
+          {gameState.mode !== 'tutorial' && (
+            <button
+              onClick={onToggleMode}
+              className="control-button control-button--primary"
+            >
+              Toggle game mode
+            </button>
+          )}
           <button
             onClick={onToggleOrientation}
             className="control-button control-button--secondary"
@@ -323,14 +354,14 @@ const GameControls: React.FC<GameControlsProps> = ({
         <div className="control-button-stack">
           <button
             onClick={onUndoMove}
-            disabled={gameState.moveHistory.length === 0}
+            disabled={gameState.mode === 'tutorial' || gameState.moveHistory.length === 0}
             className="control-button control-button--secondary"
           >
             Undo move
           </button>
           <button
             onClick={onRedoMove}
-            disabled={gameState.redoHistory.length === 0}
+            disabled={gameState.mode === 'tutorial' || gameState.redoHistory.length === 0}
             className="control-button control-button--secondary"
           >
             Redo move

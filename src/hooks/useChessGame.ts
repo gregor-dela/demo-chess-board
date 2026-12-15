@@ -79,6 +79,32 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     dispatch({ type: 'RETRY_AI' })
   }, [bumpAiVersion, dispatch])
 
+  const startTutorial = useCallback(() => {
+    bumpAiVersion()
+    resetAIClient()
+    dispatch({ type: 'START_TUTORIAL' })
+  }, [bumpAiVersion, dispatch])
+
+  const continueLesson = useCallback(() => {
+    dispatch({ type: 'CONTINUE_LESSON' })
+  }, [dispatch])
+
+  const repeatLesson = useCallback(() => {
+    dispatch({ type: 'REPEAT_LESSON' })
+  }, [dispatch])
+
+  const exitTutorial = useCallback(() => {
+    bumpAiVersion()
+    resetAIClient()
+    dispatch({ type: 'EXIT_TUTORIAL' })
+  }, [bumpAiVersion, dispatch])
+
+  const selectLesson = useCallback((lesson: number) => {
+    bumpAiVersion()
+    resetAIClient()
+    dispatch({ type: 'SELECT_LESSON', lesson })
+  }, [bumpAiVersion, dispatch])
+
   return {
     gameState,
     previewMove,
@@ -100,5 +126,10 @@ export const useChessGame = (initialState: GameState = initialGameState) => {
     setBoardTheme,
     retryAI,
     requestAiMove,
+    startTutorial,
+    continueLesson,
+    repeatLesson,
+    exitTutorial,
+    selectLesson,
   }
 }

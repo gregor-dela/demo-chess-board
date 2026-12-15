@@ -30,6 +30,7 @@ A fully functional chess game built with React, TypeScript, and Tailwind CSS. Fe
   - Prominent Reset button with confirmation dialog
   - Undo and redo, including after game end. When the AI has replied, undo removes both your move and its reply. Redo restores the recorded moves together.
   - Mode toggle (Human vs Human or Human vs AI) with AI thinking indicator and live search progress (depth, eval, PV line, elapsed time)
+  - Lessons: nine interactive drills for each piece, castling, en passant, promotion, check, checkmate, stalemate, and draws. A wrong square stays put and says to try again. At the end of a lesson you can continue or repeat.
   - Move history rows are focusable buttons; hover or keyboard focus previews the move on the board
   - Board orientation toggle (flip board)
   - Board theme picker (light/dark square colors; the chosen theme is kept when resetting the game)

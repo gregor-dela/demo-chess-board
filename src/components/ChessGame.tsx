@@ -29,6 +29,11 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
     setPreviewMove,
     setBoardTheme,
     retryAI,
+    startTutorial,
+    continueLesson,
+    repeatLesson,
+    exitTutorial,
+    selectLesson,
   } = useChessGame(initialState)
 
   return (
@@ -55,6 +60,11 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
           onSetBoardTheme={setBoardTheme}
           onRetryAI={retryAI}
           onCancelPremove={cancelPremove}
+          onStartTutorial={startTutorial}
+          onContinueLesson={continueLesson}
+          onRepeatLesson={repeatLesson}
+          onExitTutorial={exitTutorial}
+          onSelectLesson={selectLesson}
         />
       </div>
 

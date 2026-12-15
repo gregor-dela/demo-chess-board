@@ -136,6 +136,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - handle premove set/cancel/clear in game reducer
 - add getPremoveMoves pseudo-legal target generator
 - add Premove model and state scaffolding
+- #12: interactive lessons for each piece, castling, en passant, promotion, check, checkmate, stalemate, and draws. A wrong square does not move a piece.
 
 ## 2025-09-02 - Popravek napake pri zaznavi mat-a
 

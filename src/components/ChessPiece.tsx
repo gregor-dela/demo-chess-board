@@ -1,10 +1,11 @@
 import React from 'react'
 import { ChessPieceProps, Square } from '../types/chess'
-import { getPieceSymbol } from '../utils/chessUtils'
+import PieceGlyph from './PieceGlyph'
 import { isValidSquare, sanitizeSquareInput } from '../utils/board'
 
 const ChessPiece: React.FC<ChessPieceProps> = ({
   piece,
+  pieceSet,
   square,
   isSelected,
   onDragStart,
@@ -33,7 +34,6 @@ const ChessPiece: React.FC<ChessPieceProps> = ({
     }
   }
 
-  const pieceSymbol = getPieceSymbol(piece.type, piece.color)
   const dragClasses = 'cursor-grab active:cursor-grabbing'
   const selectedClasses = isSelected ? 'scale-110' : ''
   const colorClasses =
@@ -48,7 +48,7 @@ const ChessPiece: React.FC<ChessPieceProps> = ({
       onDragEnd={onDragEnd}
       aria-hidden="true"
     >
-      {pieceSymbol}
+      <PieceGlyph pieceSet={pieceSet} type={piece.type} color={piece.color} />
     </div>
   )
 }

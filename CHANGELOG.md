@@ -4,6 +4,39 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 
 ## Neizdano
 
+## 1.0.0 – kandidat za izdajo
+
+V tej različici lahko dva igralca igrata na isti napravi ali pa en igralec
+igra proti računalniku z belimi ali črnimi figurami.
+
+- Poteze lahko izvedete z miško, dotikom ali tipkovnico. Med razmišljanjem
+  računalnika lahko pripravite naslednjo potezo in jo prekličete z Escape.
+- Zgodovina prikazuje poteze v zapisu SAN. Premik kazalca ali fokusa na
+  potezo označi začetno in končno polje. Razveljavitev in ponovitev v igri
+  proti računalniku upoštevata tudi njegov odgovor.
+- Računalnik med iskanjem prikazuje globino, oceno in pričakovano nadaljevanje.
+  Če se iskanje prekine z napako, ga lahko ponovite brez izgube partije.
+- Na težavnosti Easy-Medium računalnik s kraljico ali trdnjavo proti osamljenemu
+  kralju preveri še svojo naslednjo potezo. S tem se izogne remijem po pravilu
+  50 potez v [preizkušenih položajih](docs/qa/endgames.md).
+- S trdnjavo proti osamljenemu kralju računalnik po izgubi pravic do
+  rokade izračuna razdaljo do mata. Na težavnosti Medium je tako dobil
+  tudi vseh 28 partij, ki jih je prej remiziral proti najdaljši obrambi.
+- Izbirate lahko med figurami Unicode in SVG. Ponastavitev igre ohrani
+  izbrani komplet figur in barvno temo.
+- Pri veliki povečavi lahko v pogovornem oknu za promocijo dosežete vse
+  gumbe. V WebKitu se fokus ob ponastavitvi premakne na potrditev.
+- Pri razvrščanju potez računalnik preverja šah brez kopiranja šahovnice.
+  Dodali smo [preizkuse končnic](docs/qa/endgames.md), [igranja](docs/qa/gameplay.md)
+  in [brskalnikov](docs/qa/browsers.md) ter posodobili podatke Browserslist.
+- Za razvoj privzeto uporabljamo Node.js 26.x. Gradnjo in teste preverjamo
+  na Node.js 24.x in 26.x. Po menjavi različice zaženite `npm ci`.
+- Pred izdajo z `npm run qa:release` preverimo produkcijsko gradnjo, igre
+  proti računalniku, dostopnost in končnice. [Poročilo](docs/qa/browsers.md)
+  poveže rezultate s preverjenim commitom in izpostavi preostale ročne korake.
+
+[Preverjanja pred objavo](https://github.com/gregor-dela/demo-chess-board/issues/67)
+
 ### Izboljšano
 - #11: barvna tema šahovnice — nov modul `boardThemes.ts` ponuja pet palet (Classic, Emerald, Ocean, Amethyst, Slate); barvi polj se nastavita prek CSS spremenljivk `--board-light`/`--board-dark` na `.board-grid`, uporabnik pa ju izbere z izbirnikom "Board theme" v `GameControls` (akcija `SET_BOARD_THEME`)
 - #11: izbrana tema se ohrani ob resetu igre (`RESET_GAME` vrne privzeto stanje z isto `boardTheme`); neznana tema varno pade nazaj na Classic
@@ -128,6 +161,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - type-check chess fixtures and correct stale assertions
 - establish legal move and search benchmarks
 - benchmark full Kiwipete search and document review results
+- Check for check without cloning the board during move ordering.
 
 ### Dodano
 - add premove panel with cancel and live announcements

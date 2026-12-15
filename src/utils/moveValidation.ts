@@ -494,6 +494,71 @@ export const isKingInCheck = (board: Board, color: PieceColor, kingSquare?: Squa
   return false
 }
 
+/**
+ * Whether this move checks the opponent, without cloning the board.
+ * The board is restored before returning. Result matches isKingInCheck after applyEngineMove.
+ */
+export const moveGivesCheck = (
+  board: Board,
+  from: Square,
+  to: Square,
+  promotion: ChessPiece['type'] | undefined,
+  enPassant: Square | null,
+  opponent: PieceColor,
+  opponentKing: Square | null
+): boolean => {
+  const [fr, fc] = getCoordinatesFromSquare(from)
+  const [tr, tc] = getCoordinatesFromSquare(to)
+  const mover = board[fr][fc]
+  if (!mover) return false
+
+  const captured = board[tr][tc]
+  const isCastling = mover.type === 'king' && Math.abs(tc - fc) === 2
+  const kingSide = tc > fc
+  const rookFromCol = kingSide ? 7 : 0
+  const rookToCol = kingSide ? 5 : 3
+  const rook = isCastling ? board[fr][rookFromCol] : null
+  if (rook) {
+    board[fr][rookToCol] = rook
+    board[fr][rookFromCol] = null
+  }
+
+  let epRow = -1
+  let epCol = -1
+  let epPawn: ChessPiece | null = null
+  if (
+    mover.type === 'pawn' &&
+    enPassant &&
+    isEnPassantMove(board, from, to, enPassant)
+  ) {
+    const [epr, epc] = getCoordinatesFromSquare(enPassant)
+    epRow = mover.color === 'white' ? epr + 1 : epr - 1
+    epCol = epc
+    epPawn = board[epRow][epCol]
+    board[epRow][epCol] = null
+  }
+
+  const willPromote =
+    mover.type === 'pawn' &&
+    ((mover.color === 'white' && tr === 0) || (mover.color === 'black' && tr === 7))
+  board[tr][tc] = willPromote
+    ? { ...mover, type: promotion ?? 'queen', hasMoved: true }
+    : mover
+  board[fr][fc] = null
+
+  try {
+    return isKingInCheck(board, opponent, opponentKing)
+  } finally {
+    board[fr][fc] = mover
+    board[tr][tc] = captured
+    if (epRow >= 0) board[epRow][epCol] = epPawn
+    if (rook) {
+      board[fr][rookFromCol] = rook
+      board[fr][rookToCol] = null
+    }
+  }
+}
+
 // Validate that making a move does not leave own king in check
 export const isMoveLegal = (board: Board, from: Square, to: Square, color: PieceColor, enPassantTarget?: Square | null): boolean => {
   const piece = getPieceAtSquare(board, from)

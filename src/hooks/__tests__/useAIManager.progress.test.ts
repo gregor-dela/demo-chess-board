@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initialGameState } from '../gameReducer'
 import { useAIManager } from '../useAIManager'
 import type { AiProgress, GameAction, GameState } from '../../types/chess'
@@ -33,13 +33,18 @@ function pvAiBlackToMove(): GameState {
 const actions = (dispatch: ReturnType<typeof vi.fn>): GameAction[] =>
   (dispatch.mock.calls as [GameAction][]).map(([a]) => a)
 
-const flush = (ms = 20) => act(async () => {
-  await new Promise((resolve) => setTimeout(resolve, ms))
+const flush = () => act(async () => {
+  await vi.runAllTimersAsync()
 })
 
 describe('useAIManager - napredek iskanja (issue #14)', () => {
   beforeEach(() => {
+    vi.useFakeTimers()
     mocks.computeBestMoveProgress.mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('ob vsakem yieldu objavi SET_AI_PROGRESS in na koncu izvede potezo', async () => {
@@ -70,14 +75,14 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
   it('zadnji dispatch je SET_AI_THINKING(false), ki počisti napredek', async () => {
     mocks.computeBestMoveProgress.mockImplementation(async function* () {
       yield progressAt(1, { from: 'e7', to: 'e5' })
+      await new Promise(resolve => setTimeout(resolve, 30))
     })
 
     const dispatch = vi.fn()
     renderHook(() => useAIManager(pvAiBlackToMove(), dispatch))
     await flush()
 
-    const types = actions(dispatch).map((a) => a.type)
-    expect(types[types.length - 1]).toBe('SET_AI_THINKING')
+    expect(actions(dispatch).at(-1)).toMatchObject({ type: 'SET_AI_THINKING', value: false })
   })
 
   it('bumpAiVersion med iskanjem prekine iteracijo brez izvedene poteze', async () => {
@@ -91,9 +96,10 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
     const { result } = renderHook(() => useAIManager(pvAiBlackToMove(), dispatch))
 
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5))
+      await vi.advanceTimersByTimeAsync(5)
+      expect(actions(dispatch).at(-1)).toMatchObject({ type: 'SET_AI_PROGRESS', progress: { depth: 1 } })
       result.current.bumpAiVersion()
-      await new Promise((resolve) => setTimeout(resolve, 40))
+      await vi.runAllTimersAsync()
     })
 
     expect(actions(dispatch).filter((a) => a.type === 'AI_MOVE')).toHaveLength(0)
@@ -117,7 +123,7 @@ describe('useAIManager - napredek iskanja (issue #14)', () => {
     await act(async () => {
       result.current.bumpAiVersion()
       release()
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await vi.runAllTimersAsync()
     })
 
     const thinking = actions(dispatch).filter((a) => a.type === 'SET_AI_THINKING')

@@ -1,6 +1,6 @@
 # Chess Game
 
-[![codecov](https://codecov.io/gh/nexusdrugi/demo-chess-board/branch/main/graph/badge.svg)](https://codecov.io/gh/nexusdrugi/demo-chess-board)
+[![CI](https://github.com/gregor-dela/demo-chess-board/actions/workflows/ci.yml/badge.svg)](https://github.com/gregor-dela/demo-chess-board/actions/workflows/ci.yml)
 
 A fully functional chess game built with React, TypeScript, and Tailwind CSS. Features a complete chess implementation with proper piece movement validation, drag-and-drop functionality, and an intuitive user interface.
 
@@ -8,7 +8,8 @@ A fully functional chess game built with React, TypeScript, and Tailwind CSS. Fe
 
 - **Complete Chess Implementation**: All standard chess pieces with proper movement rules
 - **Drag & Drop Interface**: Intuitive piece movement using mouse drag and drop with immediately responsive selection (a mouse press on your piece selects it and reveals its legal moves right away); touch-friendly tap-to-select and tap-to-move
-- **Keyboard-Only Play**: Navigate squares with Tab/Shift+Tab; press Enter/Space to select a piece and to confirm a move
+- **Keyboard play** — Tab into the board, navigate with the arrow keys and press Enter or Space to select a piece and move it.
+- **Piece sets** — Use the Piece set menu to switch between Unicode (default) and SVG. Changing pieces keeps your position and board theme. A new game keeps both appearance settings.
 - **Accessible UI**: Chess board announced to assistive tech (board role=group; squares role=button with accessible names like "e2 white pawn"); live game status announcements via role=status; focus-visible outlines and disabled states
 - **Move Validation**: Comprehensive validation for all piece types, with illegal moves filtered so your king is never left in check:
   - Pawn moves
@@ -47,20 +48,21 @@ A fully functional chess game built with React, TypeScript, and Tailwind CSS. Fe
 
 ### Prerequisites
 
-- Node.js (version 16 or higher)
-- npm or yarn package manager
+Use Node.js 26.x for development. Node.js 24.x is also supported. Use the
+npm bundled with Node.js to install the versions in `package-lock.json`.
 
 ### Installation
 
 1. Clone the repository:
 ```bash
-git clone <repository-url>
+git clone https://github.com/gregor-dela/demo-chess-board.git
 cd demo-chess-board
 ```
 
-2. Install dependencies:
+2. If you use nvm, run `nvm install` and `nvm use` in the project directory.
+   Both commands read [`.nvmrc`](.nvmrc). With a supported Node.js version active, install dependencies.
 ```bash
-npm install
+npm ci
 ```
 
 3. Start the development server:
@@ -89,7 +91,7 @@ npm run dev
 - Reports: generated under `coverage/` (text summary in terminal; HTML report at `coverage/index.html`)
 - Thresholds: statements ≥ 95%, lines ≥ 95%, functions ≥ 95%, branches ≥ 90% (enforced via vitest.config.ts)
 - A11y: jest-axe integrated for basic accessibility checks in UI tests
-- CI: GitHub Actions runs lint, test type-checking, tests with coverage, and production build across Node 18.x and 20.x
+- [CI](.github/workflows/ci.yml) runs a clean install, lint, test type-checking, tests with coverage, a production build and a changelog history check on Node.js 24.x and 26.x.
 
 ## Git Hooks
 

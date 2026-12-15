@@ -24,7 +24,7 @@ Fixes #
 
 - [ ] Lint: `npm run lint` → 0 warnings/errors
 - [ ] Testi: `npm test -- --run` → Vsi pretekli
-- [ ] Coverage: `npm run test:coverage` → Statements ≥80%, Functions ≥80%, Lines ≥80%, Branches ≥70%
+- [ ] Coverage: `npm run test:coverage` → Statements ≥95%, Functions ≥95%, Lines ≥95%, Branches ≥90%
 - [ ] Quick test (pre-commit): `npm run test:quick` → ok
 - [ ] Build: `npm run build` → Zgradi se brez napak
 - [ ] Živi test: `npm run dev` → Ročno preveril:

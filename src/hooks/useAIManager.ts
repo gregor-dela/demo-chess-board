@@ -21,7 +21,7 @@ const yieldToEventLoop = (): Promise<void> =>
  */
 export { AI_FAILURE_MESSAGE }
 
-export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction>) => {
+export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction>, suspend = false) => {
   const aiVersionRef = useRef(0)
   const aiThinkingTokenRef = useRef(0)
   const activeControllerRef = useRef<AbortController | null>(null)
@@ -96,6 +96,7 @@ export const useAIManager = (gameState: GameState, dispatch: Dispatch<GameAction
 
   const aiPlays = gameState.aiSettings?.aiPlays ?? 'black'
   const shouldRunAi =
+    !suspend &&
     gameState.mode === 'pvai' &&
     (gameState.gameStatus === 'active' || gameState.gameStatus === 'check') &&
     gameState.currentPlayer === aiPlays &&

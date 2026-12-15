@@ -14,9 +14,12 @@ export { initialGameState }
  * `useGameState`, `usePieceHandlers`, `useUndoRedo`, `useAIManager`.
  * Tu ostanejo le še tanki `dispatch` ovoji za akcije, ki ne sodijo v nobenega od njih.
  */
-export const useChessGame = (initialState: GameState = initialGameState) => {
+export const useChessGame = (
+  initialState: GameState = initialGameState,
+  options?: { suspendAi?: boolean }
+) => {
   const { gameState, dispatch } = useGameState(initialState)
-  const { requestAiMove, bumpAiVersion } = useAIManager(gameState, dispatch)
+  const { requestAiMove, bumpAiVersion } = useAIManager(gameState, dispatch, options?.suspendAi ?? false)
   const { handleSquareClick, handlePieceDrop, handleDeselect } = usePieceHandlers(dispatch)
   const { undoMove, redoMove, canUndo, canRedo } = useUndoRedo(gameState, dispatch, bumpAiVersion)
 

@@ -6,9 +6,9 @@ import { initialGameState } from '../gameReducer'
 import { createEmptyBoard, setPiece } from '../../test/chessTestUtils'
 import type { GameState } from '../../types/chess'
 
-const useHarness = (init: GameState) => {
+const useHarness = (init: GameState, suspend = false) => {
   const { gameState, dispatch } = useGameState(init)
-  const ai = useAIManager(gameState, dispatch)
+  const ai = useAIManager(gameState, dispatch, suspend)
   return { gameState, ...ai }
 }
 
@@ -47,5 +47,16 @@ describe('useAIManager', () => {
     })
 
     expect(result.current.gameState.moveHistory.length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('does not move for the side that is waiting while the search is suspended', async () => {
+    const { result } = renderHook(() => useHarness(pvAiBlackToMove(), true))
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+    })
+
+    expect(result.current.gameState.moveHistory).toHaveLength(0)
+    expect(result.current.gameState.aiThinking).toBe(false)
   })
 })

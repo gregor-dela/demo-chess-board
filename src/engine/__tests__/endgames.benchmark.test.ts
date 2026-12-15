@@ -75,7 +75,8 @@ for (const piece of ['queen', 'rook'] as const) {
         longestWin = Math.max(longestWin, final.moveHistory.length)
         if ('defense' in settings) {
           const moves = rookDistance()(start.board, start.currentPlayer)
-          expect(final.moveHistory.length, fen(start)).toBe(2 * moves - 1)
+          // Finish the sample and print every missed win even on older engines.
+          expect.soft(final.moveHistory.length, fen(start)).toBe(2 * moves - 1)
         }
       } else {
         const moves = final.moveHistory.map(m => m.from + m.to).join(' ')

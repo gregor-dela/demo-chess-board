@@ -154,6 +154,10 @@ src/
 - Pawn promotion with accessible dialog and SAN notation (e.g., e8=Q)
 - Visual feedback for valid moves and last move
 
+## Mobile
+
+iOS and Android wrap this web build with Capacitor. Offline play against the AI and room-turn notices are described in [docs/mobile.md](docs/mobile.md), including the signing keys and push files that stay out of git. Store listings are not part of the current delivery.
+
 ## Future Enhancements
 
 Potential features that could be added:

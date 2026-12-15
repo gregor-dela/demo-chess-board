@@ -130,6 +130,7 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 - type-check chess fixtures and correct stale assertions
 - establish legal move and search benchmarks
 - benchmark full Kiwipete search and document review results
+- the checkmate status test matches the full winner sentence, because the photo controls also say Black
 
 ### Dodano
 - #7: uvoz in izvoz PGN — glavna linija, rezultat (`1-0`, `0-1`, `1/2-1/2`, `*`) in replay z undo/redo; besedilo ali datoteka `.pgn` naloži partijo, izvoz jo zapiše v polje, prenos pa shrani `game.pgn`

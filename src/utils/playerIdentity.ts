@@ -6,11 +6,17 @@ const LEGACY_USER_ID_KEY = 'user_id'
 const PLAYER_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
+export interface DailyPuzzleProgress {
+  streak: number
+  lastSolvedDate: string | null
+}
+
 export interface PlayerIdentity {
   id: string
   displayName: string
   anonymous: true
   rated: false
+  dailyPuzzle?: DailyPuzzleProgress
 }
 
 export interface PlayerStorage {
@@ -33,6 +39,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+export function isUtcDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const utc = new Date(Date.UTC(year, month - 1, day))
+  return utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day
+}
+
+function readDailyPuzzle(value: unknown): DailyPuzzleProgress | undefined {
+  if (!isRecord(value)) return undefined
+  const { streak, lastSolvedDate } = value
+  if (typeof streak !== 'number' || !Number.isInteger(streak) || streak < 0) return undefined
+  if (lastSolvedDate === null) {
+    return streak === 0 ? { streak: 0, lastSolvedDate: null } : undefined
+  }
+  if (typeof lastSolvedDate !== 'string' || !isUtcDateKey(lastSolvedDate) || streak === 0) return undefined
+  return { streak, lastSolvedDate }
+}
+
 export function createAnonymousPlayer(id: string): PlayerIdentity {
   if (!isPlayerId(id)) throw new Error('Invalid player id')
   return {
@@ -49,6 +73,7 @@ function serializePlayer(player: PlayerIdentity): string {
     displayName: player.displayName,
     anonymous: true,
     rated: false,
+    ...(player.dailyPuzzle ? { dailyPuzzle: player.dailyPuzzle } : {}),
   })
 }
 
@@ -63,11 +88,13 @@ function readPlayerSession(raw: string | null): PlayerIdentity | null {
     if (typeof displayName !== 'string') return null
     const normalized = normalizeDisplayName(displayName)
     if (!normalized) return null
+    const dailyPuzzle = readDailyPuzzle(parsed.dailyPuzzle)
     return {
       id,
       displayName: normalized,
       anonymous: true,
       rated: false,
+      ...(dailyPuzzle ? { dailyPuzzle } : {}),
     }
   } catch {
     return null
@@ -103,9 +130,25 @@ export function renamePlayer(player: PlayerIdentity, displayName: string): Playe
     displayName: normalized,
     anonymous: true,
     rated: false,
+    ...(player.dailyPuzzle ? { dailyPuzzle: player.dailyPuzzle } : {}),
   }
 }
 
 export function savePlayer(storage: PlayerStorage, player: PlayerIdentity): void {
-  storage.setItem(PLAYER_SESSION_KEY, serializePlayer(player))
+  storage.setItem(PLAYER_SESSION_KEY, serializePlayer({
+    id: player.id,
+    displayName: player.displayName,
+    anonymous: true,
+    rated: false,
+    ...(player.dailyPuzzle ? { dailyPuzzle: player.dailyPuzzle } : {}),
+  }))
+}
+
+export function writeDailyPuzzle(
+  storage: PlayerStorage,
+  progress: DailyPuzzleProgress,
+  createId: () => string
+): void {
+  const player = loadOrCreatePlayer(storage, createId)
+  savePlayer(storage, { ...player, dailyPuzzle: progress })
 }

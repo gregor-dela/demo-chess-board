@@ -212,4 +212,70 @@ describe('player identity', () => {
     expect(storage.getItem('notes')).toBe('leave-me')
     expect(storage.getItem('user_id')).toBeNull()
   })
+
+  it('keeps a solved-day streak on the same guest when the name changes', () => {
+    const storage = memoryStorage({
+      [PLAYER_SESSION_KEY]: JSON.stringify({
+        id: ID,
+        displayName: 'Ada',
+        anonymous: true,
+        rated: false,
+        user_id: 'second',
+        dailyPuzzle: { streak: 4, lastSolvedDate: '2026-09-22' },
+      }),
+    })
+
+    const loaded = loadOrCreatePlayer(storage, () => {
+      throw new Error('createId should not run')
+    })
+
+    expect(loaded.id).toBe(ID)
+    expect(loaded.dailyPuzzle).toEqual({ streak: 4, lastSolvedDate: '2026-09-22' })
+    expect(storage.getItem(PLAYER_SESSION_KEY)).not.toContain('user_id')
+
+    const renamed = renamePlayer(loaded, 'Bea')
+    expect(renamed?.dailyPuzzle).toEqual({ streak: 4, lastSolvedDate: '2026-09-22' })
+    savePlayer(storage, renamed!)
+
+    expect(loadOrCreatePlayer(storage, () => {
+      throw new Error('createId should not run')
+    })).toEqual({
+      id: ID,
+      displayName: 'Bea',
+      anonymous: true,
+      rated: false,
+      dailyPuzzle: { streak: 4, lastSolvedDate: '2026-09-22' },
+    })
+
+    savePlayer(storage, {
+      ...loaded,
+      dailyPuzzle: { streak: 2, lastSolvedDate: '2026-09-20' },
+    })
+    expect(loadOrCreatePlayer(storage, () => {
+      throw new Error('createId should not run')
+    }).dailyPuzzle).toEqual({ streak: 2, lastSolvedDate: '2026-09-20' })
+  })
+
+  it('drops a broken streak without replacing the guest', () => {
+    const storage = memoryStorage({
+      [PLAYER_SESSION_KEY]: JSON.stringify({
+        id: ID,
+        displayName: 'Ada',
+        anonymous: true,
+        rated: false,
+        dailyPuzzle: { streak: -1, lastSolvedDate: '2026-02-31' },
+      }),
+    })
+
+    const loaded = loadOrCreatePlayer(storage, () => OTHER_ID)
+
+    expect(loaded).toEqual({
+      id: ID,
+      displayName: 'Ada',
+      anonymous: true,
+      rated: false,
+    })
+    expect(loaded.dailyPuzzle).toBeUndefined()
+    expect(storage.getItem(PLAYER_SESSION_KEY)).toBe(session(ID, 'Ada'))
+  })
 })

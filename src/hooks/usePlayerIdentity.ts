@@ -22,13 +22,14 @@ export function usePlayerIdentity(storage?: PlayerStorage): {
 
   const updateDisplayName = useCallback(
     (displayName: string) => {
-      const next = renamePlayer(player, displayName)
+      const latest = loadOrCreatePlayer(resolved, () => crypto.randomUUID())
+      const next = renamePlayer(latest, displayName)
       if (!next) return false
       savePlayer(resolved, next)
       setPlayer(next)
       return true
     },
-    [player, resolved]
+    [resolved]
   )
 
   return { player, updateDisplayName }

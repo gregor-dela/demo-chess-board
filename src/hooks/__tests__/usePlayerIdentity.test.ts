@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePlayerIdentity } from '../usePlayerIdentity'
-import { PLAYER_SESSION_KEY, type PlayerStorage } from '../../utils/playerIdentity'
+import { PLAYER_SESSION_KEY, loadOrCreatePlayer, writeDailyPuzzle, type PlayerStorage } from '../../utils/playerIdentity'
 
 const ID = 'a1b2c3d4-e5f6-4789-a012-3456789abcde'
 
@@ -85,5 +85,25 @@ describe('usePlayerIdentity', () => {
     expect(result.current.player.displayName).toBe('Ada')
     expect(result.current.player.id).toBe(id)
     expect(result.current.player.rated).toBe(false)
+  })
+
+  it('keeps a streak saved after the name card was loaded', () => {
+    const storage = memoryStorage()
+    const { result } = renderHook(() => usePlayerIdentity(storage))
+
+    writeDailyPuzzle(storage, { streak: 4, lastSolvedDate: '2026-09-22' }, () => {
+      throw new Error('createId should not run')
+    })
+
+    let accepted = false
+    act(() => {
+      accepted = result.current.updateDisplayName('Bea')
+    })
+
+    expect(accepted).toBe(true)
+    expect(result.current.player.displayName).toBe('Bea')
+    expect(loadOrCreatePlayer(storage, () => {
+      throw new Error('createId should not run')
+    }).dailyPuzzle).toEqual({ streak: 4, lastSolvedDate: '2026-09-22' })
   })
 })

@@ -3,8 +3,9 @@
 [Scenariji #71](https://github.com/gregor-dela/demo-chess-board/issues/71) so del
 [izdaje #67](https://github.com/gregor-dela/demo-chess-board/issues/67).
 [Preverjanje produkcijske gradnje](browsers.md#run-the-production-checks)
-izvede scenarije na istem commitu kot pri [#70](https://github.com/gregor-dela/demo-chess-board/issues/70).
-Spodnji ročni koraki omogočajo ponovitev na dejanski napravi.
+je na kandidatu `842b7e8` potrdilo [vseh pet sklopov](https://github.com/gregor-dela/demo-chess-board/issues/71#issuecomment-7738334377).
+Spodnji koraki omogočajo ponovitev na dejanskih napravah v okviru
+[#70 za izdajo 1.1](https://github.com/gregor-dela/demo-chess-board/issues/70).
 
 ## Preizkus v brskalniku
 

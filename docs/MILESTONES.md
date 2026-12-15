@@ -1,128 +1,99 @@
 # Načrt razvoja šahovnice
 
-[Mejniki na GitHubu](https://github.com/gregor-dela/demo-chess-board/milestones) prikazujejo stanje nalog za posamezno izdajo. Spodaj so opisani obseg, merila in odločitve o izdajah.
+[Mejniki na GitHubu](https://github.com/gregor-dela/demo-chess-board/milestones) prikazujejo trenutne naloge. Datumi prihodnjih izdaj so okvirni cilji. Ob spremembi obsega ali datuma posodobimo mejnik in ta načrt.
 
----
-
-## 🔄 Trenutno delo (ali že narejeno)
-_Vsebuje predhodne opravke: CODE_SMELLS (popravki), UX izboljšave, refactor engine._
-
-### Milestone: **"MVP + Tech debt cleanup"**
-- **Rok**: (ze narejen - po potrebi nastavi na danasnji dan)
-- **Opis**: Popravki vseh zakodiranih "code smell"-ov + MVP UX funkcionalnosti, da postane aplikacija uporabna v produkciji.
-- **Cilj**: Vsi testi zeleni, coverage >90%, AI deluje brez crashov.
-- **Issue-i ki pripadajo tu**:
-  - [x] CS-001/CS-007 Unified `applyEngineMove` (search+quiescence+openingBook)
-  - [x] CS-002 Opening book uporablja `applyEngineMove` (castling/en passant/promocija)
-  - [x] CS-003 Stale AI cancellation (version token)
-  - [x] CS-004 `seedPositionCounts` (začetna pozicija v trikratnem ponavljanju)
-  - [x] CS-005/CS-009 Enosmerni graf odvisnosti + centralizirane pretvorbe (`board.ts`)
-  - [x] CS-006 Skupni pomočniki za apply/undo/redo (`moveStateHelpers.ts`)
-  - [x] CS-008 Reset TT ob reset/mode toggle + TT size cap
-  - [x] CS-010 Draw pravila tudi v engine (50-move + ponavljanje)
-  - [x] CS-011 Template-literal `Square` + obvezna osnovna polja `GameState`
-  - [x] CS-012 Optional → required callbacks (GameControlsProps)
-  - [x] CS-013 Mrtva SET_EN_PASSANT_TARGET action → remove
-  - [x] CS-014 Poceni razločevanje SAN (`attacksSquare` + `isMoveLegal`)
-  - [x] CS-015 Terminalna stanja v search le pri praznem `genMoves()`
-  - [x] CS-016 buildMoveRecord timestamp → optional (determinizem)
-  - [x] UX: Ctrl/Cmd Z/Y undo/redo bližnjice
-  - [x] UX: AI Difficulty/Style/Side selects v GameControls (PVAI mode)
-  - [x] Testi: 251/251 zeleno, coverage 97.37/90.41/97.26/97.37 %
-- **Progress**: 100% ✅
-
----
+| Mejnik | Obseg | Stanje ali cilj |
+| --- | --- | --- |
+| [MVP](https://github.com/gregor-dela/demo-chess-board/milestone/1) | Osnovna igra in odprava tehničnega dolga | Zaključeno |
+| [1.0](https://github.com/gregor-dela/demo-chess-board/milestone/2) | Lokalna igra in igra proti računalniku | Osnutek je pripravljen. Datum objave določi skrbnik. |
+| [1.1](https://github.com/gregor-dela/demo-chess-board/milestone/3) | Spletne partije in prenesena ročna preverjanja | 2027-03-31 |
+| [2.0](https://github.com/gregor-dela/demo-chess-board/milestone/4) | Učenje in analiza partij | 2027-09-30 |
+| [3.0](https://github.com/gregor-dela/demo-chess-board/milestone/5) | Turnirji, aplikacije in vadba otvoritev | 2027-12-31 |
 
 ## Izdaja 1.0.0 – lokalna igra
 
-[Mejnik 1.0](https://github.com/gregor-dela/demo-chess-board/milestone/2) zajema igro v dvoje na isti napravi in igro proti računalniku. Spletne sobe, uporabniški računi in ratingi sodijo v [1.1](https://github.com/gregor-dela/demo-chess-board/milestone/3).
+Igralca lahko igrata na isti napravi. Pri igri proti računalniku lahko igralec izbere stran, težavnost in slog igre. Med igro lahko zamenja temo in figure, pregleda zgodovino potez in spremlja iskanje računalnika.
 
-Igralec lahko izbira stran, težavnost in slog računalnika. Med igro lahko zamenja temo šahovnice in komplet figur, pregleda zgodovino potez in spremlja iskanje računalnika.
-
-V 1.0 vključujemo figure Unicode in SVG. Za končnico s trdnjavo proti osamljenemu kralju brez pravic do rokade pogon ob prvi uporabi izračuna lokalno tabelo razdalj do mata. V [preizkusu na težavnosti Medium](qa/endgames.md#trdnjava-proti-najdaljši-obrambi) je proti najdaljši obrambi dobil vseh 100 partij. Pred popravkom je v 28 partijah remiziral. Za končnico s kraljico zadošča dosedanje iskanje v vseh preizkušenih položajih.
+[Odločitev o izdaji](https://github.com/gregor-dela/demo-chess-board/issues/67#issuecomment-7738597783) velja za [`842b7e8`](https://github.com/gregor-dela/demo-chess-board/commit/842b7e8d9de9032791d6048b6de5947bd92a594b) iz [PR #83](https://github.com/gregor-dela/demo-chess-board/pull/83). [Preverjanja na tem commitu](https://github.com/gregor-dela/demo-chess-board/actions/runs/49562425317) so uspela. Za objavo je odprta [naloga #77](https://github.com/gregor-dela/demo-chess-board/issues/77). Če za oznako izberemo drug commit, nanj vežemo osnutek, ponovimo preverjanja in posodobimo dokazila v [#67](https://github.com/gregor-dela/demo-chess-board/issues/67). Po preverjeni objavi zaključimo #67 in mejnik 1.0.
 
 ### Preverjanja pred objavo
 
-V [#67](https://github.com/gregor-dela/demo-chess-board/issues/67) zbiramo dokaze za isti commit. Pri spremembi kandidata ponovimo prizadeta preverjanja in CI. [Poročilo](qa/browsers.md#run-the-production-checks) združi rezultate igranja, brskalnikov in končnic. Na dejanskih napravah preverimo še Safari, iOS in Android ter poslušamo napovedi bralnika zaslona.
+[Poročilo](qa/browsers.md#run-the-production-checks) združuje preizkuse igranja, brskalnikov in končnic. Na kandidatu je uspelo [29 samodejnih preizkusov](https://github.com/gregor-dela/demo-chess-board/issues/70#issuecomment-7738326133). Preostali ročni preverjanji sta v obsegu 1.1.
+
+Pogon za trdnjavo proti osamljenemu kralju brez pravic do rokade ob prvi uporabi izračuna tabelo razdalj do mata. Na težavnosti Medium je [proti najdaljši obrambi](qa/endgames.md#trdnjava-proti-najdaljši-obrambi) dobil vseh 100 partij. Pred popravkom je v 28 partijah remiziral. S kraljico uporablja običajno iskanje. Rezultati za kraljico veljajo za opisani vzorec in način obrambe.
 
 | Področje | Merilo | Naloga |
 | --- | --- | --- |
 | Končnice | Ponoviti po 100 partij s kraljico in trdnjavo na Easy-Medium, Medium in pri neposrednem iskanju na globini 3 ter 100 s trdnjavo proti najdaljši obrambi. Preveriti še 399.112 položajev s trdnjavo brez pravic do rokade. Zabeležiti in odpraviti izgubljene zmage. | [#68](https://github.com/gregor-dela/demo-chess-board/issues/68) |
 | Videz figur | Preklop med Unicode in SVG s tipkovnico ohrani položaj, igralca na potezi in temo. | [#69](https://github.com/gregor-dela/demo-chess-board/issues/69) |
-| Brskalniki | Preveriti namizne Chrome, Firefox in Safari, Safari na iOS ter Chrome na Androidu. Zapisati [različice in naprave](qa/browsers.md). | [#70](https://github.com/gregor-dela/demo-chess-board/issues/70) |
 | Igranje | Preveriti [oba načina, posebne poteze, zgodovino in ponastavitev med iskanjem](qa/gameplay.md). | [#71](https://github.com/gregor-dela/demo-chess-board/issues/71) |
-| Dostopnost | Z VoiceOver ali NVDA potrditi napoved igralca na potezi, šaha in mata ter vrnitev fokusa po dialogih. | [#72](https://github.com/gregor-dela/demo-chess-board/issues/72) |
 | Gradnja | Po čisti namestitvi zgraditi aplikacijo brez opozoril. | [#73](https://github.com/gregor-dela/demo-chess-board/issues/73) |
 | Metapodatki | Uskladiti različico paketa, zaklep odvisnosti in [dnevnik sprememb](../CHANGELOG.md). | [#74](https://github.com/gregor-dela/demo-chess-board/issues/74) |
 | Razvojno okolje | Za razvoj privzeto uporabljamo [Node.js 26](../.nvmrc). Podpiramo tudi Node.js 24. | [#84](https://github.com/gregor-dela/demo-chess-board/issues/84) |
 | CI | [Obe opravili](../.github/workflows/ci.yml) za Node.js 24.x in 26.x morata uspeti na istem commitu. [Pragovi pokritosti](../vitest.config.ts) so 95 % za stavke, vrstice in funkcije ter 90 % za veje. | [#75](https://github.com/gregor-dela/demo-chess-board/issues/75) |
-| Odločitev | Povezati rezultate, odprte ovire in vsako dogovorjeno prestavitev. | [#76](https://github.com/gregor-dela/demo-chess-board/issues/76) |
-| Objava | Potrjeni commit označiti z `v1.0.0` in objaviti izdajo s pripadajočimi zapiski. | [#77](https://github.com/gregor-dela/demo-chess-board/issues/77) |
+| Odločitev | Zbrati dokazila in potrditi obseg izdaje, vključno s prestavitvami. | [#76](https://github.com/gregor-dela/demo-chess-board/issues/76) |
+| Objava | Skrbnik označi preverjeni commit z `v1.0.0`, objavi GitHub Release ter preveri oznako in povezavo do izdaje. | [#77](https://github.com/gregor-dela/demo-chess-board/issues/77) |
 
-## Naslednje izdaje
+## Izdaja 1.1 – spletne partije
 
-### Milestone: **"v1.1 - Multiplayer Online"**
-- **Rok**: 2026-10-30 (primerno)
-- **Opis**: Online igranje proti soigralec prek povezave. Izberiš kateri stack želiš.
-- **Predlog tehnologije**: Supabase (Postgres + Realtime + Auth + Row Level Security).
-- **Vključi**:
-  - [ ] Room creation (url: `/game/:roomId` with 6-digit PIN)
-  - [ ] Bela/Crna dodelitev sobam
-  - [ ] Auth: anonimni gostje + OAuth (Google/Apple) za profile
-  - [ ] Realtime premiki (SSE / WebSocket) + spectator mode
-  - [ ] Chat med igralca (moderiran, emoji reakcije za hitro)
-  - [ ] Game time (Bullet/Blitz/Rapid/Classical) + increment + premik na čas
-  - [ ] Premor v redu, odjava, remi ponudba → ½-½ (standard FIDE pravila)
-  - [ ] Rang / ELO (Glicko-2) za auth-anje uporabnike
-  - [ ] Arhivirane igre → pregled + PGN download + share link
-- **DoD**:
-  - Realno deluje 2 igralca iz različnih računalnikov / IPjev
-  - Povezava se ne prebije ob disconectu → reconnect
-  - RATE LIMIT za premike (no cheating!)
+### Preneseno iz 1.0
 
----
+Obe nalogi ostajata odprti. Rezultate zapišemo po [postopku za brskalnike in dostopnost](qa/browsers.md#manual-release-matrix) z različico programske opreme, napravo in preverjenim commitom.
 
-## 🚀 Dolgoročno (3+ mesecev)
+- [#70](https://github.com/gregor-dela/demo-chess-board/issues/70) – Preizkusimo Safari na računalniku in iPhonu ter Chrome na fizični napravi Android. Na telefonu preverimo dotik, spremembo usmerjenosti in nadaljevanje igre po ponastavitvi.
+- [#72](https://github.com/gregor-dela/demo-chess-board/issues/72) – Z VoiceOver ali NVDA zapišemo napovedi igralca na potezi, šaha in mata ter preverimo fokus v obeh dialogih. Ročno pregledamo tudi kontrast in prazne sezname zajetih figur.
 
-### Milestone: **"v2.0 - Coach & Analysis mode"**
-- **Rok**: 2026-12-31
-- **Opis**: Iz šahovnice za "igranje" napraviš še coach orodje.
-- **Vključi**:
-  - [ ] Analysis board: poljubno urejanje pozicij (vklopi "setup mode")
-  - [ ] PGN import/export (screenshot PGN → OCR → board position = "šahaško fotografijo naložiš")
-  - [ ] Engine analiza + prikaz VRSTICE potez (Principle Variation) z barvami:
-    - ⟳ Zmožnik premik (Engine Top-1)
-    - ⚠️ Manjša napaka (Inaccuracy)
-    - ❌ Velika napaka (Mistake)
-    - 💀 Hud napaka (Blunder)
-    - ✅ Dobra poteza (Good)
-    - ⭐ Dobra poteza, ki je bila izven top-1 (Brilliant!)
-  - [ ] Centipawn graf (0.0 -> ±10, x-os=st. potez, y-os=eval)
-  - [ ] Coach mode: "Kaj je naslednja zmagovalna poteza?" + namigi + explain (za vsako potezo napiši 1 stavek zakaj je dobra)
-  - [ ] Daily puzzle: 1 dan = 1 tactical puzzle (mate in 2 / 3), ranking rešitev
-  - [ ] Tutorial: kako premikati figure za začetnike (za vsako figuro posebej, "Slah")
-  - [ ] Lichess / Chess.com embed (če so API-ji odprti) - naloži partijo iz linka
+### Vrstni red izvedbe
 
-### Milestone: **"v3.0 - Platforma"**
-- **Rok**: 2027 (odprt za dogodivščine)
-- **Opis**: Če postane to res "velik projekt".
-- **Vključi**:
-  - Turnirji pod okvirjem (Round Robin / Swiss par)
-  - Tv / spectator mode za turnire + komentar
-  - Lichess Bot API → bot boš lahko dal igrati online proti drugim botom
-  - Trainer za otvoritve: "najbolj pogoste linije za 1.e4" in repeticija + flashcards
-  - Dark/light tema za UI
-  - Namizna aplikacija (Tauri/Electron) za offline in hitrejše
-  - iOS / Android aplikacija (Capacitor / React Native)
+1. **Ure** ([#18](https://github.com/gregor-dela/demo-chess-board/issues/18)) – najprej preverimo lokalne časovne nastavitve, dodajanje časa po veljavni potezi in iztek časa brez oddane poteze.
+2. **Identiteta in sobe** ([#16](https://github.com/gregor-dela/demo-chess-board/issues/16), [#15](https://github.com/gregor-dela/demo-chess-board/issues/15)) – gost se lahko vrne na svoj sedež. Igralca vstopita v sobo prek povezave s šestmestno kodo. Strežnik preveri potezo in skupaj z njo shrani položaj, zgodovino in čas.
+3. **Igra v živo** ([#17](https://github.com/gregor-dela/demo-chess-board/issues/17)) – po prekinitvi igralec in gledalec znova dobita veljavno stanje. Preizkusimo tudi podvojeno in izpuščeno sporočilo.
+4. **Arhiv** ([#20](https://github.com/gregor-dela/demo-chess-board/issues/20)) – za prenos in ponovitev partije potrebujemo izvoz PGN iz [#21](https://github.com/gregor-dela/demo-chess-board/issues/21) že v 1.1. Izvoz lahko razvijamo vzporedno s sobami. Celotna naloga za PGN ostaja v 2.0.
+5. **Ocene Glicko-2** ([#19](https://github.com/gregor-dela/demo-chess-board/issues/19)) – pri zaključeni partiji med prijavljenima igralcema rezultat upoštevamo samo enkrat, tudi ob ponovni povezavi. Partije anonimnih gostov ne štejejo za oceno.
 
----
+Za potrditev spletne igre odigramo partijo na dveh računalnikih v različnih omrežjih. Preverimo omejitev pogostosti zahtev, ponovno povezavo med igro na čas in enak končni rezultat pri obeh igralcih.
 
-## 🗺️ Kako dodati nov milestone?
+## Izdaja 2.0 – učenje in analiza
 
-Če želiš dodati nov milestone:
-1. Odpri https://github.com/gregor-dela/demo-chess-board/milestones
-2. Klikni **New milestone**
-3. Ime (npr. v1.0), Due date, Opis izkopiraj od tu
-4. Shrani
+- **Izmenjava partij** ([#21](https://github.com/gregor-dela/demo-chess-board/issues/21)) – poleg izvoza za arhiv dodamo uvoz in ponovitev glavne linije PGN. Pri nalaganju položaja upoštevamo vseh šest polj FEN, tudi števec polpotez. Prepoznavanje položaja s slike obravnavamo ločeno.
+- **Lekcije in dnevne naloge** ([#26](https://github.com/gregor-dela/demo-chess-board/issues/26), [#25](https://github.com/gregor-dela/demo-chess-board/issues/25)) – začnemo z eno interaktivno lekcijo. Preverimo rešitve taktičnih nalog, tudi enakovredne zaključke z matom.
+- **Ocena položaja in vadba** ([#22](https://github.com/gregor-dela/demo-chess-board/issues/22), [#24](https://github.com/gregor-dela/demo-chess-board/issues/24)) – prikažemo oceno z vidika belega in njen potek. Za vadbo uporabimo izbrane položaje z rešitvami, postopnimi namigi in razlago taktike.
+- **Oznake potez** ([#23](https://github.com/gregor-dela/demo-chess-board/issues/23)) – odigrano in najboljšo potezo primerjamo iz istega položaja na isti dokončani globini. Mat obravnavamo ločeno. Vadba z vnaprej pripravljenimi rešitvami lahko steče že pred uvedbo oznak.
 
-Nato v vsakem issue, ki mu želiš dodeliti milestone: desno zavihček "Milestones" → izberi.
+## Izdaja 3.0 – platforma
+
+- **Turnirji** ([#27](https://github.com/gregor-dela/demo-chess-board/issues/27)) – najprej preverimo krožni sistem, nato švicarskega. Prikaz partij v živo temelji na podpori za gledalce iz 1.1.
+- **Lichess Bot API** ([#28](https://github.com/gregor-dela/demo-chess-board/issues/28)) – po meritvah pogona preverimo partijo z eno oddajo na potezo in nadaljevanjem po prekinitvi povezave.
+- **Mobilna aplikacija** ([#30](https://github.com/gregor-dela/demo-chess-board/issues/30)) – za iOS in Android preverimo tudi zagon brez povezave in lokalno igro brez dostopa do spletne otvoritvene knjige.
+- **Vadba otvoritev** ([#31](https://github.com/gregor-dela/demo-chess-board/issues/31)) – začnemo z lokalnimi različicami in ponavljanjem v časovnih presledkih. Uvoz lastnega repertoarja potrebuje podporo za PGN.
+- **Namizna aplikacija** ([#29](https://github.com/gregor-dela/demo-chess-board/issues/29)) – po uvedbi PGN v brskalniku ocenimo, ali za delo z datotekami še potrebujemo ločeno aplikacijo.
+
+## Nadaljnje zamisli
+
+[Prejšnji načrt](https://github.com/gregor-dela/demo-chess-board/blob/842b7e8d9de9032791d6048b6de5947bd92a594b/docs/MILESTONES.md) predlaga tudi moderiran klepet, urejanje začetnega položaja, uvoz partij s povezav Lichess in Chess.com ter svetlo in temno temo vmesnika. Pred vključitvijo v izdajo pri vsaki zamisli preverimo obseg povezanih nalog.
+
+## Zaključeni MVP
+
+<details>
+<summary>Osnovna igra, odprava tehničnega dolga in rezultati ob zaključku MVP</summary>
+
+- [x] CS-001/CS-007 Unified `applyEngineMove` (search+quiescence+openingBook)
+- [x] CS-002 Opening book uporablja `applyEngineMove` (castling/en passant/promocija)
+- [x] CS-003 Stale AI cancellation (version token)
+- [x] CS-004 `seedPositionCounts` (začetna pozicija v trikratnem ponavljanju)
+- [x] CS-005/CS-009 Enosmerni graf odvisnosti + centralizirane pretvorbe (`board.ts`)
+- [x] CS-006 Skupni pomočniki za apply/undo/redo (`moveStateHelpers.ts`)
+- [x] CS-008 Reset TT ob reset/mode toggle + TT size cap
+- [x] CS-010 Draw pravila tudi v engine (50-move + ponavljanje)
+- [x] CS-011 Template-literal `Square` + obvezna osnovna polja `GameState`
+- [x] CS-012 Optional → required callbacks (GameControlsProps)
+- [x] CS-013 Mrtva SET_EN_PASSANT_TARGET action → remove
+- [x] CS-014 Poceni razločevanje SAN (`attacksSquare` + `isMoveLegal`)
+- [x] CS-015 Terminalna stanja v search le pri praznem `genMoves()`
+- [x] CS-016 buildMoveRecord timestamp → optional (determinizem)
+- [x] UX: Ctrl/Cmd Z/Y undo/redo bližnjice
+- [x] UX: AI Difficulty/Style/Side selects v GameControls (PVAI mode)
+- [x] Testi: 251/251 zeleno, coverage 97.37/90.41/97.26/97.37 %
+
+
+</details>

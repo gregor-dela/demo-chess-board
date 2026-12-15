@@ -1,10 +1,11 @@
 # Browser and accessibility checks
 
-Release tracker [#67](https://github.com/gregor-dela/demo-chess-board/issues/67) needs
-[browser results](https://github.com/gregor-dela/demo-chess-board/issues/70) and
-[screen reader observations](https://github.com/gregor-dela/demo-chess-board/issues/72)
-on the release candidate. **Manual verification is still open.** Use the steps below
-to repeat the checks after integrating changes.
+The [1.0 scope decision](https://github.com/gregor-dela/demo-chess-board/issues/67#issuecomment-7738597783)
+moved the remaining [device checks](https://github.com/gregor-dela/demo-chess-board/issues/70)
+and [screen reader observations](https://github.com/gregor-dela/demo-chess-board/issues/72)
+to [1.1](../MILESTONES.md#preneseno-iz-10). The release report still lists
+these checks as outstanding. Automated gameplay and accessibility tests continue
+to run for 1.0.
 
 ## Run the production checks
 
@@ -67,6 +68,14 @@ each add a touch scenario, giving 29 checks for a three-engine run.
 
 ## Automated results · 15 December 2026
 
+The [1.0 candidate `842b7e8`](https://github.com/gregor-dela/demo-chess-board/issues/70#issuecomment-7738326133)
+passed all 29 scenarios on Fedora 44 with Chrome 158.0.8127.107, Firefox 159.0
+and WebKit 27.2. The two touch scenarios used emulation. The
+[release job](https://github.com/gregor-dela/demo-chess-board/actions/runs/49562425317/job/152606780784)
+also passed on this commit.
+
+### Earlier run on e4630d0
+
 The [combined candidate e4630d0](https://github.com/gregor-dela/demo-chess-board/issues/67#issuecomment-7733719150)
 passed all eleven scenarios, including three high-zoom checks. Its production build
 had no Browserslist warning. For later revisions, record new results against the
@@ -113,14 +122,13 @@ Tab wrapping, Escape, confirmation and return to the opener.
 
 ## Manual release matrix
 
-Use one row per actual environment. Fill in the date, exact SHA, hardware, OS and
-browser versions, observed result and any defect link. Record one complete reader
-session with VoiceOver **or** NVDA. Link the results from #70 and #72 back to #67.
+For 1.1, record the date, exact SHA, hardware, OS, browser version, observed
+result and any defect link in #70. Record one complete reader session with
+VoiceOver **or** NVDA in #72. Include the reader version and review the
+contrast and empty capture lists flagged for manual inspection by axe-core.
 
 | Target | Date and SHA | Device, OS and browser versions | Result and defect link |
 | --- | --- | --- | --- |
-| Desktop Chrome | — | — | Manual run pending |
-| Desktop Firefox | — | — | Manual run pending |
 | Safari on macOS | — | — | Pending |
 | Safari on iOS | — | — | Pending on a real device |
 | Chrome on Android | — | — | Pending on a real device |

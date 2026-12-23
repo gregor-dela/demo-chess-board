@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
-import type { PieceColor, PromotionPiece } from '../types/chess'
+import type { PieceColor, PieceSet, PromotionPiece } from '../types/chess'
+import PieceGlyph from './PieceGlyph'
 
 export interface PromotionDialogProps {
   isOpen: boolean
   color: PieceColor
+  pieceSet?: PieceSet
   onSelect: (piece: PromotionPiece) => void
   onCancel: () => void
 }
@@ -12,7 +14,7 @@ const pieceOrder: PromotionPiece[] = ['queen', 'rook', 'bishop', 'knight']
 
 const titleId = 'promotion-dialog-title'
 
-const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, onSelect, onCancel }) => {
+const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, pieceSet, onSelect, onCancel }) => {
   const [selected, setSelected] = useState<PromotionPiece>('queen')
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
   const dialogRef = useRef<HTMLDivElement | null>(null)
@@ -86,7 +88,7 @@ const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, onSele
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-white text-slate-900 rounded-lg shadow-xl p-6 w-80"
+        className="bg-white text-slate-900 rounded-lg shadow-xl p-6 w-80 max-h-full overflow-y-auto"
       >
         <h2 id={titleId} className="text-lg font-bold mb-4">Promote Pawn</h2>
         <p className="text-sm text-gray-600 mb-3">Choose a piece to promote your pawn to:</p>
@@ -103,6 +105,9 @@ const PromotionDialog: React.FC<PromotionDialogProps> = ({ isOpen, color, onSele
               onClick={() => onSelect(p)}
               aria-pressed={selected === p}
             >
+              <span aria-hidden="true" className="mb-1 flex justify-center text-3xl leading-none">
+                <PieceGlyph pieceSet={pieceSet} type={p} color={color} />
+              </span>
               {pieceLabel(p.charAt(0).toUpperCase() + p.slice(1))}
             </button>
           ))}

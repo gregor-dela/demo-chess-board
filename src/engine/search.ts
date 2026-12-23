@@ -1,10 +1,11 @@
 import { Board, PieceColor, CastlingRights, Square, ChessPiece, EngineMove } from '../types/chess'
-import { getValidMoves, getTacticalTargets, hasAnyLegalMoves, isKingInCheck, isInsufficientMaterial, findKingPosition } from '../utils/moveValidation'
+import { getValidMoves, getTacticalTargets, hasAnyLegalMoves, isKingInCheck, isInsufficientMaterial, findKingPosition, moveGivesCheck } from '../utils/moveValidation'
 import { evaluate, detectSimpleEndgame, pieceValues } from './evaluation'
 import { applyEngineMove, generatePositionKey, type EngineMoveResult } from '../utils/chessUtils'
-import { cloneBoard, getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
+import { getCoordinatesFromSquare, getSquareFromCoordinates } from '../utils/board'
 import { zobristHash, TTBound, TTEntry } from './zobrist'
 import { checkLimits, type SearchLimits } from './searchLimits'
+import { rookMateDistance } from './rookEndgame'
 
 
 function isViennaGambitPattern(board: Board): boolean {
@@ -222,6 +223,13 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
   })
   const inCheck = isKingInCheck(board, turn)
   if (inCheck) depth = Math.max(0, depth + 1)
+  else if (ply === 1 && depth === 1) {
+    // At depth two, a quiet king reply can hide the attacker's next mate.
+    // Checking moves already get the extra ply above.
+    const { kind, whiteMat, blackMat } = detectSimpleEndgame(board)
+    const loneKingToMove = turn === 'white' ? whiteMat < blackMat : blackMat < whiteMat
+    if (loneKingToMove && (kind === 'KQvsK' || kind === 'KRvsK')) depth++
+  }
   if (depth === 0) {
     return quiescenceNode(board, turn, rights, enPassant, alpha, beta, halfMoveClock, ply, repCtx, limits)
   }
@@ -295,12 +303,7 @@ function searchNode(board: Board, turn: PieceColor, rights: CastlingRights, enPa
     const kill = (killers[depth] || []).some(k => k.from === m.from && k.to === m.to && k.promotion === m.promotion) ? 500 : 0
     const promoBonus = m.promotion ? pieceValues[m.promotion] - pieceValues.pawn : 0
     if (limits?.stats) limits.stats.orderingApplications++
-    const appliedBoard = applyEngineMove(board, m.from, m.to, rights, enPassant, {
-      applyPromotion: true,
-      promotionPiece: m.promotion ?? 'queen',
-    })?.board ?? cloneBoard(board)
-    // Nasprotnikov kralj se med našo potezo ne premakne → uporabimo znano polje (brez skena)
-    const givesCheck = isKingInCheck(appliedBoard, oppColor, oppKingSquare)
+    const givesCheck = moveGivesCheck(board, m.from, m.to, m.promotion, enPassant, oppColor, oppKingSquare)
     const checkBonus = givesCheck ? 300 : 0
     const pv = pvMove && pvMove.from === m.from && pvMove.to === m.to && pvMove.promotion === m.promotion ? 2000 : 0
     const friedLiverPenalty = (turn === 'black' && m.from === 'f6' && m.to === 'd5' && isFriedLiverPattern(board)) ? -5000 : 0
@@ -470,6 +473,14 @@ function quiescenceNode(
   }
 
   if (limits?.stats) limits.stats.evaluations++
+  // Probe only at the quiet horizon. Search still handles legal moves,
+  // repetition, check evasions and mate on the final allowed halfmove.
+  const castling = rights.white.kingSide || rights.white.queenSide || rights.black.kingSide || rights.black.queenSide
+  const distance = castling ? undefined : rookMateDistance(board, turn, limits)
+  if (distance !== undefined) {
+    if (!distance || halfMoveClock + Math.abs(distance) > 100) return { score: 0 }
+    return { score: Math.sign(distance) * (MATE - ply - Math.abs(distance)) }
+  }
   const standPat = evaluate(board, turn, halfMoveClock)
   if (standPat >= beta) return { score: beta }
   if (alpha < standPat) alpha = standPat

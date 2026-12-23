@@ -109,6 +109,7 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
   return (
     <div className="board-stage">
       <CapturedPiecesBar
+        pieceSet={gameState.pieceSet}
         capturer={isWhiteBottom ? 'white' : 'black'}
         pieces={isWhiteBottom ? capturedSummary.capturedByWhite : capturedSummary.capturedByBlack}
         advantage={isWhiteBottom ? capturedSummary.materialDiff : -capturedSummary.materialDiff}
@@ -158,6 +159,7 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
                       key={square}
                       square={square}
                       piece={piece}
+                      pieceSet={gameState.pieceSet}
                       isSelected={isSelected}
                       isValidMove={isValidMove}
                       squareColor={squareColor}
@@ -189,6 +191,7 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
         </div>
       </div>
       <CapturedPiecesBar
+        pieceSet={gameState.pieceSet}
         capturer={isWhiteBottom ? 'black' : 'white'}
         pieces={isWhiteBottom ? capturedSummary.capturedByBlack : capturedSummary.capturedByWhite}
         advantage={isWhiteBottom ? -capturedSummary.materialDiff : capturedSummary.materialDiff}

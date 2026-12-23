@@ -9,6 +9,7 @@ const defaultCallbacks = {
   onSetAiSettings: () => {},
   onPreviewMove: () => {},
   onSetBoardTheme: () => {},
+  onSetPieceSet: () => {},
   onRetryAI: () => {},
 }
 

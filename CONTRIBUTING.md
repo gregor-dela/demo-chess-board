@@ -10,7 +10,7 @@
 
 ## Potek dela
 
-- Zahteve: Node.js ≥ 16; namestitev z `npm install`.
+- Za razvoj priporočamo Node.js 26.x. Podprta je tudi različica 24.x. Sledi [navodilom za namestitev](README.md#getting-started) in zaženi `npm ci`.
 - Razvoj: `npm run dev` za lokalni strežnik; gradnja z `npm run build`.
 - Lint: `npm run lint` (ESLint, max-warnings=0).
 - Testiranje:

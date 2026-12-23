@@ -15,6 +15,7 @@ export type BoardOrientation = 'whiteBottom' | 'blackBottom';
 export type GameMode = 'pvp' | 'pvai';
 // Barvna tema šahovnice (issue #11).
 export type BoardTheme = 'classic' | 'emerald' | 'ocean' | 'amethyst' | 'slate';
+export type PieceSet = 'unicode' | 'svg';
 
 // Piece interface
 export interface ChessPiece {
@@ -131,6 +132,7 @@ export interface GameState {
   aiError: string | null;
   // Izbrana barvna tema šahovnice (issue #11).
   boardTheme: BoardTheme;
+  pieceSet: PieceSet;
   // Vnaprej nastavljena poteza (premove); null, ko je ni.
   premove: Premove | null;
   // Zadnji dogodek premove za aria-live najavo; null, ko ni nič novega.
@@ -149,6 +151,7 @@ export interface ChessBoardProps {
 
 export interface ChessPieceProps {
   piece: ChessPiece;
+  pieceSet?: PieceSet;
   square: Square;
   isSelected: boolean;
   isValidMove: boolean;
@@ -166,6 +169,7 @@ export interface GameControlsProps {
   onSetAiSettings: (settings: Partial<NonNullable<GameState['aiSettings']>>) => void;
   onPreviewMove: (move: MovePreview | null) => void;
   onSetBoardTheme: (theme: BoardTheme) => void;
+  onSetPieceSet: (pieceSet: PieceSet) => void;
   onRetryAI: () => void;
   onCancelPremove?: () => void;
 }
@@ -205,6 +209,7 @@ export type GameAction =
   | { type: 'AI_FAILED'; revision: number; message: string }
   | { type: 'RETRY_AI' }
   | { type: 'SET_BOARD_THEME'; theme: BoardTheme }
+  | { type: 'SET_PIECE_SET'; pieceSet: PieceSet }
   | { type: 'TOGGLE_ORIENTATION' }
   | { type: 'TOGGLE_MODE' }
   | { type: 'SET_AI_SETTINGS'; settings: Partial<NonNullable<GameState['aiSettings']>> };

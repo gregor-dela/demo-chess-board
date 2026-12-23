@@ -28,6 +28,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
     setAiSettings,
     setPreviewMove,
     setBoardTheme,
+    setPieceSet,
     retryAI,
   } = useChessGame(initialState)
 
@@ -53,6 +54,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
           onSetAiSettings={setAiSettings}
           onPreviewMove={setPreviewMove}
           onSetBoardTheme={setBoardTheme}
+          onSetPieceSet={setPieceSet}
           onRetryAI={retryAI}
           onCancelPremove={cancelPremove}
         />
@@ -60,6 +62,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ initialState }) => {
 
       {/* Promotion dialog */}
       <PromotionDialog
+        pieceSet={gameState.pieceSet}
         isOpen={!!gameState.pendingPromotion}
         color={gameState.pendingPromotion?.color || 'white'}
         onSelect={(p) => completePromotion(p)}

@@ -4,6 +4,10 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 
 ## Neizdano
 
+### Dokumentacija
+
+- [Načrt izdaj](docs/MILESTONES.md) povezuje mejnike z nalogami in pojasnjuje, katera ročna preverjanja smo prestavili v izdajo 1.1.
+
 ## 1.0.0 – kandidat za izdajo
 
 V tej različici lahko dva igralca igrata na isti napravi ali pa en igralec

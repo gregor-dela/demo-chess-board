@@ -3,8 +3,9 @@
 [Scenariji #71](https://github.com/gregor-dela/demo-chess-board/issues/71) so del
 [izdaje #67](https://github.com/gregor-dela/demo-chess-board/issues/67).
 [Preverjanje produkcijske gradnje](browsers.md#run-the-production-checks)
-izvede scenarije na istem commitu kot pri [#70](https://github.com/gregor-dela/demo-chess-board/issues/70).
-Spodnji ročni koraki omogočajo ponovitev na dejanski napravi.
+je na kandidatu `842b7e8` potrdilo [vseh pet sklopov](https://github.com/gregor-dela/demo-chess-board/issues/71#issuecomment-7738334377).
+Spodnji koraki omogočajo ponovitev na dejanskih napravah v okviru
+[#70 za izdajo 1.1](https://github.com/gregor-dela/demo-chess-board/issues/70).
 
 ## Preizkus v brskalniku
 
@@ -60,12 +61,13 @@ preveri, da po a3 iskalnik poišče legalno potezo. V
 `poteza iz otvoritvene knjižnice vrne en zapis z source="book"` preverja še vir
 in število dogodkov po e4 neodvisno od hitrosti izvajanja.
 
-## Ročni preizkus na kandidatu za izdajo
+## Ponovitev na dejanskih napravah za 1.1
 
 Za vsak spodnji primer zabeleži SHA, napravo, različico brskalnika, način igre,
 barvo človeka in rezultat. Pri napaki dodaj začetni položaj, zaporedje potez,
 nastavitve računalnika ter pričakovani in opaženi izid. Rezultate in povezave na
-napake dodaj v #67. Vsako zaporedje se začne iz običajnega začetnega položaja.
+napake dodaj v [#70](https://github.com/gregor-dela/demo-chess-board/issues/70).
+Vsako zaporedje se začne iz običajnega začetnega položaja.
 
 - [ ] **Lokalna igra.** Odigraj e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#. S tipko Tab se premakni
   na šahovnico in s puščicami na e2. Za e4 uporabi

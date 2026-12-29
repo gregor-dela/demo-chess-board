@@ -6,7 +6,13 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 
 ### Dokumentacija
 
-- [Načrt izdaj](docs/MILESTONES.md) povezuje mejnike z nalogami in pojasnjuje, katera ročna preverjanja smo prestavili v izdajo 1.1.
+- [Načrt izdaj](docs/MILESTONES.md) povezuje mejnike z nalogami in pojasnjuje, katera ročna preverjanja smo prestavili v izdajo 1.1; med vzporednim delom je zdaj navedeno tudi vzdrževanje sklada.
+- register [tehničnega dolga](docs/CODE_SMELLS.md) beleži čiščenje korena repozitorija (CS-042) in odloženo nadgradnjo glavnih različic orodij (CS-043).
+
+### Vzdrževanje
+
+- iz korena repozitorija so odstranjeni razvojni odpadki (`debug-*.ts`, `test-output.txt`, `test.html`) in zastarela načrta `SOLID-DRY-refactoring.md` ter `TEST-IMPROVEMENTS.md`; `.gitignore` preprečuje ponovno dodajanje lokalnih skriptov in posnetkov.
+- razvojne odvisnosti so posodobljene znotraj veljavnih obsegov (patch/minor) in `playwright` je premaknjen med `devDependencies`; osveženi podatki `caniuse-lite` odpravijo opozorilo Browserslist.
 
 ## 1.0.0 – kandidat za izdajo
 

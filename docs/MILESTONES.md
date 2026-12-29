@@ -59,6 +59,7 @@ Za potrditev spletne igre odigramo partijo na dveh računalnikih v različnih om
 
 - **Meritve pogona** ([#39](https://github.com/gregor-dela/demo-chess-board/issues/39)) – ob uvedbi ur izmerimo čas za izdelavo ključev za ponavljanje položajev. Pri enaki globini primerjamo mediane časa in število vozlišč na sekundo ter preverimo odločitve o remiju.
 - **Zaščita s Cloudflare** ([#43](https://github.com/gregor-dela/demo-chess-board/issues/43)) – pri prijavi gostov in ustvarjanju sob omejimo zlorabe. Preverimo, da izzivi ne prekinejo igre ali ponovne povezave.
+- **Vzdrževanje sklada** (CS-043) – razvojne odvisnosti posodabljamo sproti znotraj veljavnih obsegov, medtem ko nadgradnjo glavnih različic orodij (React 19, Vite 8, Tailwind 4, ESLint 10, Vitest 5, jsdom 31) in odpravo z njo povezanih razvojnih opozoril iz `npm audit` načrtujemo kot ločeno nalogo.
 
 ## Izdaja 2.0 – učenje in analiza
 

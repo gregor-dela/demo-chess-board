@@ -13,6 +13,11 @@ Vse pomembne spremembe tega projekta so dokumentirane v tej datoteki.
 
 - iz korena repozitorija so odstranjeni razvojni odpadki (`debug-*.ts`, `test-output.txt`, `test.html`) in zastarela načrta `SOLID-DRY-refactoring.md` ter `TEST-IMPROVEMENTS.md`; `.gitignore` preprečuje ponovno dodajanje lokalnih skriptov in posnetkov.
 - razvojne odvisnosti so posodobljene znotraj veljavnih obsegov (patch/minor) in `playwright` je premaknjen med `devDependencies`; osveženi podatki `caniuse-lite` odpravijo opozorilo Browserslist.
+- `.gitignore` zdaj izključuje tudi lokalne artefakte orodij: mapo `.e2e/` z brskalniki in knjižnicami Playwright ter mapo `.trae/` z predpomnilnikom orodij.
+
+### Popravljeno
+
+- ujete figure se prikažejo ob strani igralca, ki jih je ujel, namesto ob nasprotnikovi strani (prej zamenjani vrstici); materialna prednost `+N` sledi vodilnemu igralcu.
 
 ## 1.0.0 – kandidat za izdajo
 

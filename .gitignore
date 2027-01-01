@@ -152,3 +152,7 @@ $RECYCLE.BIN/
 /debug-*.mjs
 /test-output.txt
 /test.html
+
+# Playwright/E2E artifacts and local tooling cache
+.e2e/
+.trae/
